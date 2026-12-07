@@ -2454,22 +2454,25 @@
         if (!dinoObj) return null;
         const targetTier =
           typeof dinoObj === 'number'
-            ? dinoObj
+            ? Math.min(DINOSAURS.length, Math.max(1, Math.floor(sanitizeNonNegativeNumber(dinoObj, 0))))
             : Math.min(DINOSAURS.length, Math.max(1, Math.floor(sanitizeNonNegativeNumber(dinoObj.tier, 0))));
         const resolvedDino =
           typeof dinoObj === 'object' && dinoObj !== null
-            ? dinoObj
+            ? DINOSAURS.find((d) => d.tier === targetTier) || dinoObj
             : DINOSAURS.find((d) => d.tier === targetTier) || null;
         if (!resolvedDino) return null;
 
-        let rawMeat = sanitizeNonNegativeNumber(resolvedDino.evolveMeatCost, 0);
-        let rawAmber = sanitizeNonNegativeNumber(resolvedDino.evolveAmberCost, 0);
+        const rawMeat = sanitizeNonNegativeNumber(resolvedDino.evolveMeatCost, 0);
+        const rawAmber = sanitizeNonNegativeNumber(resolvedDino.evolveAmberCost, 0);
 
         if (rawMeat <= 0 && rawAmber <= 0) return null;
 
         const skillBonuses = computeSkillTreeBonuses();
         const era = getActiveEra();
-        const evoDiscountMult = Math.max(0.35, 1 - (skillBonuses.evoCostDiscountPct + skillBonuses.costDiscountPct * 0.5) / 100) * era.costMult;
+        const evoDiscountMult =
+          Math.max(0.35, 1 - (skillBonuses.evoCostDiscountPct + skillBonuses.costDiscountPct * 0.5) / 100) *
+          era.costMult;
+
         return {
           meatCost: rawMeat > 0 ? Math.max(1, Math.round(rawMeat * evoDiscountMult)) : 0,
           amberCost: rawAmber > 0 ? Math.max(1, Math.round(rawAmber * evoDiscountMult)) : 0,
@@ -3461,27 +3464,37 @@
           DINOSAURS.length,
           Math.max(1, Math.floor(sanitizeNonNegativeNumber(state.dinoTier, 1)))
         );
+        state.dinoTier = currentTier;
+
         if (currentTier >= DINOSAURS.length) {
           showToast('☄️ Already at TI 12: Starforged Omega Rex!');
           return;
         }
+
         const targetTier = currentTier + 1;
         const nextDino = DINOSAURS.find((d) => d.tier === targetTier) || DINOSAURS[targetTier - 1] || null;
         if (!nextDino) return;
+
         const evoCost = getEvolutionCost(nextDino);
         if (!evoCost) return;
+
         const safeMeat = sanitizeNonNegativeNumber(state.meat, 0);
         const safeAmber = sanitizeNonNegativeNumber(state.amber, 0);
-        if (safeMeat < evoCost.meatCost || safeAmber < evoCost.amberCost) {
+        const requiredMeat = sanitizeNonNegativeNumber(evoCost.meatCost, 0);
+        const requiredAmber = sanitizeNonNegativeNumber(evoCost.amberCost, 0);
+
+        if (safeMeat < requiredMeat || safeAmber < requiredAmber) {
           showToast(
-            `Need ${formatNumber(evoCost.meatCost)} Meat & ${formatNumber(evoCost.amberCost)} Amber to evolve into ${nextDino.name}.`
+            `Need ${formatNumber(requiredMeat)} Meat & ${formatNumber(requiredAmber)} Amber to evolve into ${nextDino.name}.`
           );
           return;
         }
-        state.meat = Math.max(0, safeMeat - evoCost.meatCost);
-        state.amber = Math.max(0, safeAmber - evoCost.amberCost);
+
+        state.meat = Math.max(0, safeMeat - requiredMeat);
+        state.amber = Math.max(0, safeAmber - requiredAmber);
         state.dinoTier = targetTier;
         state.huntProgress = 0;
+
         pushLog(`EVOLVED into TI ${nextDino.tier}: ${nextDino.name} ${nextDino.emoji}!`);
         playUpgradeSound();
         evaluateAchievements();
