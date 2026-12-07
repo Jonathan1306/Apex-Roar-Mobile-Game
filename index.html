@@ -614,7 +614,7 @@
             <div class="flex items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-extrabold text-white">🧭 Pack Expeditions &amp; Excavations</h3>
-                <p class="text-[11px] text-stone-400">Dispatch scouts to dig up Amber, Fossil Shards &amp; Permanent Relics.</p>
+                <p class="text-[11px] text-stone-400">Spend Meat &amp; Amber to dispatch scouts for Amber, Relics &amp; a 1% rare FS chance.</p>
               </div>
               <span id="expedition-relic-count" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/35 shrink-0">
                 0/10 Relics
@@ -1133,7 +1133,7 @@
             </div>
             <div>
               <div class="font-mono font-extrabold text-emerald-300">PACK EXPEDITIONS &amp; RELICS</div>
-              <p class="text-stone-300 mt-0.5">Send pack scouts on timed expeditions in My Dino to excavate permanent Relics that stack global bonuses across ascensions.</p>
+              <p class="text-stone-300 mt-0.5">Spend Meat &amp; Amber to send pack scouts on timed expeditions in My Dino for Amber, Meat, permanent Relics, and a rare 1% chance at a Fossil Shard (FS).</p>
             </div>
             <div>
               <div class="font-mono font-extrabold text-purple-300">EXTINCTION &amp; PREHISTORIC ERAS</div>
@@ -1156,7 +1156,7 @@
       const STORAGE_KEY = 'apex_roar_save_v1';
       const AUTOSAVE_INTERVAL_SEC = 300; // 5 minutes (300 seconds)
       const ZONE_MILESTONE_STEP = 150;
-      const BOSS_HP_SCALE_MULT = 4.6; // Significantly increased boss health pools for a real challenge
+      const BOSS_HP_SCALE_MULT = 4.6;
 
       // 12 Dinosaur Evolution Stages
       const DINOSAURS = [
@@ -1539,14 +1539,16 @@
         { id: 'relic_starfall_heart', name: 'Starfall Meteor Core', emoji: '☄️', bonusText: '+25% All Output', meatPct: 25, amberPct: 25, atkPct: 20 },
       ];
 
-      // 3 Timed Pack Expeditions
+      // 3 Timed Pack Expeditions (with dispatch costs & 1% rare Fossil Shard chance)
       const EXPEDITIONS = [
         {
           id: 'exp_amber_caves',
           name: 'Resin Cavern Scout',
           emoji: '🏺',
           durationSec: 90,
-          desc: '90s scout run for burst Amber & Meat.',
+          meatCostMult: 4,
+          amberCost: 3,
+          desc: '90s scout run for burst Amber & Meat (1% rare FS chance).',
           rewardType: 'amber_burst',
         },
         {
@@ -1554,7 +1556,9 @@
           name: 'Ancient Fossil Excavation',
           emoji: '⛏️',
           durationSec: 210,
-          desc: '3.5m dig yielding Fossil Shards (FS) & a chance at unowned Relics!',
+          meatCostMult: 9,
+          amberCost: 8,
+          desc: '3.5m dig for Amber, Relics & a rare 1% Fossil Shard (FS) find.',
           rewardType: 'relic_dig',
         },
         {
@@ -1562,7 +1566,9 @@
           name: 'Continental Apex Patrol',
           emoji: '🦖',
           durationSec: 420,
-          desc: '7m deep expedition returning huge Meat, Amber & guaranteed Relic progress.',
+          meatCostMult: 18,
+          amberCost: 16,
+          desc: '7m deep patrol for huge Meat, Amber, Relics & 1% rare FS chance.',
           rewardType: 'grand_haul',
         },
       ];
@@ -3170,6 +3176,28 @@
         showToast(`🧬 Lineage switched: ${lin.name}`);
       }
 
+      function getExpeditionCost(exp, stats = null) {
+        const huntStats = stats || computeHuntStats();
+        const skillBonuses = computeSkillTreeBonuses();
+        const era = getActiveEra();
+        const discountMult = Math.max(0.4, 1 - skillBonuses.costDiscountPct / 100) * era.costMult;
+        const meatCost = Math.max(
+          25,
+          Math.round(huntStats.meatPerHunt * (exp.meatCostMult || 5) * discountMult)
+        );
+        const amberCost = Math.max(
+          1,
+          Math.round((exp.amberCost || 2) * discountMult)
+        );
+        return { meatCost, amberCost };
+      }
+
+      function rollRareExpeditionFossilShard() {
+        if (Math.random() >= 0.01) return 0;
+        const coreBonus = Math.floor((state.primordialCores || 0) * 0.25);
+        return Math.max(1, 1 + coreBonus);
+      }
+
       function handleExpeditionAction(expId) {
         const exp = EXPEDITIONS.find((e) => e.id === expId);
         if (!exp) return;
@@ -3180,12 +3208,26 @@
         const now = Date.now();
 
         if (!entry) {
+          const stats = computeHuntStats();
+          const { meatCost, amberCost } = getExpeditionCost(exp, stats);
+          const safeMeat = sanitizeNonNegativeNumber(state.meat, 0);
+          const safeAmber = sanitizeNonNegativeNumber(state.amber, 0);
+          if (safeMeat < meatCost || safeAmber < amberCost) {
+            showToast(
+              `Need ${formatNumber(meatCost)} 🥩 & ${formatNumber(amberCost)} 🔸 to dispatch ${exp.name}.`
+            );
+            return;
+          }
+          state.meat = Math.max(0, safeMeat - meatCost);
+          state.amber = Math.max(0, safeAmber - amberCost);
           state.activeExpeditions[expId] = { startedAt: now, endsAt: now + exp.durationSec * 1000 };
-          pushLog(`Dispatched pack on ${exp.name} (${exp.durationSec}s).`);
+          pushLog(
+            `Dispatched pack on ${exp.name} (${exp.durationSec}s) for ${formatNumber(meatCost)} 🥩 & ${formatNumber(amberCost)} 🔸.`
+          );
           playTone(380, 0.08, 'triangle', 0.06);
           saveGame(false, false);
-          renderMyDinoTab();
-          showToast(`🧭 Dispatched: ${exp.name}`);
+          renderAll();
+          showToast(`🧭 Dispatched: ${exp.name} (-${formatNumber(meatCost)} 🥩, -${formatNumber(amberCost)} 🔸)`);
           return;
         }
 
@@ -3197,53 +3239,65 @@
 
         delete state.activeExpeditions[expId];
         const stats = computeHuntStats();
-        let summary = '';
+        const parts = [];
+        const rareFsGain = rollRareExpeditionFossilShard();
 
         if (exp.rewardType === 'amber_burst') {
-          const meatGain = Math.round(stats.meatPerHunt * 10);
-          const amberGain = Math.max(6, Math.round(stats.amberPerHunt * 7));
+          const meatGain = Math.round(stats.meatPerHunt * 12);
+          const amberGain = Math.max(8, Math.round(stats.amberPerHunt * 9));
           state.meat += meatGain;
           state.totalMeatEarned += meatGain;
           state.runMeatEarned += meatGain;
           state.amber += amberGain;
           state.totalAmberEarned += amberGain;
           state.runAmberEarned += amberGain;
-          summary = `+${formatNumber(meatGain)} 🥩 & +${formatNumber(amberGain)} 🔸`;
+          parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
         } else if (exp.rewardType === 'relic_dig') {
-          const fsGain = Math.max(1, Math.floor(1 + (state.primordialCores || 0) * 0.35));
-          state.fossilShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0)) + fsGain;
+          const meatGain = Math.round(stats.meatPerHunt * 10);
+          const amberGain = Math.max(14, Math.round(stats.amberPerHunt * 13));
+          state.meat += meatGain;
+          state.totalMeatEarned += meatGain;
+          state.runMeatEarned += meatGain;
+          state.amber += amberGain;
+          state.totalAmberEarned += amberGain;
+          state.runAmberEarned += amberGain;
+          parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
-          if (unowned.length > 0 && Math.random() < 0.45) {
+          if (unowned.length > 0 && Math.random() < 0.5) {
             const found = unowned[Math.floor(Math.random() * unowned.length)];
             state.ownedRelics.push(found.id);
-            summary = `+${fsGain} FS & Excavated Relic: ${found.emoji} ${found.name}!`;
-          } else {
-            const amberGain = Math.max(12, Math.round(stats.amberPerHunt * 12));
-            state.amber += amberGain;
-            state.totalAmberEarned += amberGain;
-            state.runAmberEarned += amberGain;
-            summary = `+${fsGain} FS & +${formatNumber(amberGain)} 🔸`;
+            parts.push(`Relic: ${found.emoji} ${found.name}!`);
           }
         } else {
-          const meatGain = Math.round(stats.meatPerHunt * 24);
-          const amberGain = Math.max(18, Math.round(stats.amberPerHunt * 16));
+          const meatGain = Math.round(stats.meatPerHunt * 26);
+          const amberGain = Math.max(22, Math.round(stats.amberPerHunt * 18));
           state.meat += meatGain;
           state.totalMeatEarned += meatGain;
           state.runMeatEarned += meatGain;
           state.amber += amberGain;
           state.totalAmberEarned += amberGain;
           state.runAmberEarned += amberGain;
+          parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
           if (unowned.length > 0) {
             const found = unowned[0];
             state.ownedRelics.push(found.id);
-            summary = `+${formatNumber(meatGain)} 🥩, +${formatNumber(amberGain)} 🔸 & Relic: ${found.name}!`;
+            parts.push(`Relic: ${found.emoji} ${found.name}!`);
           } else {
-            state.fossilShards += 1;
-            summary = `+${formatNumber(meatGain)} 🥩, +${formatNumber(amberGain)} 🔸 & +1 FS!`;
+            const bonusAmber = Math.max(15, Math.round(stats.amberPerHunt * 12));
+            state.amber += bonusAmber;
+            state.totalAmberEarned += bonusAmber;
+            state.runAmberEarned += bonusAmber;
+            parts.push(`+${formatNumber(bonusAmber)} Bonus 🔸`);
           }
         }
 
+        if (rareFsGain > 0) {
+          state.fossilShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0)) + rareFsGain;
+          parts.push(`🌟 1% RARE DROP: +${rareFsGain} FS!`);
+        }
+
+        const summary = parts.join(' • ');
         pushLog(`${exp.name} returned: ${summary}`);
         playUpgradeSound();
         evaluateAchievements();
@@ -4087,6 +4141,10 @@
             const isRunning = entry && now < entry.endsAt;
             const isReady = entry && now >= entry.endsAt;
             const secsLeft = isRunning ? Math.ceil((entry.endsAt - now) / 1000) : 0;
+            const { meatCost, amberCost } = getExpeditionCost(exp, stats);
+            const canAfford =
+              sanitizeNonNegativeNumber(state.meat, 0) >= meatCost &&
+              sanitizeNonNegativeNumber(state.amber, 0) >= amberCost;
 
             const card = document.createElement('div');
             card.className = `rounded-2xl p-2.5 border flex items-center justify-between gap-2.5 ${
@@ -4102,16 +4160,29 @@
                 <div class="min-w-0">
                   <div class="text-xs font-extrabold text-white truncate">${exp.name}</div>
                   <div class="text-[10px] text-stone-400 leading-snug">${exp.desc}</div>
+                  ${
+                    !isRunning && !isReady
+                      ? `<div class="text-[10px] font-mono mt-0.5">
+                          <span class="text-stone-400">Cost: </span>
+                          <span class="${sanitizeNonNegativeNumber(state.meat, 0) >= meatCost ? 'text-red-300' : 'text-red-500'} font-bold">${formatNumber(meatCost)} 🥩</span>
+                          <span class="text-stone-500 mx-0.5">+</span>
+                          <span class="${sanitizeNonNegativeNumber(state.amber, 0) >= amberCost ? 'text-amber-300' : 'text-amber-600'} font-bold">${formatNumber(amberCost)} 🔸</span>
+                        </div>`
+                      : ''
+                  }
                 </div>
               </div>
               <button
                 type="button"
+                ${!isRunning && !isReady && !canAfford ? 'disabled' : ''}
                 class="tactile-btn px-2.5 py-1.5 rounded-xl font-extrabold text-[10px] shrink-0 ${
                   isReady
                     ? 'bg-emerald-500 text-stone-950 shadow animate-pulse'
                     : isRunning
                     ? 'bg-stone-800 text-amber-300 border border-amber-500/30'
-                    : 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/35'
+                    : canAfford
+                    ? 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/35'
+                    : 'bg-stone-800 text-stone-500 border border-white/10'
                 }"
               >
                 ${isReady ? '🎁 CLAIM' : isRunning ? `⏳ ${secsLeft}s` : `Dispatch (${exp.durationSec}s)`}
@@ -4503,15 +4574,21 @@
                 <span class="text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-400/30 shrink-0">T${effTier}</span>
                 <span class="text-xs font-extrabold text-white truncate">${isUnlocked ? '🏆' : '🎯'} ${ach.title}</span>
               </div>
-              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25 shrink-0">${rewardLabel}</span>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                ${rewardLabel}
+              </span>
             </div>
             <p class="text-[11px] text-stone-400">${ach.desc}</p>
-            <div class="flex items-center justify-between text-[10px] font-mono text-stone-300">
-              <span>${formatNumber(Math.min(curVal, targetVal))} / ${formatNumber(targetVal)}</span>
-              <span>${isUnlocked ? 'CLEARED (RESETS ON FS)' : `${Math.round(pct)}%`}</span>
-            </div>
-            <div class="w-full h-2 rounded-full bg-stone-900 overflow-hidden">
-              <div class="h-full rounded-full ${isUnlocked ? 'bg-emerald-400' : 'bg-amber-500'}" style="width: ${pct.toFixed(1)}%;"></div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[10px] font-mono">
+                <span class="${isUnlocked ? 'text-emerald-300 font-bold' : 'text-stone-300'}">${
+                  isUnlocked ? 'CLEARED THIS TIER' : `${formatNumber(curVal)} / ${formatNumber(targetVal)}`
+                }</span>
+                <span class="text-stone-400">${pct.toFixed(0)}%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-stone-900 overflow-hidden">
+                <div class="h-full rounded-full ${isUnlocked ? 'bg-emerald-400' : 'bg-amber-500'}" style="width: ${pct.toFixed(1)}%;"></div>
+              </div>
             </div>
           `;
           listEl.appendChild(row);
@@ -4521,127 +4598,141 @@
       function renderSkillTree() {
         const totalShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
         const spentShards = getSpentFossilShards();
-        const availableShards = getAvailableFossilShards();
+        const freeShards = getAvailableFossilShards();
 
         const summaryEl = document.getElementById('skill-tree-summary');
         if (summaryEl) {
-          summaryEl.textContent = `Available FS: ${formatNumber(availableShards)} • Spent FS: ${formatNumber(spentShards)} / ${formatNumber(totalShards)}`;
+          summaryEl.textContent = `Available FS: ${formatNumber(freeShards)} • Spent FS: ${formatNumber(spentShards)} • Total FS: ${formatNumber(totalShards)}`;
         }
 
-        const respecBtn = document.getElementById('respec-skills-prompt-btn');
-        if (respecBtn) {
-          respecBtn.disabled = spentShards <= 0;
+        const respecPromptBtn = document.getElementById('respec-skills-prompt-btn');
+        if (respecPromptBtn) {
+          respecPromptBtn.disabled = spentShards <= 0;
         }
 
+        const activeBranch = state.activeSkillBranch || 'carnage';
         document.querySelectorAll('.skill-branch-btn').forEach((btn) => {
           const bId = btn.getAttribute('data-skill-branch');
-          const active = bId === state.activeSkillBranch;
-          btn.className = active
+          const isSelected = bId === activeBranch;
+          btn.className = isSelected
             ? 'skill-branch-btn tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-amber-500 text-stone-950 border border-amber-300 shadow'
             : 'skill-branch-btn tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-stone-800 text-stone-300 border border-white/10';
         });
 
-        const nodesContainer = document.getElementById('skill-tree-nodes');
-        if (!nodesContainer) return;
-        nodesContainer.innerHTML = '';
+        const container = document.getElementById('skill-tree-nodes');
+        if (!container) return;
+        container.innerHTML = '';
 
-        const branchNodes = SKILL_NODES.filter((n) => n.branch === state.activeSkillBranch);
+        const branchNodes = SKILL_NODES.filter((n) => n.branch === activeBranch).sort((a, b) => a.tier - b.tier);
+
         branchNodes.forEach((node) => {
           const rank = getSkillRank(node.id);
-          const isMax = rank >= node.maxRank;
+          const isMaxed = rank >= node.maxRank;
           const prereq = getSkillPrereqStatus(node);
-          const canBuy = !isMax && prereq.met && availableShards >= node.costPerRank;
+          const canBuy = !isMaxed && prereq.met && freeShards >= node.costPerRank;
           const canRefund = canRefundSkillRank(node);
 
-          const effects = [];
-          if (node.meatPctPerRank) effects.push(`+${node.meatPctPerRank}% Meat/rank`);
-          if (node.amberPctPerRank) effects.push(`+${node.amberPctPerRank}% Amber/rank`);
-          if (node.amberChancePerRank) effects.push(`+${Math.round(node.amberChancePerRank * 100)}% Amber Odds/rank`);
-          if (node.speedPctPerRank) effects.push(`+${node.speedPctPerRank}% Speed/rank`);
-          if (node.atkPctPerRank) effects.push(`+${node.atkPctPerRank}% ATK/rank`);
-          if (node.critChancePerRank) effects.push(`+${Math.round(node.critChancePerRank * 100)}% CRIT/rank`);
-          if (node.rallyGainPerRank) effects.push(`+${Math.round(node.rallyGainPerRank * 100)}% Rally/rank`);
-          if (node.costDiscountPctPerRank) effects.push(`-${node.costDiscountPctPerRank}% Train/Gear Cost/rank`);
-          if (node.evoCostDiscountPctPerRank) effects.push(`-${node.evoCostDiscountPctPerRank}% Evo Cost/rank`);
+          const bonusLines = [];
+          if (node.meatPctPerRank) bonusLines.push(`+${node.meatPctPerRank}% Meat`);
+          if (node.amberPctPerRank) bonusLines.push(`+${node.amberPctPerRank}% Amber`);
+          if (node.amberChancePerRank) bonusLines.push(`+${Math.round(node.amberChancePerRank * 100)}% Amber Odds`);
+          if (node.speedPctPerRank) bonusLines.push(`+${node.speedPctPerRank}% Hunt Speed`);
+          if (node.atkPctPerRank) bonusLines.push(`+${node.atkPctPerRank}% ATK`);
+          if (node.critChancePerRank) bonusLines.push(`+${Math.round(node.critChancePerRank * 100)}% CRIT`);
+          if (node.rallyGainPerRank) bonusLines.push(`+${Math.round(node.rallyGainPerRank * 100)}% Rally Gain`);
+          if (node.costDiscountPctPerRank) bonusLines.push(`-${node.costDiscountPctPerRank}% Train/Gear Cost`);
+          if (node.evoCostDiscountPctPerRank) bonusLines.push(`-${node.evoCostDiscountPctPerRank}% Evo Cost`);
 
           const card = document.createElement('div');
           card.className = `rounded-2xl p-3 border space-y-2 ${
             rank > 0
-              ? 'bg-amber-950/20 border-amber-500/35'
+              ? 'bg-stone-900/95 border-amber-500/35'
               : prereq.met
-              ? 'bg-stone-950/80 border-white/[0.07]'
-              : 'bg-stone-950/45 border-white/[0.04] opacity-75'
+              ? 'bg-stone-950/80 border-white/[0.08]'
+              : 'bg-stone-950/50 border-white/[0.04] opacity-80'
           }`;
 
           card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-xl shrink-0">${node.emoji}</span>
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-stone-800 border border-white/10 flex items-center justify-center text-xl shrink-0">
+                  ${node.emoji}
+                </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-stone-800 text-stone-300">TIER ${node.tier}</span>
                     <span class="text-xs font-extrabold text-white truncate">${node.name}</span>
-                    <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-stone-800 text-amber-300">Lv.${rank}/${node.maxRank}</span>
-                    <span class="text-[9px] font-mono text-stone-400">TIER ${node.tier}</span>
+                    <span class="text-[10px] font-mono font-bold text-amber-300">Lv.${rank}/${node.maxRank}</span>
                   </div>
                   <p class="text-[11px] text-stone-400 leading-snug mt-0.5">${node.desc}</p>
                 </div>
               </div>
             </div>
 
-            <div class="text-[10px] font-mono text-emerald-300">${effects.join(' • ')}</div>
+            <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+              <span class="text-emerald-300 font-semibold">${bonusLines.join(' • ')} / rank</span>
+              <span class="text-orange-300 font-bold shrink-0">Cost: ${node.costPerRank} FS</span>
+            </div>
 
             ${
-              !prereq.met
-                ? `<div class="text-[10px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1">${prereq.label}</div>`
+              node.prereqId
+                ? `<div class="text-[10px] font-mono ${prereq.met ? 'text-emerald-400' : 'text-amber-300'}">${
+                    prereq.met ? '✓ ' : '🔒 '
+                  }${prereq.label}</div>`
                 : ''
             }
 
-            <div class="flex items-center justify-between gap-2 pt-0.5">
-              <span class="text-[11px] font-mono text-orange-300 font-bold">
-                ${isMax ? 'MAX RANK' : `Cost: ${node.costPerRank} FS`}
-              </span>
-              <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                data-buy-skill="${node.id}"
+                ${canBuy ? '' : 'disabled'}
+                class="tactile-btn flex-1 py-2 px-3 rounded-xl font-extrabold text-xs ${
+                  isMaxed
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+                    : canBuy
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-stone-950 shadow'
+                    : 'bg-stone-800 text-stone-400 border border-white/10'
+                }"
+              >
                 ${
-                  rank > 0
-                    ? `<button
-                        type="button"
-                        ${canRefund ? '' : 'disabled'}
-                        class="skill-refund-btn tactile-btn px-2.5 py-1.5 rounded-xl font-bold text-[11px] bg-stone-800 hover:bg-stone-700 border border-white/10 text-stone-200"
-                      >
-                        -1 Rank
-                      </button>`
-                    : ''
+                  isMaxed
+                    ? '★ MAXED'
+                    : !prereq.met
+                    ? '🔒 Locked'
+                    : `Learn Lv.${rank + 1} (${node.costPerRank} FS)`
                 }
-                <button
-                  type="button"
-                  ${canBuy ? '' : 'disabled'}
-                  class="skill-buy-btn tactile-btn px-3 py-1.5 rounded-xl font-extrabold text-[11px] ${
-                    canBuy
-                      ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-stone-950 shadow'
-                      : 'bg-stone-800 text-stone-400 border border-white/10'
-                  }"
-                >
-                  ${isMax ? 'Maxed' : `+1 Rank (${node.costPerRank} FS)`}
-                </button>
-              </div>
+              </button>
+              ${
+                rank > 0
+                  ? `<button
+                      type="button"
+                      data-refund-skill="${node.id}"
+                      ${canRefund ? '' : 'disabled'}
+                      title="Refund 1 rank (+${node.costPerRank} FS)"
+                      class="tactile-btn px-2.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/10 text-stone-200 font-mono font-bold text-xs shrink-0"
+                    >
+                      -1 (${node.costPerRank} FS)
+                    </button>`
+                  : ''
+              }
             </div>
           `;
 
-          const buyBtn = card.querySelector('.skill-buy-btn');
+          const buyBtn = card.querySelector(`[data-buy-skill="${node.id}"]`);
           if (buyBtn) buyBtn.addEventListener('click', () => handleBuySkillRank(node.id));
-          const refundBtn = card.querySelector('.skill-refund-btn');
+          const refundBtn = card.querySelector(`[data-refund-skill="${node.id}"]`);
           if (refundBtn) refundBtn.addEventListener('click', () => handleRefundSkillRank(node.id));
-          nodesContainer.appendChild(card);
+          container.appendChild(card);
         });
       }
 
       function renderApexTab() {
+        const pendingShards = getPendingFossilShards();
         const totalShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
         const spentShards = getSpentFossilShards();
         const availableShards = getAvailableFossilShards();
-        const pendingShards = getPendingFossilShards();
         const safeTotalMeat = sanitizeNonNegativeNumber(state.totalMeatEarned, sanitizeNonNegativeNumber(state.meat, 0));
-        const nextThresholdMeat = Math.ceil(60000 * Math.pow(totalShards + 1, 1 / 0.36));
         const cores = Math.floor(sanitizeNonNegativeNumber(state.primordialCores, 0));
         const pendingCores = getPendingPrimordialCores();
 
@@ -4650,39 +4741,43 @@
           if (el) el.textContent = val;
         };
 
-        const unlockedErasCount = PREHISTORIC_ERAS.filter((e) => cores >= e.reqCores).length;
-        setText('era-cleared-badge', `${unlockedErasCount}/${PREHISTORIC_ERAS.length} Eras Unlocked`);
-        const eraList = document.getElementById('era-mutator-list');
-        if (eraList) {
-          eraList.innerHTML = '';
+        const unlockedEras = PREHISTORIC_ERAS.filter((e) => cores >= e.reqCores).length;
+        setText('era-cleared-badge', `${unlockedEras}/${PREHISTORIC_ERAS.length} Eras Unlocked`);
+        const eraListEl = document.getElementById('era-mutator-list');
+        if (eraListEl) {
+          eraListEl.innerHTML = '';
           PREHISTORIC_ERAS.forEach((era) => {
-            const isActive = era.id === state.activeEraId;
-            const isUnlocked = cores >= era.reqCores;
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = `tactile-btn w-full text-left rounded-2xl p-2.5 border flex items-center justify-between gap-2 ${
-              isActive
+            const unlocked = cores >= era.reqCores;
+            const active = era.id === state.activeEraId;
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = `tactile-btn w-full text-left rounded-2xl p-2.5 border flex items-center justify-between gap-2.5 ${
+              active
                 ? 'bg-amber-500/20 border-amber-400/50 text-white'
-                : isUnlocked
+                : unlocked
                 ? 'bg-stone-950/75 hover:bg-stone-800/80 border-white/[0.07] text-stone-200'
-                : 'bg-stone-950/40 border-white/[0.04] text-stone-500 opacity-70'
+                : 'bg-stone-950/40 border-white/[0.04] text-stone-500 opacity-75'
             }`;
-            btn.innerHTML = `
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-base">${isUnlocked ? era.emoji : '🔒'}</span>
-                  <span class="text-xs font-extrabold text-white">${era.name}</span>
-                  <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-stone-800 text-amber-300">${era.tag}</span>
-                  ${isActive ? '<span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">ACTIVE</span>' : ''}
+            card.innerHTML = `
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-xl shrink-0">${unlocked ? era.emoji : '🔒'}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[9px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-stone-800 text-amber-300">${era.tag}</span>
+                    <span class="text-xs font-extrabold text-white truncate">${era.name}</span>
+                    <span class="text-[9px] font-mono font-bold text-orange-300">${era.fsMult}x FS</span>
+                  </div>
+                  <div class="text-[10px] text-stone-400 leading-snug mt-0.5">${
+                    unlocked ? era.desc : `Requires ${era.reqCores} Primordial Core(s) from Extinction Events`
+                  }</div>
                 </div>
-                <p class="text-[10px] text-stone-400 mt-0.5">${era.desc}</p>
               </div>
               <span class="text-[10px] font-mono font-bold shrink-0 ${
-                isActive ? 'text-amber-300' : isUnlocked ? 'text-emerald-300' : 'text-purple-300'
-              }">${isActive ? 'SELECTED' : isUnlocked ? 'ENTER' : `${era.reqCores} Cores`}</span>
+                active ? 'text-amber-300' : unlocked ? 'text-emerald-300' : 'text-stone-500'
+              }">${active ? 'ACTIVE' : unlocked ? 'SELECT' : 'LOCKED'}</span>
             `;
-            btn.addEventListener('click', () => handleSelectEra(era.id));
-            eraList.appendChild(btn);
+            card.addEventListener('click', () => handleSelectEra(era.id));
+            eraListEl.appendChild(card);
           });
         }
 
@@ -4690,20 +4785,19 @@
         setText('available-shards-display', formatNumber(availableShards));
         setText('pending-shards-display', `+${formatNumber(pendingShards)}`);
         setText('shard-bonus-display', `${formatNumber(spentShards)} Spent • ${formatNumber(availableShards)} Free FS`);
-        setText(
-          'ascend-req-display',
-          pendingShards > 0
-            ? `Ready to Ascend for +${formatNumber(pendingShards)} Fossil Shards! (Total Meat: ${formatNumber(safeTotalMeat)})`
-            : `Total Meat: ${formatNumber(safeTotalMeat)} / ${formatNumber(nextThresholdMeat)} (Next FS)`
-        );
+        setText('ascend-req-display', `Total Meat Earned: ${formatNumber(safeTotalMeat)} / 60,000`);
 
         const ascendBtn = document.getElementById('ascend-btn');
         if (ascendBtn) {
           ascendBtn.disabled = pendingShards <= 0;
+          ascendBtn.textContent =
+            pendingShards > 0
+              ? `🌋 ASCEND FOR +${formatNumber(pendingShards)} FOSSIL SHARDS`
+              : '🌋 ASCEND (EARN MORE TOTAL MEAT)';
         }
 
         setText('extinction-count-badge', `Extinctions: ${state.extinctionsCompleted || 0}`);
-        setText('primordial-cores-display', formatNumber(cores));
+        setText('primordial-cores-display', `${cores} (+${cores * 45}%)`);
         setText('pending-cores-display', pendingCores > 0 ? `+${pendingCores} Cores` : '+0 Cores');
         const extBtn = document.getElementById('extinction-btn');
         if (extBtn) {
@@ -4711,11 +4805,11 @@
           extBtn.textContent =
             pendingCores > 0
               ? `☄️ TRIGGER EXTINCTION (+${pendingCores} PRIMORDIAL CORES)`
-              : `☄️ TRIGGER EXTINCTION EVENT (NEED 60 FS • HAVE ${totalShards})`;
+              : `☄️ TRIGGER EXTINCTION (${totalShards}/60 FS REQUIRED)`;
         }
 
-        updateSaveIndicator(document.getElementById('save-indicator')?.textContent?.trim() || 'SAVED');
         renderSkillTree();
+        updateSaveIndicator();
       }
 
       function renderAll() {
@@ -4729,12 +4823,11 @@
       }
 
       function updateClock() {
-        const el = document.getElementById('clock-display');
-        if (!el) return;
         const now = new Date();
         const hh = String(now.getHours()).padStart(2, '0');
         const mm = String(now.getMinutes()).padStart(2, '0');
-        el.textContent = `${hh}:${mm}`;
+        const clockEl = document.getElementById('clock-display');
+        if (clockEl) clockEl.textContent = `${hh}:${mm}`;
       }
 
       function gameLoop(now) {
@@ -4749,12 +4842,15 @@
         }
 
         if (activeBossFight) {
-          activeBossFight.timeLeft -= dt;
-          if (activeBossFight.timeLeft <= 0) {
-            const lostBoss = PREY_GROUNDS.find((z) => z.id === activeBossFight.zoneId);
+          const stats = computeHuntStats();
+          activeBossFight.timeLeft = Math.max(0, activeBossFight.timeLeft - dt);
+          activeBossFight.hp = Math.max(0, activeBossFight.hp - stats.attackPower * dt * 0.45);
+          checkBossVictory();
+          if (activeBossFight && activeBossFight.timeLeft <= 0) {
+            const lostBossName = getSelectedPrey().bossName;
             activeBossFight = null;
-            pushLog(`Time expired against ${lostBoss ? lostBoss.bossName : 'Alpha Guardian'}! Gear up & retry.`);
-            showToast('⏰ Boss timer expired! Train or upgrade gear and try again.');
+            pushLog(`${lostBossName} slipped away when the 20s raid timer expired!`);
+            showToast(`⏱️ Raid timer ran out! Upgrade ATK/Gear & retry ${lostBossName}.`);
             renderHuntTab();
           }
         }
@@ -4764,14 +4860,14 @@
           const safeDuration = Math.max(0.25, stats.effectiveDuration || 8.5);
           state.huntProgress = sanitizeNonNegativeNumber(state.huntProgress, 0) + dt / safeDuration;
 
-          let cyclesThisFrame = 0;
-          while (state.huntProgress >= 1 && cyclesThisFrame < 5) {
+          let cycles = 0;
+          while (state.huntProgress >= 1 && cycles < 4) {
             state.huntProgress -= 1;
             completeHuntCycle(false);
-            cyclesThisFrame += 1;
+            cycles += 1;
           }
           if (state.huntProgress >= 1) {
-            state.huntProgress = 0.99;
+            state.huntProgress = 0;
           }
         }
 
@@ -4779,6 +4875,7 @@
         updateAutosaveCountdownUI();
         if (saveAccumulator >= AUTOSAVE_INTERVAL_SEC) {
           saveGame(false, true);
+          renderApexTab();
         }
 
         renderDynamicUI();
@@ -4789,12 +4886,9 @@
         document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             const tab = btn.getAttribute('data-tab');
-            switchTab(tab);
+            if (tab) switchTab(tab);
           });
         });
-
-        const rallyBtn = document.getElementById('rally-hunt-btn');
-        if (rallyBtn) rallyBtn.addEventListener('click', handleRallyHunt);
 
         const autoBtn = document.getElementById('auto-hunt-toggle-btn');
         if (autoBtn) autoBtn.addEventListener('click', handleToggleAutoHunt);
@@ -4805,6 +4899,9 @@
         const bossBtn = document.getElementById('boss-action-btn');
         if (bossBtn) bossBtn.addEventListener('click', handleChallengeBoss);
 
+        const rallyBtn = document.getElementById('rally-hunt-btn');
+        if (rallyBtn) rallyBtn.addEventListener('click', handleRallyHunt);
+
         const trainBtn = document.getElementById('train-dino-btn');
         if (trainBtn) trainBtn.addEventListener('click', handleTrainDino);
 
@@ -4813,12 +4910,6 @@
 
         const evolveBtn = document.getElementById('evolve-dino-btn');
         if (evolveBtn) evolveBtn.addEventListener('click', handleEvolveDino);
-
-        const ascendBtn = document.getElementById('ascend-btn');
-        if (ascendBtn) ascendBtn.addEventListener('click', handleAscend);
-
-        const extBtn = document.getElementById('extinction-btn');
-        if (extBtn) extBtn.addEventListener('click', handleExtinctionEvent);
 
         const jumpDinoBtn = document.getElementById('mydino-jump-dino-btn');
         if (jumpDinoBtn) jumpDinoBtn.addEventListener('click', () => switchTab('dino'));
@@ -4831,9 +4922,9 @@
 
         document.querySelectorAll('.ach-filter-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const filter = btn.getAttribute('data-ach-filter');
-            if (filter && ['all', 'unlocked', 'locked'].includes(filter)) {
-              state.achievementFilter = filter;
+            const filterVal = btn.getAttribute('data-ach-filter');
+            if (filterVal) {
+              state.achievementFilter = filterVal;
               renderAchievementsTab();
             }
           });
@@ -4850,30 +4941,33 @@
         });
 
         const respecPromptBtn = document.getElementById('respec-skills-prompt-btn');
-        const respecConfirmBox = document.getElementById('respec-confirm-box');
-        const confirmRespecBtn = document.getElementById('confirm-respec-btn');
-        const cancelRespecBtn = document.getElementById('cancel-respec-btn');
-
-        if (respecPromptBtn && respecConfirmBox) {
+        if (respecPromptBtn) {
           respecPromptBtn.addEventListener('click', () => {
-            const spent = getSpentFossilShards();
-            if (spent <= 0) {
-              showToast('No spent Fossil Shards to respec.');
+            if (getSpentFossilShards() <= 0) {
+              showToast('No spent Fossil Shards to refund.');
               return;
             }
-            const confirmText = document.getElementById('respec-confirm-text');
-            if (confirmText) {
-              confirmText.textContent = `Refund all ${spent} spent Fossil Shard(s) so you can reassign your passive skills?`;
-            }
-            respecConfirmBox.classList.toggle('hidden');
+            const box = document.getElementById('respec-confirm-box');
+            if (box) box.classList.remove('hidden');
           });
         }
-        if (cancelRespecBtn && respecConfirmBox) {
-          cancelRespecBtn.addEventListener('click', () => respecConfirmBox.classList.add('hidden'));
+
+        const confirmRespecBtn = document.getElementById('confirm-respec-btn');
+        if (confirmRespecBtn) confirmRespecBtn.addEventListener('click', handleRespecAllSkills);
+
+        const cancelRespecBtn = document.getElementById('cancel-respec-btn');
+        if (cancelRespecBtn) {
+          cancelRespecBtn.addEventListener('click', () => {
+            const box = document.getElementById('respec-confirm-box');
+            if (box) box.classList.add('hidden');
+          });
         }
-        if (confirmRespecBtn) {
-          confirmRespecBtn.addEventListener('click', handleRespecAllSkills);
-        }
+
+        const ascendBtn = document.getElementById('ascend-btn');
+        if (ascendBtn) ascendBtn.addEventListener('click', handleAscend);
+
+        const extBtn = document.getElementById('extinction-btn');
+        if (extBtn) extBtn.addEventListener('click', handleExtinctionEvent);
 
         const topSaveBtn = document.getElementById('top-save-btn');
         if (topSaveBtn) topSaveBtn.addEventListener('click', () => saveGame(true, false));
@@ -4885,19 +4979,40 @@
         if (exportSaveBtn) exportSaveBtn.addEventListener('click', exportSaveToClipboardOrBox);
 
         const importToggleBtn = document.getElementById('import-save-toggle-btn');
-        const importBox = document.getElementById('import-save-box');
-        const confirmImportBtn = document.getElementById('confirm-import-btn');
-        const cancelImportBtn = document.getElementById('cancel-import-btn');
+        if (importToggleBtn) {
+          importToggleBtn.addEventListener('click', () => {
+            const box = document.getElementById('import-save-box');
+            if (box) box.classList.toggle('hidden');
+          });
+        }
 
-        if (importToggleBtn && importBox) {
-          importToggleBtn.addEventListener('click', () => importBox.classList.toggle('hidden'));
+        const confirmImportBtn = document.getElementById('confirm-import-btn');
+        if (confirmImportBtn) confirmImportBtn.addEventListener('click', importSaveFromTextarea);
+
+        const cancelImportBtn = document.getElementById('cancel-import-btn');
+        if (cancelImportBtn) {
+          cancelImportBtn.addEventListener('click', () => {
+            const box = document.getElementById('import-save-box');
+            if (box) box.classList.add('hidden');
+          });
         }
-        if (cancelImportBtn && importBox) {
-          cancelImportBtn.addEventListener('click', () => importBox.classList.add('hidden'));
+
+        const resetPromptBtn = document.getElementById('reset-prompt-btn');
+        if (resetPromptBtn) {
+          resetPromptBtn.addEventListener('click', () => {
+            document.getElementById('reset-confirm-box').classList.remove('hidden');
+          });
         }
-        if (confirmImportBtn) {
-          confirmImportBtn.addEventListener('click', importSaveFromTextarea);
+
+        const cancelResetBtn = document.getElementById('cancel-reset-btn');
+        if (cancelResetBtn) {
+          cancelResetBtn.addEventListener('click', () => {
+            document.getElementById('reset-confirm-box').classList.add('hidden');
+          });
         }
+
+        const confirmResetBtn = document.getElementById('confirm-reset-btn');
+        if (confirmResetBtn) confirmResetBtn.addEventListener('click', handleFullReset);
 
         const soundBtn = document.getElementById('sound-toggle-btn');
         if (soundBtn) {
@@ -4910,27 +5025,39 @@
           });
         }
 
-        const guideOpenBtn = document.getElementById('guide-open-btn');
-        const closeGuideModalBtn = document.getElementById('close-guide-modal-btn');
-        const guideModal = document.getElementById('acronym-guide-modal');
-        const openGuideFromBannerBtn = document.getElementById('open-guide-from-banner-btn');
-        const dismissFirstGuideBtn = document.getElementById('dismiss-first-guide-btn');
-        const hideFirstGuideForeverBtn = document.getElementById('hide-first-guide-forever-btn');
+        const toastClose = document.getElementById('toast-close');
+        if (toastClose) {
+          toastClose.addEventListener('click', () => {
+            document.getElementById('toast-banner').classList.add('hidden');
+          });
+        }
 
+        const guideOpenBtn = document.getElementById('guide-open-btn');
         if (guideOpenBtn) guideOpenBtn.addEventListener('click', () => setGuideModalOpen(true));
+
+        const openGuideFromBannerBtn = document.getElementById('open-guide-from-banner-btn');
         if (openGuideFromBannerBtn) openGuideFromBannerBtn.addEventListener('click', () => setGuideModalOpen(true));
+
+        const closeGuideModalBtn = document.getElementById('close-guide-modal-btn');
         if (closeGuideModalBtn) closeGuideModalBtn.addEventListener('click', () => setGuideModalOpen(false));
+
+        const guideModal = document.getElementById('acronym-guide-modal');
         if (guideModal) {
           guideModal.addEventListener('click', (e) => {
             if (e.target === guideModal) setGuideModalOpen(false);
           });
         }
+
+        const dismissFirstGuideBtn = document.getElementById('dismiss-first-guide-btn');
         if (dismissFirstGuideBtn) {
           dismissFirstGuideBtn.addEventListener('click', () => {
-            const card = document.getElementById('first-launch-guide-card');
-            if (card) card.classList.add('hidden');
+            state.hasDismissedFirstGuide = true;
+            saveGame(false, false);
+            renderDynamicUI();
           });
         }
+
+        const hideFirstGuideForeverBtn = document.getElementById('hide-first-guide-forever-btn');
         if (hideFirstGuideForeverBtn) {
           hideFirstGuideForeverBtn.addEventListener('click', () => {
             state.hasDismissedFirstGuide = true;
@@ -4939,32 +5066,10 @@
           });
         }
 
-        const resetPromptBtn = document.getElementById('reset-prompt-btn');
-        const resetConfirmBox = document.getElementById('reset-confirm-box');
-        const cancelResetBtn = document.getElementById('cancel-reset-btn');
-        const confirmResetBtn = document.getElementById('confirm-reset-btn');
-
-        if (resetPromptBtn && resetConfirmBox) {
-          resetPromptBtn.addEventListener('click', () => resetConfirmBox.classList.toggle('hidden'));
-        }
-        if (cancelResetBtn && resetConfirmBox) {
-          cancelResetBtn.addEventListener('click', () => resetConfirmBox.classList.add('hidden'));
-        }
-        if (confirmResetBtn) {
-          confirmResetBtn.addEventListener('click', handleFullReset);
-        }
-
-        const toastCloseBtn = document.getElementById('toast-close');
-        if (toastCloseBtn) {
-          toastCloseBtn.addEventListener('click', () => {
-            const banner = document.getElementById('toast-banner');
-            if (banner) banner.classList.add('hidden');
-          });
-        }
-
         window.addEventListener('beforeunload', () => {
           saveGame(false, false);
         });
+
         document.addEventListener('visibilitychange', () => {
           if (document.hidden) {
             saveGame(false, false);
@@ -4972,13 +5077,21 @@
         });
       }
 
-      loadGame();
-      bindEvents();
-      switchTab(state.activeTab || 'hunt');
-      updateClock();
-      setInterval(updateClock, 15000);
-      lastFrameTime = performance.now();
-      window.requestAnimationFrame(gameLoop);
+      function init() {
+        loadGame();
+        bindEvents();
+        updateClock();
+        setInterval(updateClock, 15000);
+        switchTab(state.activeTab || 'hunt');
+        lastFrameTime = performance.now();
+        window.requestAnimationFrame(gameLoop);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
     })();
   </script>
 </body>
