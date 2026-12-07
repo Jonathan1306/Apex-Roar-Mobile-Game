@@ -1,0 +1,4360 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Apex Roar: Prehistoric Hunt</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-outer: #0c0a09;
+      --bg-device: #14110f;
+      --bg-surface: #1d1815;
+      --bg-elevated: #27211d;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-outer);
+      color: #f5f5f4;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .android-shell-wrapper {
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(217, 119, 6, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(185, 28, 28, 0.14), transparent 45%),
+        #090807;
+    }
+
+    .android-device {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-device);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    @media (min-width: 520px) {
+      .android-device {
+        width: 420px;
+        height: min(880px, 95dvh);
+        border-radius: 36px;
+        border: 6px solid #2b2521;
+        box-shadow:
+          0 0 0 1px rgba(255, 255, 255, 0.06),
+          0 30px 70px rgba(0, 0, 0, 0.85),
+          0 0 50px rgba(245, 158, 11, 0.08);
+      }
+    }
+
+    .prehistoric-bg {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.14), transparent 60%),
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.012) 0px,
+          rgba(255, 255, 255, 0.012) 2px,
+          transparent 2px,
+          transparent 10px
+        );
+    }
+
+    .tactile-btn {
+      transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1), filter 120ms ease, box-shadow 120ms ease;
+    }
+    .tactile-btn:active:not(:disabled) {
+      transform: scale(0.96) translateY(1px);
+    }
+    .tactile-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    @keyframes stripe-slide {
+      0% { background-position: 0 0; }
+      100% { background-position: 28px 0; }
+    }
+
+    .hunt-bar-stripes {
+      background-image: linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.18) 25%,
+        transparent 25%,
+        transparent 50%,
+        rgba(255, 255, 255, 0.18) 50%,
+        rgba(255, 255, 255, 0.18) 75%,
+        transparent 75%,
+        transparent
+      );
+      background-size: 28px 28px;
+      animation: stripe-slide 0.9s linear infinite;
+    }
+
+    @keyframes float-up {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(var(--loot-rot, 0deg)) scale(0.92);
+      }
+      65% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--loot-drift-x, 0px)), calc(-50% - 26px + var(--loot-drift-y, 0px))) rotate(var(--loot-rot, 0deg)) scale(1.04);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--loot-drift-x, 0px)), calc(-50% - 42px + var(--loot-drift-y, 0px))) rotate(var(--loot-rot, 0deg)) scale(0.96);
+      }
+    }
+
+    .floating-loot {
+      animation: float-up 1.08s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    @keyframes pulse-roar {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .roar-pulse {
+      animation: pulse-roar 2.4s ease-in-out infinite;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body>
+  <div class="android-shell-wrapper">
+    <div id="app" class="android-device">
+      <!-- Top Android Status Bar Strip -->
+      <div class="flex items-center justify-between px-5 pt-2.5 pb-1 text-[11px] font-mono text-stone-400 select-none shrink-0">
+        <span id="clock-display" class="font-semibold text-stone-300">12:00</span>
+        <div class="flex items-center gap-2">
+          <span id="save-indicator" class="inline-flex items-center gap-1 text-[10px] text-emerald-400/90">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            SAVED
+          </span>
+          <span>5G</span>
+          <span class="px-1.5 py-0.5 rounded bg-stone-800 text-stone-300 text-[10px]">APEX OS</span>
+        </div>
+      </div>
+
+      <!-- Sticky App Title, Currency & Fossil Shard Header -->
+      <header class="px-3.5 pt-1.5 pb-2.5 border-b border-white/[0.07] bg-[#171310]/95 backdrop-blur-md z-20 shrink-0">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="min-w-0">
+            <h1 class="text-xs sm:text-sm font-black tracking-tight text-amber-300 truncate">
+              Apex Roar: Prehistoric Hunt
+            </h1>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              id="guide-open-btn"
+              type="button"
+              class="tactile-btn px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 text-[11px] font-bold"
+            >
+              ❓ Guide
+            </button>
+            <button
+              id="sound-toggle-btn"
+              type="button"
+              class="tactile-btn px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-[11px] font-semibold"
+            >
+              🔊 SFX
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Currencies: Meat & Amber -->
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex-1 bg-stone-900/90 border border-red-500/20 rounded-2xl px-3 py-1.5 flex items-center gap-2 shadow-inner">
+            <div class="w-7 h-7 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-base shrink-0">
+              🥩
+            </div>
+            <div class="min-w-0">
+              <div class="text-[9px] uppercase tracking-wider font-bold text-red-300/80">Meat</div>
+              <div id="meat-display" class="font-mono font-extrabold text-sm text-white truncate">45</div>
+              <div id="meat-rate-display" class="font-mono text-[10px] text-red-300/70 truncate">+0.0/s</div>
+            </div>
+          </div>
+
+          <div class="flex-1 bg-stone-900/90 border border-amber-500/25 rounded-2xl px-3 py-1.5 flex items-center gap-2 shadow-inner">
+            <div class="w-7 h-7 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-base shrink-0">
+              🔸
+            </div>
+            <div class="min-w-0">
+              <div class="text-[9px] uppercase tracking-wider font-bold text-amber-300/80">Amber</div>
+              <div id="amber-display" class="font-mono font-extrabold text-sm text-amber-200 truncate">10</div>
+              <div id="amber-rate-display" class="font-mono text-[10px] text-amber-300/70 truncate">+0.00/s</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Dinosaur Badge & Fossil Shards / Pending FS Bar -->
+        <div class="flex items-center justify-between gap-1.5 bg-stone-900/65 border border-white/[0.06] rounded-xl px-2.5 py-1.5 text-xs">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="header-dino-emoji" class="text-base roar-pulse">🦎</span>
+            <span id="header-dino-name" class="font-bold text-stone-100 truncate">Hatchling Compsognathus</span>
+            <span id="header-dino-stage" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25 shrink-0">TI 1/10</span>
+          </div>
+          <div class="flex items-center gap-1.5 font-mono text-[10px] shrink-0">
+            <span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30">
+              FS: <strong id="header-fs-total">0</strong>
+            </span>
+            <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-500/30">
+              +<strong id="header-fs-pending">0</strong>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Non-Blocking Toast Banner -->
+      <div
+        id="toast-banner"
+        class="hidden absolute top-28 inset-x-3.5 px-3 py-2 rounded-2xl bg-amber-500/95 border border-amber-300/60 text-stone-950 text-xs font-extrabold flex items-center justify-between gap-2 z-30 shadow-xl pointer-events-auto"
+      >
+        <span id="toast-text" class="truncate">Notice</span>
+        <button id="toast-close" type="button" class="text-stone-950 hover:text-black font-mono text-xs px-1 font-black">✕</button>
+      </div>
+
+      <!-- Main Scrollable Tab Content Area -->
+      <main id="main-scroll-area" class="flex-1 overflow-y-auto custom-scroll px-3.5 py-3 prehistoric-bg space-y-3.5">
+        <!-- First-Launch Acronym & Field Guide Banner -->
+        <div
+          id="first-launch-guide-card"
+          class="hidden bg-gradient-to-br from-amber-500/15 via-stone-900 to-stone-900 border border-amber-400/35 rounded-2xl p-3 space-y-2"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-300">📖 New Hunter Field Guide</span>
+            <button
+              id="dismiss-first-guide-btn"
+              type="button"
+              class="text-[11px] font-mono text-stone-400 hover:text-stone-200 px-1.5 py-0.5 rounded"
+            >
+              Hide
+            </button>
+          </div>
+          <p class="text-[11px] text-stone-300 leading-relaxed">
+            Your dinosaur hunts automatically for <span class="text-red-300 font-semibold">Meat</span> &amp; <span class="text-amber-300 font-semibold">Amber</span>. Upgrade 8 gear slots, evolve up to the <span class="text-amber-200 font-semibold">Apex Tyrannosaurus Rex</span>, unlock achievements, and ascend for <span class="text-orange-300 font-semibold">FS</span>.
+          </p>
+          <div class="flex items-center gap-2 pt-0.5">
+            <button
+              id="open-guide-from-banner-btn"
+              type="button"
+              class="tactile-btn px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 font-extrabold text-[11px]"
+            >
+              View Acronyms &amp; Terms
+            </button>
+            <button
+              id="hide-first-guide-forever-btn"
+              type="button"
+              class="tactile-btn px-2.5 py-1.5 rounded-xl bg-stone-800 text-stone-300 font-semibold text-[11px] border border-white/10"
+            >
+              Got It
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: HUNTING GROUNDS -->
+        <section id="tab-hunt" class="space-y-3.5">
+          <div id="hunt-arena-card" class="relative bg-stone-900/90 border border-white/[0.08] rounded-3xl p-3.5 shadow-lg overflow-hidden">
+            <div id="floating-loot-layer" class="absolute inset-x-3 top-2 bottom-4 pointer-events-none z-10 overflow-hidden rounded-2xl"></div>
+
+            <div class="flex items-start justify-between gap-3 mb-3">
+              <div class="min-w-0">
+                <div class="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-emerald-300 mb-1">
+                  <span id="hunt-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                  <span id="hunt-status-label">Hunting Active</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="hunt-arena-dino-emoji" class="text-xl leading-none">🦎</span>
+                  <h2 id="prey-title" class="text-lg font-extrabold text-white leading-tight truncate">Sunlit Fern Hollow</h2>
+                </div>
+                <p id="prey-subtitle" class="text-xs text-stone-400 mt-0.5">Fern swarms, beetles &amp; sunlit undergrowth</p>
+              </div>
+              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-stone-800 to-stone-900 border border-white/10 flex flex-col items-center justify-center shrink-0 shadow-md">
+                <span id="prey-emoji" class="text-2xl leading-none">🌿</span>
+                <span id="prey-tier-badge" class="text-[9px] font-mono font-bold text-amber-300 mt-1">ZONE 1/8</span>
+              </div>
+            </div>
+
+            <!-- Hunt Progress Bar -->
+            <div class="space-y-1.5 mb-3">
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <button
+                  id="auto-hunt-toggle-btn"
+                  type="button"
+                  class="tactile-btn px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold"
+                >
+                  AUTO: ON
+                </button>
+                <span id="hunt-timer-text" class="text-stone-300">0.0s / 6.1s</span>
+              </div>
+              <div class="w-full h-4 rounded-full bg-stone-950 border border-white/[0.08] overflow-hidden p-0.5">
+                <div
+                  id="hunt-progress-bar"
+                  class="h-full rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hunt-bar-stripes transition-[width] duration-75"
+                  style="width: 0%;"
+                ></div>
+              </div>
+            </div>
+
+            <!-- APS / DPS / CRIT & Expected Loot Strip -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-stone-950/70 border border-white/[0.05] rounded-2xl py-2 px-1.5">
+                <div class="text-[10px] text-stone-400">APS / DPS</div>
+                <div id="arena-aps-dps" class="font-mono font-extrabold text-[11px] text-emerald-300 mt-0.5">0.16 • 1.6</div>
+              </div>
+              <div class="bg-stone-950/70 border border-white/[0.05] rounded-2xl py-2 px-1.5">
+                <div class="text-[10px] text-stone-400">Meat / Amber</div>
+                <div id="expected-meat" class="font-mono font-extrabold text-[11px] text-red-300 mt-0.5">+12 • 20%</div>
+              </div>
+              <div class="bg-stone-950/70 border border-white/[0.05] rounded-2xl py-2 px-1.5">
+                <div class="text-[10px] text-stone-400">CRIT Loot</div>
+                <div id="crit-chance-display" class="font-mono font-extrabold text-[11px] text-purple-300 mt-0.5">4%</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Full-Device-Width Action Bars: Slim Train Bar Above Wide Hunt Now Button -->
+          <div class="-mx-3.5 flex flex-col gap-1.5">
+            <button
+              id="train-dino-btn"
+              type="button"
+              class="tactile-btn w-full py-1.5 px-4 rounded-none bg-stone-800/95 hover:bg-stone-700 border-y border-white/10 text-white font-extrabold text-xs flex items-center justify-between gap-2"
+            >
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span>🏋️ TRAIN DINO</span>
+                <span id="train-effect-text" class="font-mono text-[10px] text-sky-300">+5 ATK &amp; +1.5% Spd</span>
+              </span>
+              <span id="train-cost-text" class="font-mono text-[10px] text-emerald-300 shrink-0">Cost: 54 Meat</span>
+            </button>
+            <button
+              id="rally-hunt-btn"
+              type="button"
+              class="tactile-btn w-full min-h-[4.25rem] py-5 px-4 rounded-none bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-black text-sm flex items-center justify-between gap-2 shadow-lg"
+            >
+              <span>⚡ HUNT NOW (+RALLY)</span>
+              <span id="rally-gain-label" class="font-mono text-xs font-extrabold opacity-95">+24% Progress</span>
+            </button>
+          </div>
+
+          <!-- Prey Grounds Selector -->
+          <div class="bg-stone-900/75 border border-white/[0.07] rounded-3xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-white">🗺️ Hunting Grounds (8 Zones)</h3>
+              <span id="total-hunts-badge" class="text-[11px] font-mono text-stone-400">0 Hunts</span>
+            </div>
+            <p class="text-[11px] text-stone-400">
+              Complete <span class="text-amber-300 font-semibold">100 hunts</span> in any zone for a big bonus Meat &amp; Amber haul plus <span class="text-emerald-300 font-semibold">+10% permanent zone yield</span> per milestone!
+            </p>
+            <div id="prey-grounds-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Recent Hunt Log -->
+          <div class="bg-stone-900/75 border border-white/[0.07] rounded-3xl p-3.5 space-y-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-400">📜 Hunt Dispatch Log</h3>
+            <div id="hunt-log-list" class="space-y-1.5 text-[11px] font-mono"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: DINOSAUR EVOLUTION -->
+        <section id="tab-dino" class="hidden space-y-3.5">
+          <div class="bg-stone-900/90 border border-white/[0.08] rounded-3xl p-4 space-y-3">
+            <div class="flex items-center gap-3">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500/20 to-stone-800 border border-amber-400/30 flex items-center justify-center text-4xl shrink-0">
+                <span id="spotlight-emoji">🦎</span>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="spotlight-lvl" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">TI 1</span>
+                  <span id="spotlight-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-stone-800 text-stone-300">HATCHLING</span>
+                </div>
+                <h2 id="spotlight-name" class="text-lg font-extrabold text-white mt-1 truncate">Hatchling Compsognathus</h2>
+                <p id="spotlight-desc" class="text-xs text-stone-400 leading-snug mt-0.5"></p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-stone-950/70 border border-white/[0.05] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400">Attack Power (ATK)</div>
+                <div id="stat-attack" class="font-mono font-extrabold text-sm text-red-300 mt-0.5">10</div>
+              </div>
+              <div class="bg-stone-950/70 border border-white/[0.05] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400">Hunt Speed</div>
+                <div id="stat-speed" class="font-mono font-extrabold text-sm text-emerald-300 mt-0.5">0.85x</div>
+              </div>
+              <div class="bg-stone-950/70 border border-white/[0.05] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400">Loot Multiplier</div>
+                <div id="stat-loot-mult" class="font-mono font-extrabold text-sm text-amber-300 mt-0.5">0.90x</div>
+              </div>
+              <div class="bg-stone-950/70 border border-white/[0.05] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400">Training Rank</div>
+                <div id="stat-training-rank" class="font-mono font-extrabold text-sm text-sky-300 mt-0.5">Rank 1</div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 bg-stone-950/70 border border-white/[0.05] rounded-2xl px-3 py-2 text-xs">
+              <div>
+                <div class="font-bold text-white">🏋️ Dino Conditioning</div>
+                <div id="dino-tab-train-sub" class="text-[10px] font-mono text-stone-400">Rank 1 • Boosts ATK &amp; Speed</div>
+              </div>
+              <button
+                id="dino-tab-train-btn"
+                type="button"
+                class="tactile-btn px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 font-mono font-extrabold text-[11px] shrink-0"
+              >
+                Train (54 🥩)
+              </button>
+            </div>
+
+            <div id="evolution-action-box" class="bg-stone-950/80 border border-amber-500/25 rounded-2xl p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span id="next-evo-title" class="font-extrabold text-amber-200">Next: Scavenger Velociraptor</span>
+                <div id="next-evo-cost" class="text-right font-mono text-[11px]"></div>
+              </div>
+              <button
+                id="evolve-dino-btn"
+                type="button"
+                class="tactile-btn w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-stone-950 font-extrabold text-xs shadow"
+              >
+                🦕 EVOLVE DINOSAUR
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-stone-900/75 border border-white/[0.07] rounded-3xl p-3.5 space-y-2.5">
+            <h3 class="text-sm font-extrabold text-white">🦖 Evolution Lineage (10 Tiers)</h3>
+            <div id="dino-roster-list" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: MY DINO COMPLETE UPGRADE & BUILD SUMMARY -->
+        <section id="tab-mydino" class="hidden space-y-3.5">
+          <div class="bg-gradient-to-br from-amber-500/15 via-stone-900/95 to-stone-900/95 border border-amber-400/35 rounded-3xl p-3.5 space-y-3 shadow-lg">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-14 h-14 rounded-2xl bg-stone-800/90 border border-amber-400/35 flex items-center justify-center text-3xl shrink-0">
+                  <span id="mydino-emoji">🦎</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span id="mydino-tier-badge" class="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      TI 1 / 10
+                    </span>
+                    <span id="mydino-stage-index" class="text-[10px] font-mono text-stone-400">STAGE 1</span>
+                  </div>
+                  <h2 id="mydino-name" class="text-base font-extrabold text-white truncate mt-0.5">Hatchling Compsognathus</h2>
+                  <p id="mydino-zone-label" class="text-[11px] text-emerald-300 font-semibold truncate">
+                    Zone 1/8: Sunlit Fern Hollow
+                  </p>
+                </div>
+              </div>
+              <button
+                id="mydino-jump-dino-btn"
+                type="button"
+                class="tactile-btn px-2.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/10 text-amber-200 font-bold text-[10px] shrink-0"
+              >
+                Evo Roster →
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400">Hunting Speed (APS)</div>
+                <div id="mydino-aps" class="font-mono font-extrabold text-sm text-emerald-300 mt-0.5">0.16 APS</div>
+                <div id="mydino-cycle-time" class="font-mono text-[10px] text-stone-400">6.12s / hunt</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400">Hunt Power / DPS</div>
+                <div id="mydino-dps" class="font-mono font-extrabold text-sm text-red-300 mt-0.5">1.6 DPS</div>
+                <div id="mydino-atk-val" class="font-mono text-[10px] text-stone-400">ATK: 10</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400">Critical Haul (CRIT)</div>
+                <div id="mydino-crit" class="font-mono font-extrabold text-sm text-purple-300 mt-0.5">4%</div>
+                <div class="font-mono text-[10px] text-stone-400">2x Meat &amp; Amber on CRIT</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400">Apex Sovereign Path</div>
+                <div id="mydino-apex-progress" class="font-mono font-extrabold text-sm text-amber-300 mt-0.5">10%</div>
+                <div id="mydino-apex-sub" class="font-mono text-[10px] text-stone-400 truncate">9 tiers to Apex T-Rex</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-stone-900/85 border border-white/[0.08] rounded-3xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-white">⚡ Combined Effective Multipliers</h3>
+              <span id="mydino-milestone-pill" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                NEXT MILESTONE
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+              <div class="bg-stone-950/75 border border-white/[0.05] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400 font-sans">Effective Meat Output</div>
+                <div id="mydino-eff-meat-mult" class="font-extrabold text-sm text-red-300 mt-0.5">0.90x</div>
+                <div id="mydino-eff-meat-rate" class="text-[10px] text-stone-400">+0.0 Meat/s</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.05] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400 font-sans">Effective Amber Output</div>
+                <div id="mydino-eff-amber-mult" class="font-extrabold text-sm text-amber-300 mt-0.5">1.00x</div>
+                <div id="mydino-eff-amber-rate" class="text-[10px] text-stone-400">+0.00 Amber/s</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.05] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400 font-sans">Effective Hunt Speed</div>
+                <div id="mydino-eff-speed-mult" class="font-extrabold text-sm text-emerald-300 mt-0.5">0.85x</div>
+                <div id="mydino-eff-rally" class="text-[10px] text-stone-400">Rally: +24%</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.05] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400 font-sans">Cost &amp; Evo Discounts</div>
+                <div id="mydino-eff-discounts" class="font-extrabold text-sm text-sky-300 mt-0.5">0% / 0%</div>
+                <div class="text-[10px] text-stone-400">Gear-Train / Evo</div>
+              </div>
+            </div>
+            <div id="mydino-next-milestone-box" class="bg-stone-950/85 border border-amber-500/25 rounded-2xl p-2.5 text-[11px] text-stone-200 leading-snug">
+              Loading next milestone toward Apex Tyrannosaurus Rex...
+            </div>
+          </div>
+
+          <div class="bg-stone-900/85 border border-white/[0.08] rounded-3xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-white">⚔️ Current Run: Gear &amp; Training Upgrades</h3>
+              <button
+                id="mydino-jump-gear-btn"
+                type="button"
+                class="tactile-btn px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-200 font-bold text-[10px]"
+              >
+                Manage Gear →
+              </button>
+            </div>
+            <div id="mydino-training-evo-summary" class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5 text-[11px] font-mono text-stone-300 space-y-1"></div>
+            <div id="mydino-run-gear-list" class="space-y-2"></div>
+          </div>
+
+          <div class="bg-stone-900/85 border border-orange-500/25 rounded-3xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-white">🌳 Permanent: Fossil Shards, Skills &amp; Goals</h3>
+              <button
+                id="mydino-jump-apex-btn"
+                type="button"
+                class="tactile-btn px-2 py-1 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-200 font-bold text-[10px]"
+              >
+                Skill Tree →
+              </button>
+            </div>
+            <div id="mydino-permanent-overview" class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5 text-[11px] font-mono text-stone-200 space-y-1"></div>
+            <div id="mydino-active-skills-list" class="space-y-1.5"></div>
+            <div id="mydino-achievements-summary-list" class="space-y-1.5 pt-1 border-t border-white/[0.06]"></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: GEAR & UPGRADES -->
+        <section id="tab-gear" class="hidden space-y-3">
+          <div class="bg-stone-900/75 border border-white/[0.07] rounded-3xl p-3.5">
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-base font-extrabold text-white flex items-center gap-1.5">
+                <span>⚔️</span> Hunting Gear &amp; Upgrades
+              </h2>
+              <span id="gear-count-badge" class="text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-full">
+                8 Slots
+              </span>
+            </div>
+            <p class="text-xs text-stone-400 mb-2.5">
+              Compare exact <span class="text-stone-200 font-semibold">Current → Next</span> stat gains and cost trade-offs across all 8 gear slots before spending Meat or Amber.
+            </p>
+            <div id="gear-value-summary" class="mb-3 px-3 py-2 rounded-2xl bg-stone-950/80 border border-amber-500/20 text-[11px] text-stone-300 flex items-center justify-between gap-2">
+              <span class="truncate">💡 Tip: Compare stat gains vs. Meat/Amber cost per upgrade.</span>
+              <span id="gear-best-pick-pill" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                TOP PICK
+              </span>
+            </div>
+            <div id="gear-slots-list" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: ACHIEVEMENTS (GOALS) -->
+        <section id="tab-achievements" class="hidden space-y-3">
+          <div class="bg-stone-900/90 border border-white/[0.08] rounded-3xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-extrabold text-white">🏆 Long-Term Achievements</h2>
+              <span id="achievements-summary-badge" class="text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-full">
+                0 / 11 Unlocked
+              </span>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1.5 text-center text-[10px] font-mono">
+              <div class="bg-stone-950/75 border border-white/[0.05] rounded-xl p-2">
+                <div class="text-stone-400">Meat</div>
+                <div id="ach-meat-bonus" class="font-extrabold text-red-300 text-xs mt-0.5">+0%</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.05] rounded-xl p-2">
+                <div class="text-stone-400">Amber</div>
+                <div id="ach-amber-bonus" class="font-extrabold text-amber-300 text-xs mt-0.5">+0%</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.05] rounded-xl p-2">
+                <div class="text-stone-400">Speed</div>
+                <div id="ach-speed-bonus" class="font-extrabold text-emerald-300 text-xs mt-0.5">+0%</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.05] rounded-xl p-2">
+                <div class="text-stone-400">FS Gain</div>
+                <div id="ach-fs-bonus" class="font-extrabold text-orange-300 text-xs mt-0.5">+0%</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-ach-filter="all" class="ach-filter-btn tactile-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-amber-500 text-stone-950">All</button>
+              <button type="button" data-ach-filter="unlocked" class="ach-filter-btn tactile-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-stone-800 text-stone-300 border border-white/10">Unlocked</button>
+              <button type="button" data-ach-filter="locked" class="ach-filter-btn tactile-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-stone-800 text-stone-300 border border-white/10">In Progress</button>
+            </div>
+
+            <div id="achievements-list" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+        <!-- TAB 6: APEX ASCENSION, SKILL TREE & SAVE -->
+        <section id="tab-apex" class="hidden space-y-3.5">
+          <div class="bg-stone-900/90 border border-orange-500/25 rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-extrabold text-white">🔥 Fossil Shard (FS) Ascension</h2>
+              <span id="shard-bonus-display" class="text-[11px] font-mono font-bold text-orange-300 bg-orange-500/15 border border-orange-500/30 px-2 py-0.5 rounded-full">
+                0 Spent • 0 Free FS
+              </span>
+            </div>
+            <p class="text-xs text-stone-400 leading-relaxed">
+              Ascend to reset current Meat, Amber, Dinosaur Tier, Training, and Gear in exchange for <span class="text-orange-300 font-semibold">Fossil Shards (FS)</span>. Spend unspent FS in the Passive Skill Tree below to shape your permanent build. Achievements are kept permanently.
+            </p>
+
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400 uppercase">Total FS</div>
+                <div id="fossil-shards-display" class="font-mono font-extrabold text-lg text-orange-300 mt-0.5">0</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400 uppercase">Available FS</div>
+                <div id="available-shards-display" class="font-mono font-extrabold text-lg text-emerald-300 mt-0.5">0</div>
+              </div>
+              <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
+                <div class="text-[10px] text-stone-400 uppercase">Ascend Reward</div>
+                <div id="pending-shards-display" class="font-mono font-extrabold text-lg text-amber-300 mt-0.5">+0</div>
+              </div>
+            </div>
+
+            <div id="ascend-req-display" class="text-[11px] font-mono text-stone-400 text-center">
+              Total Meat: 45 / 25,000
+            </div>
+
+            <button
+              id="ascend-btn"
+              type="button"
+              disabled
+              class="tactile-btn w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white font-extrabold text-xs shadow-lg"
+            >
+              🌋 ASCEND FOR FOSSIL SHARDS (FS)
+            </button>
+          </div>
+
+          <!-- Passive Skill Tree Card -->
+          <div class="bg-stone-900/90 border border-amber-500/25 rounded-3xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+                  <span>🌳</span> Passive Skill Tree
+                </h2>
+                <p id="skill-tree-summary" class="text-[11px] font-mono text-stone-400 mt-0.5">
+                  Available FS: 0 • Spent FS: 0
+                </p>
+              </div>
+              <button
+                id="respec-skills-prompt-btn"
+                type="button"
+                class="tactile-btn px-2.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-500/30 text-amber-200 font-bold text-[11px] shrink-0"
+              >
+                ↺ Respec FS
+              </button>
+            </div>
+
+            <div id="respec-confirm-box" class="hidden bg-amber-950/35 border border-amber-400/35 rounded-2xl p-2.5 space-y-2 text-xs">
+              <p id="respec-confirm-text" class="text-amber-100 font-semibold">
+                Refund all spent Fossil Shards so you can reassign your passive skills?
+              </p>
+              <div class="flex items-center gap-2">
+                <button
+                  id="confirm-respec-btn"
+                  type="button"
+                  class="tactile-btn flex-1 py-1.5 rounded-xl bg-amber-500 text-stone-950 font-extrabold text-xs"
+                >
+                  Confirm Respec
+                </button>
+                <button
+                  id="cancel-respec-btn"
+                  type="button"
+                  class="tactile-btn flex-1 py-1.5 rounded-xl bg-stone-800 text-stone-200 font-bold text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+
+            <div id="skill-branch-tabs" class="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-skill-branch="carnage"
+                class="skill-branch-btn tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-amber-500 text-stone-950 border border-amber-300 shadow"
+              >
+                🥩 Carnage
+              </button>
+              <button
+                type="button"
+                data-skill-branch="amber_loot"
+                class="skill-branch-btn tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-stone-800 text-stone-300 border border-white/10"
+              >
+                🔸 Amber &amp; Loot
+              </button>
+              <button
+                type="button"
+                data-skill-branch="hunt_speed"
+                class="skill-branch-btn tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-stone-800 text-stone-300 border border-white/10"
+              >
+                ⚡ Hunt Speed
+              </button>
+              <button
+                type="button"
+                data-skill-branch="apex_evo"
+                class="skill-branch-btn tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-stone-800 text-stone-300 border border-white/10"
+              >
+                🦖 Apex Evolution
+              </button>
+            </div>
+
+            <div id="skill-tree-nodes" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Save & Reset Controls -->
+          <div class="bg-stone-900/75 border border-white/[0.07] rounded-3xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-400">💾 Device Save Management</h3>
+              <span id="save-diagnostic-time" class="text-[10px] font-mono text-emerald-300/90">Last save: Ready</span>
+            </div>
+            <div id="save-diagnostic-values" class="bg-stone-950/75 border border-white/[0.05] rounded-2xl px-3 py-2 text-[11px] font-mono text-stone-300 flex items-center justify-between gap-2">
+              <span>Saved Meat: <strong id="diag-saved-meat" class="text-red-300">45</strong></span>
+              <span>Saved Amber: <strong id="diag-saved-amber" class="text-amber-300">10</strong></span>
+              <span>FS: <strong id="diag-saved-fs" class="text-orange-300">0</strong></span>
+            </div>
+            <div id="autosave-timer-row" class="bg-stone-950/60 border border-white/[0.04] rounded-xl px-3 py-1.5 text-[10px] font-mono text-stone-400 flex items-center justify-between gap-2">
+              <span>⏱️ Auto-Save Interval: <strong class="text-emerald-300">Every 5:00</strong></span>
+              <span id="autosave-countdown-text" class="text-amber-200 font-bold">Next in 5:00</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                id="manual-save-btn"
+                type="button"
+                class="tactile-btn py-2.5 px-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/10 text-emerald-300 font-bold text-xs"
+              >
+                💾 Save Now
+              </button>
+              <button
+                id="share-progress-png-btn"
+                type="button"
+                class="tactile-btn py-2.5 px-2 rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 hover:from-amber-500/35 hover:to-orange-500/35 border border-amber-400/40 text-amber-200 font-extrabold text-xs"
+              >
+                📸 Share Progress (PNG)
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                id="export-save-btn"
+                type="button"
+                class="tactile-btn py-2 px-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/10 text-amber-200 font-bold text-xs"
+              >
+                📤 Export Save
+              </button>
+              <button
+                id="import-save-toggle-btn"
+                type="button"
+                class="tactile-btn py-2 px-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/10 text-sky-300 font-bold text-xs"
+              >
+                📥 Import Save
+              </button>
+            </div>
+            <button
+              id="reset-prompt-btn"
+              type="button"
+              class="tactile-btn w-full py-2 px-3 rounded-xl bg-stone-950/70 hover:bg-red-950/70 border border-red-500/25 text-red-300 font-bold text-xs"
+            >
+              🗑️ Wipe Save Data
+            </button>
+
+            <div id="import-save-box" class="hidden bg-stone-950/80 border border-sky-500/30 rounded-2xl p-2.5 space-y-2 text-xs">
+              <label for="import-save-textarea" class="block text-[11px] font-semibold text-sky-200">
+                Paste exported save JSON below:
+              </label>
+              <textarea
+                id="import-save-textarea"
+                rows="3"
+                placeholder='{"meat":120,"amber":15,...}'
+                class="w-full rounded-xl bg-stone-900 border border-white/10 p-2 font-mono text-[10px] text-stone-200 focus:outline-none focus:border-sky-400"
+              ></textarea>
+              <div class="flex items-center gap-2">
+                <button
+                  id="confirm-import-btn"
+                  type="button"
+                  class="tactile-btn flex-1 py-2 rounded-xl bg-sky-500 text-stone-950 font-extrabold text-xs"
+                >
+                  Apply Import
+                </button>
+                <button
+                  id="cancel-import-btn"
+                  type="button"
+                  class="tactile-btn flex-1 py-2 rounded-xl bg-stone-800 text-stone-200 font-bold text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+
+            <div id="reset-confirm-box" class="hidden bg-red-950/40 border border-red-500/35 rounded-2xl p-3 space-y-2 text-xs">
+              <p class="text-red-200 font-semibold">Erase all progress including Fossil Shards &amp; Goals?</p>
+              <div class="flex items-center gap-2">
+                <button
+                  id="confirm-reset-btn"
+                  type="button"
+                  class="tactile-btn flex-1 py-2 rounded-xl bg-red-600 text-white font-extrabold text-xs"
+                >
+                  Yes, Wipe All
+                </button>
+                <button
+                  id="cancel-reset-btn"
+                  type="button"
+                  class="tactile-btn flex-1 py-2 rounded-xl bg-stone-800 text-stone-200 font-bold text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Android Navigation Bar (6 Tabs) -->
+      <nav id="bottom-nav" class="px-1.5 py-1.5 border-t border-white/[0.08] bg-[#16120f]/95 backdrop-blur-md grid grid-cols-6 gap-0.5 shrink-0 z-20">
+        <button
+          type="button"
+          data-tab="hunt"
+          class="nav-tab-btn tactile-btn relative flex flex-col items-center justify-center py-1.5 rounded-2xl text-amber-300 bg-amber-500/15 border border-amber-500/30"
+        >
+          <span class="text-sm leading-none">🎯</span>
+          <span class="text-[9px] font-bold mt-1">Hunt</span>
+        </button>
+        <button
+          type="button"
+          data-tab="dino"
+          class="nav-tab-btn tactile-btn relative flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-400 hover:text-stone-200 border border-transparent"
+        >
+          <span class="text-sm leading-none">🦖</span>
+          <span class="text-[9px] font-bold mt-1">Evo</span>
+        </button>
+        <button
+          type="button"
+          data-tab="mydino"
+          class="nav-tab-btn tactile-btn relative flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-400 hover:text-stone-200 border border-transparent"
+        >
+          <span class="text-sm leading-none">📋</span>
+          <span class="text-[9px] font-bold mt-1">My Dino</span>
+        </button>
+        <button
+          type="button"
+          data-tab="gear"
+          class="nav-tab-btn tactile-btn relative flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-400 hover:text-stone-200 border border-transparent"
+        >
+          <span class="text-sm leading-none">⚔️</span>
+          <span class="text-[9px] font-bold mt-1">Gear</span>
+        </button>
+        <button
+          type="button"
+          data-tab="achievements"
+          class="nav-tab-btn tactile-btn relative flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-400 hover:text-stone-200 border border-transparent"
+        >
+          <span id="nav-ach-badge" class="hidden absolute top-1 right-2 w-2 h-2 rounded-full bg-amber-400"></span>
+          <span class="text-sm leading-none">🏆</span>
+          <span class="text-[9px] font-bold mt-1">Goals</span>
+        </button>
+        <button
+          type="button"
+          data-tab="apex"
+          class="nav-tab-btn tactile-btn relative flex flex-col items-center justify-center py-1.5 rounded-2xl text-stone-400 hover:text-stone-200 border border-transparent"
+        >
+          <span class="text-sm leading-none">🔥</span>
+          <span class="text-[9px] font-bold mt-1">Apex</span>
+        </button>
+      </nav>
+
+      <!-- Acronym & Terminology Modal -->
+      <div
+        id="acronym-guide-modal"
+        class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      >
+        <div class="w-full max-w-sm bg-[#1c1714] border border-amber-500/30 rounded-3xl p-4 space-y-3 max-h-[82dvh] overflow-y-auto custom-scroll shadow-2xl">
+          <div class="flex items-center justify-between border-b border-white/10 pb-2">
+            <h3 class="text-sm font-extrabold text-amber-300">📖 Acronym &amp; Field Guide</h3>
+            <button
+              id="close-guide-modal-btn"
+              type="button"
+              class="tactile-btn px-2 py-1 rounded-lg bg-stone-800 text-stone-200 text-xs font-mono"
+            >
+              ✕
+            </button>
+          </div>
+          <div class="space-y-2.5 text-xs">
+            <div>
+              <div class="font-mono font-extrabold text-red-300">DPS — Damage Per Second</div>
+              <p class="text-stone-300 mt-0.5">Measures sustained offensive hunt output over time; higher ATK and faster hunt cycles drive stronger clears in tough zones.</p>
+            </div>
+            <div>
+              <div class="font-mono font-extrabold text-sky-300">APS — Attacks Per Second</div>
+              <p class="text-stone-300 mt-0.5">Reflects how frequently your dinosaur strikes and completes hunt cycles as speed multipliers and gear increase.</p>
+            </div>
+            <div>
+              <div class="font-mono font-extrabold text-indigo-300">RNG — Random Number Generation</div>
+              <p class="text-stone-300 mt-0.5">Controls chance-based rolls like Amber drop odds and Critical Haul triggers on each completed hunt.</p>
+            </div>
+            <div>
+              <div class="font-mono font-extrabold text-red-200">ATK — Attack Power</div>
+              <p class="text-stone-300 mt-0.5">Determines which dangerous hunting grounds your dinosaur can unlock and hunt.</p>
+            </div>
+            <div>
+              <div class="font-mono font-extrabold text-purple-300">CRIT — Critical Haul</div>
+              <p class="text-stone-300 mt-0.5">Chance on a completed hunt to double Meat &amp; Amber rewards and boost Amber odds.</p>
+            </div>
+            <div>
+              <div class="font-mono font-extrabold text-orange-300">FS — Fossil Shards (Prestige Currency)</div>
+              <p class="text-stone-300 mt-0.5">Earned when ascending in the Apex tab; spend unspent FS across Passive Skill Tree branches to customize permanent bonuses.</p>
+            </div>
+            <div>
+              <div class="font-mono font-extrabold text-amber-200">TI — Tier / Evolution Stage</div>
+              <p class="text-stone-300 mt-0.5">Dinosaur evolution rank from TI 1 (Hatchling Compsognathus) up to TI 10 (Apex Tyrannosaurus Rex).</p>
+            </div>
+            <div>
+              <div class="font-mono font-extrabold text-emerald-300">AFK / IDLE</div>
+              <p class="text-stone-300 mt-0.5">Automated hunting while you are away or browsing other tabs, up to 6 hours offline.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shareable PNG Brag Card Preview Modal -->
+      <div
+        id="share-png-modal"
+        class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      >
+        <div class="w-full max-w-sm bg-[#1c1714] border border-amber-400/35 rounded-3xl p-4 space-y-3 max-h-[88dvh] overflow-y-auto custom-scroll shadow-2xl">
+          <div class="flex items-center justify-between border-b border-white/10 pb-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-amber-300">📸 Progress Brag Card (PNG)</h3>
+              <p class="text-[10px] font-mono text-stone-400">Saved to device &amp; ready to share</p>
+            </div>
+            <button
+              id="close-share-modal-btn"
+              type="button"
+              class="tactile-btn px-2 py-1 rounded-lg bg-stone-800 text-stone-200 text-xs font-mono"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="bg-stone-950 border border-white/10 rounded-2xl p-2 flex items-center justify-center">
+            <img
+              id="share-png-preview-img"
+              alt="Apex Roar Progress Brag Card PNG Preview"
+              class="w-full h-auto rounded-xl object-contain max-h-[44dvh]"
+            />
+          </div>
+
+          <p id="share-png-status-note" class="text-[11px] text-stone-300 text-center leading-snug">
+            PNG download triggered. You can also re-download or share directly with friends.
+          </p>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              id="redownload-png-btn"
+              type="button"
+              class="tactile-btn py-2.5 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/15 text-amber-200 font-extrabold text-xs"
+            >
+              ⬇️ Download PNG
+            </button>
+            <button
+              id="native-share-png-btn"
+              type="button"
+              class="tactile-btn py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-stone-950 font-extrabold text-xs shadow"
+            >
+              🚀 Share Image
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'apex_roar_save_v1';
+      const AUTOSAVE_INTERVAL_SEC = 300; // 5 minutes (300 seconds)
+
+      // 10 Dinosaur Evolution Stages culminating in Apex Tyrannosaurus Rex
+      const DINOSAURS = [
+        {
+          id: 'compsognathus',
+          tier: 1,
+          name: 'Hatchling Compsognathus',
+          emoji: '🦎',
+          badge: 'HATCHLING',
+          desc: 'Tiny, nimble hatchling darting through ferns to gather starter Meat and Amber.',
+          baseAttack: 10,
+          baseSpeedMult: 0.85,
+          baseLootMult: 0.9,
+          evolveMeatCost: 110,
+          evolveAmberCost: 8,
+        },
+        {
+          id: 'velociraptor',
+          tier: 2,
+          name: 'Scavenger Velociraptor',
+          emoji: '🦅',
+          badge: 'SICKLE STALKER',
+          desc: 'Sharp-clawed raptor that spots amber veins faster and harries meadow prey.',
+          baseAttack: 24,
+          baseSpeedMult: 0.96,
+          baseLootMult: 1.12,
+          evolveMeatCost: 340,
+          evolveAmberCost: 22,
+        },
+        {
+          id: 'deinonychus',
+          tier: 3,
+          name: 'Pack Deinonychus',
+          emoji: '🐺',
+          badge: 'PACK RAIDER',
+          desc: 'Relentless coordinated hunter built for rapid strikes and steady carcass hauls.',
+          baseAttack: 52,
+          baseSpeedMult: 1.06,
+          baseLootMult: 1.36,
+          evolveMeatCost: 1100,
+          evolveAmberCost: 55,
+        },
+        {
+          id: 'utahraptor',
+          tier: 4,
+          name: 'Swift Utahraptor',
+          emoji: '🐆',
+          badge: 'HEAVY RAPTOR',
+          desc: 'Massive dromaeosaur combining sprint speed with bone-deep slashing force.',
+          baseAttack: 105,
+          baseSpeedMult: 1.15,
+          baseLootMult: 1.62,
+          evolveMeatCost: 3400,
+          evolveAmberCost: 130,
+        },
+        {
+          id: 'parasaurolophus',
+          tier: 5,
+          name: 'Crest Parasaurolophus',
+          emoji: '🎺',
+          badge: 'RESONANT RUNNER',
+          desc: 'Sweeping-crested powerhouse whose calls rally herd momentum and endurance.',
+          baseAttack: 210,
+          baseSpeedMult: 1.24,
+          baseLootMult: 1.92,
+          evolveMeatCost: 10500,
+          evolveAmberCost: 310,
+        },
+        {
+          id: 'ankylosaurus',
+          tier: 6,
+          name: 'Armored Ankylosaurus',
+          emoji: '🐢',
+          badge: 'CLUB JUGGERNAUT',
+          desc: 'Living fortress with osteoderm plating and a tail club that crushes tough hides.',
+          baseAttack: 420,
+          baseSpeedMult: 1.32,
+          baseLootMult: 2.28,
+          evolveMeatCost: 32000,
+          evolveAmberCost: 720,
+        },
+        {
+          id: 'triceratops',
+          tier: 7,
+          name: 'Horned Triceratops',
+          emoji: '🦏',
+          badge: 'TRIPLE-HORN RAM',
+          desc: 'Charging three-horned battering ram that breaks through armored herds.',
+          baseAttack: 820,
+          baseSpeedMult: 1.42,
+          baseLootMult: 2.7,
+          evolveMeatCost: 98000,
+          evolveAmberCost: 1650,
+        },
+        {
+          id: 'allosaurus',
+          tier: 8,
+          name: 'Spined Allosaurus',
+          emoji: '🐊',
+          badge: 'APEX STALKER',
+          desc: 'Lethal ridge-browed predator with hatchet jaws and punishing hunt tempo.',
+          baseAttack: 1550,
+          baseSpeedMult: 1.52,
+          baseLootMult: 3.18,
+          evolveMeatCost: 290000,
+          evolveAmberCost: 3700,
+        },
+        {
+          id: 'brachiosaurus',
+          tier: 9,
+          name: 'Titan Brachiosaurus',
+          emoji: '🦕',
+          badge: 'COLOSSAL TITAN',
+          desc: 'Towering continental giant whose sheer presence commands massive hauls.',
+          baseAttack: 2800,
+          baseSpeedMult: 1.62,
+          baseLootMult: 3.72,
+          evolveMeatCost: 860000,
+          evolveAmberCost: 8200,
+        },
+        {
+          id: 'apex_trex',
+          tier: 10,
+          name: 'Apex Tyrannosaurus Rex',
+          emoji: '🦖',
+          badge: 'SOVEREIGN OF ALL LAND',
+          desc: 'Supreme bone-crushing Tyrannosaurus Rex capable of hunting every beast on land.',
+          baseAttack: 5200,
+          baseSpeedMult: 1.78,
+          baseLootMult: 4.5,
+          evolveMeatCost: null,
+          evolveAmberCost: null,
+        },
+      ];
+
+      // 8 Progressive Hunting Grounds
+      const PREY_GROUNDS = [
+        {
+          id: 'sunlit_fern_hollow',
+          tier: 1,
+          name: 'Sunlit Fern Hollow',
+          emoji: '🌿',
+          subtitle: 'Fern swarms, beetles & sunlit undergrowth',
+          reqAttack: 0,
+          baseDuration: 5.0,
+          baseMeat: 14,
+          amberChance: 0.22,
+          baseAmber: 2,
+        },
+        {
+          id: 'amber_river_flats',
+          tier: 2,
+          name: 'Amber River Flats',
+          emoji: '🌊',
+          subtitle: 'Resin-rich riverbanks & swift shoreline prey',
+          reqAttack: 22,
+          baseDuration: 5.8,
+          baseMeat: 34,
+          amberChance: 0.28,
+          baseAmber: 5,
+        },
+        {
+          id: 'tar_basin_rim',
+          tier: 3,
+          name: 'Tar Basin Rim',
+          emoji: '🕳️',
+          subtitle: 'Heavy-footed beasts trapped along sticky edges',
+          reqAttack: 55,
+          baseDuration: 6.6,
+          baseMeat: 85,
+          amberChance: 0.34,
+          baseAmber: 11,
+        },
+        {
+          id: 'basalt_ridge',
+          tier: 4,
+          name: 'Basalt Ridge',
+          emoji: '🪨',
+          subtitle: 'Steep volcanic rock shelves & agile climbers',
+          reqAttack: 130,
+          baseDuration: 7.4,
+          baseMeat: 210,
+          amberChance: 0.4,
+          baseAmber: 24,
+        },
+        {
+          id: 'scorched_canyon',
+          tier: 5,
+          name: 'Scorched Canyon',
+          emoji: '🏜️',
+          subtitle: 'Sun-baked gorges & aggressive pack hunters',
+          reqAttack: 320,
+          baseDuration: 8.2,
+          baseMeat: 520,
+          amberChance: 0.47,
+          baseAmber: 52,
+        },
+        {
+          id: 'obsidian_badlands',
+          tier: 6,
+          name: 'Obsidian Badlands',
+          emoji: '🖤',
+          subtitle: 'Glass-shard plains & armored bruisers',
+          reqAttack: 800,
+          baseDuration: 9.0,
+          baseMeat: 1350,
+          amberChance: 0.55,
+          baseAmber: 115,
+        },
+        {
+          id: 'volcanic_caldera',
+          tier: 7,
+          name: 'Volcanic Caldera',
+          emoji: '🌋',
+          subtitle: 'Ember vents & colossal horned/plated titans',
+          reqAttack: 1950,
+          baseDuration: 9.8,
+          baseMeat: 3400,
+          amberChance: 0.64,
+          baseAmber: 250,
+        },
+        {
+          id: 'apex_pangaea_crown',
+          tier: 8,
+          name: 'Apex Pangaea Crown',
+          emoji: '👑',
+          subtitle: 'Every herd, apex rival & giant across the continent',
+          reqAttack: 4200,
+          baseDuration: 10.8,
+          baseMeat: 8500,
+          amberChance: 0.74,
+          baseAmber: 540,
+        },
+      ];
+
+      // 8 Gear Upgrades
+      const GEAR_SLOTS = [
+        {
+          id: 'hunting_claws',
+          name: 'Hunting Claws',
+          emoji: '🗡️',
+          desc: 'Razor-honed talons accelerate hunt cycles and boost baseline Attack Power.',
+          baseMeatCost: 30,
+          costScale: 1.66,
+          amberCostStartLvl: 4,
+          amberBase: 3,
+          amberScale: 1.55,
+        },
+        {
+          id: 'tracking_harness',
+          name: 'Tracking Harness',
+          emoji: '🧭',
+          desc: 'Scent-rig & fossil lens that raise Amber drop odds and Critical Haul chance.',
+          baseMeatCost: 55,
+          costScale: 1.7,
+          amberCostStartLvl: 1,
+          amberBase: 4,
+          amberScale: 1.56,
+        },
+        {
+          id: 'apex_jaws',
+          name: 'Apex Jaws',
+          emoji: '🦴',
+          desc: 'Reinforced bite frame that crushes tough prey for higher Meat yield and ATK.',
+          baseMeatCost: 90,
+          costScale: 1.74,
+          amberCostStartLvl: 1,
+          amberBase: 6,
+          amberScale: 1.58,
+        },
+        {
+          id: 'serrated_talons',
+          name: 'Serrated Talons',
+          emoji: '⚔️',
+          desc: 'Saw-edged claws that tear deeper wounds for bonus Meat and faster strikes.',
+          baseMeatCost: 185,
+          costScale: 1.78,
+          amberCostStartLvl: 1,
+          amberBase: 14,
+          amberScale: 1.62,
+        },
+        {
+          id: 'amber_siphon',
+          name: 'Amber Siphon',
+          emoji: '🏺',
+          desc: 'Resin-extracting rig that boosts Amber haul amounts and Amber discovery odds.',
+          baseMeatCost: 350,
+          costScale: 1.82,
+          amberCostStartLvl: 1,
+          amberBase: 26,
+          amberScale: 1.65,
+        },
+        {
+          id: 'thermal_sight',
+          name: 'Thermal Sight',
+          emoji: '👁️',
+          desc: 'Heat-sensing visor that sharpens CRIT precision and accelerates hunt tracking.',
+          baseMeatCost: 680,
+          costScale: 1.85,
+          amberCostStartLvl: 1,
+          amberBase: 50,
+          amberScale: 1.68,
+        },
+        {
+          id: 'quake_stomp',
+          name: 'Quake Stomp',
+          emoji: '💥',
+          desc: 'Seismic foot-plates that topple heavy prey for massive ATK and Meat bonuses.',
+          baseMeatCost: 1350,
+          costScale: 1.88,
+          amberCostStartLvl: 1,
+          amberBase: 95,
+          amberScale: 1.7,
+        },
+        {
+          id: 'primeval_crown',
+          name: 'Primeval Crown',
+          emoji: '👑',
+          desc: 'Ancient sovereign crest empowering ATK, Hunt Speed, Meat yield, and Amber.',
+          baseMeatCost: 2700,
+          costScale: 1.92,
+          amberCostStartLvl: 1,
+          amberBase: 185,
+          amberScale: 1.74,
+        },
+      ];
+
+      // Long-Term Progression Achievements
+      const ACHIEVEMENTS = [
+        {
+          id: 'meat_1k',
+          title: 'First Feast',
+          desc: 'Harvest 1,000 total Meat across hunts.',
+          category: 'meat',
+          target: 1000,
+          rewardType: 'meatPct',
+          rewardVal: 5,
+          rewardLabel: '+5% Meat Yield',
+        },
+        {
+          id: 'meat_100k',
+          title: 'Primeval Butcher',
+          desc: 'Harvest 100,000 total Meat across all runs.',
+          category: 'meat',
+          target: 100000,
+          rewardType: 'meatPct',
+          rewardVal: 12,
+          rewardLabel: '+12% Meat Yield',
+        },
+        {
+          id: 'amber_100',
+          title: 'Amber Seeker',
+          desc: 'Collect 100 total Amber from hunting grounds.',
+          category: 'amber',
+          target: 100,
+          rewardType: 'amberPct',
+          rewardVal: 8,
+          rewardLabel: '+8% Amber Yield',
+        },
+        {
+          id: 'amber_1500',
+          title: 'Fossil Vault',
+          desc: 'Collect 1,500 total Amber.',
+          category: 'amber',
+          target: 1500,
+          rewardType: 'amberPct',
+          rewardVal: 15,
+          rewardLabel: '+15% Amber Yield',
+        },
+        {
+          id: 'gear_15',
+          title: 'Armory Forged',
+          desc: 'Reach combined Gear Level 15 across all 8 gear slots.',
+          category: 'gear',
+          target: 15,
+          rewardType: 'speedPct',
+          rewardVal: 5,
+          rewardLabel: '+5% Hunt Speed',
+        },
+        {
+          id: 'gear_60',
+          title: 'Master Outfitter',
+          desc: 'Reach combined Gear Level 60 across all 8 gear slots.',
+          category: 'gear',
+          target: 60,
+          rewardType: 'meatPct',
+          rewardVal: 10,
+          rewardLabel: '+10% Meat Yield',
+        },
+        {
+          id: 'dino_tier_5',
+          title: 'Resonant Runner',
+          desc: 'Evolve to TI 5 (Crest Parasaurolophus) or higher.',
+          category: 'dino',
+          target: 5,
+          rewardType: 'speedPct',
+          rewardVal: 6,
+          rewardLabel: '+6% Hunt Speed',
+        },
+        {
+          id: 'dino_tier_10',
+          title: 'Apex Land Sovereign',
+          desc: 'Evolve into the TI 10 Apex Tyrannosaurus Rex.',
+          category: 'dino',
+          target: 10,
+          rewardType: 'amberPct',
+          rewardVal: 12,
+          rewardLabel: '+12% Amber Yield',
+        },
+        {
+          id: 'hunts_500',
+          title: 'Relentless Stalker',
+          desc: 'Complete 500 total hunts.',
+          category: 'hunts',
+          target: 500,
+          rewardType: 'speedPct',
+          rewardVal: 5,
+          rewardLabel: '+5% Hunt Speed',
+        },
+        {
+          id: 'ascend_1',
+          title: 'Reborn in Ash',
+          desc: 'Complete 1 Ascension for Fossil Shards (FS).',
+          category: 'ascend',
+          target: 1,
+          rewardType: 'fsPct',
+          rewardVal: 8,
+          rewardLabel: '+8% FS Yield',
+        },
+        {
+          id: 'shards_15',
+          title: 'Shard Collector',
+          desc: 'Hold 15 Fossil Shards (FS).',
+          category: 'shards',
+          target: 15,
+          rewardType: 'fsPct',
+          rewardVal: 12,
+          rewardLabel: '+12% FS Yield',
+        },
+      ];
+
+      // 4-Branch Passive Skill Tree
+      const SKILL_BRANCHES = [
+        { id: 'carnage', label: '🥩 Carnage' },
+        { id: 'amber_loot', label: '🔸 Amber & Loot' },
+        { id: 'hunt_speed', label: '⚡ Hunt Speed' },
+        { id: 'apex_evo', label: '🦖 Apex Evolution' },
+      ];
+
+      const SKILL_NODES = [
+        {
+          id: 'carnage_cleaver',
+          branch: 'carnage',
+          tier: 1,
+          name: 'Serrated Rip',
+          emoji: '🦷',
+          desc: 'Increases Meat yield per hunt and boosts Attack Power (ATK).',
+          maxRank: 5,
+          costPerRank: 1,
+          prereqId: null,
+          prereqRank: 0,
+          meatPctPerRank: 8,
+          atkPctPerRank: 8,
+        },
+        {
+          id: 'carnage_crit_edge',
+          branch: 'carnage',
+          tier: 2,
+          name: 'Vital Artery Strike',
+          emoji: '💥',
+          desc: 'Raises Critical Haul (CRIT) chance and adds extra Meat output.',
+          maxRank: 4,
+          costPerRank: 2,
+          prereqId: 'carnage_cleaver',
+          prereqRank: 2,
+          critChancePerRank: 0.03,
+          meatPctPerRank: 6,
+        },
+        {
+          id: 'carnage_sovereign_maul',
+          branch: 'carnage',
+          tier: 3,
+          name: 'Titan Bonebreaker',
+          emoji: '🦴',
+          desc: 'Capstone carnage surge boosting Attack Power and Meat yield for heavy prey.',
+          maxRank: 3,
+          costPerRank: 3,
+          prereqId: 'carnage_crit_edge',
+          prereqRank: 2,
+          atkPctPerRank: 16,
+          meatPctPerRank: 14,
+        },
+        {
+          id: 'amber_prospecting',
+          branch: 'amber_loot',
+          tier: 1,
+          name: 'Amber Vein Sense',
+          emoji: '🔸',
+          desc: 'Increases Amber drop chance and Amber haul size on completed hunts.',
+          maxRank: 5,
+          costPerRank: 1,
+          prereqId: null,
+          prereqRank: 0,
+          amberChancePerRank: 0.03,
+          amberPctPerRank: 10,
+        },
+        {
+          id: 'amber_silt_extractor',
+          branch: 'amber_loot',
+          tier: 2,
+          name: 'Resin Excavation',
+          emoji: '⛏️',
+          desc: 'Boosts Amber value and adds extra Meat haul efficiency.',
+          maxRank: 4,
+          costPerRank: 2,
+          prereqId: 'amber_prospecting',
+          prereqRank: 2,
+          amberPctPerRank: 14,
+          meatPctPerRank: 5,
+        },
+        {
+          id: 'amber_relic_magnet',
+          branch: 'amber_loot',
+          tier: 3,
+          name: 'Primordial Reliquary',
+          emoji: '✨',
+          desc: 'Capstone amber mastery boosting Amber yield, drop odds, and Rally progress.',
+          maxRank: 3,
+          costPerRank: 3,
+          prereqId: 'amber_silt_extractor',
+          prereqRank: 2,
+          amberPctPerRank: 20,
+          amberChancePerRank: 0.04,
+          rallyGainPerRank: 0.03,
+        },
+        {
+          id: 'speed_strider',
+          branch: 'hunt_speed',
+          tier: 1,
+          name: 'Strider Cadence',
+          emoji: '💨',
+          desc: 'Accelerates hunt cycle speed across all hunting grounds.',
+          maxRank: 5,
+          costPerRank: 1,
+          prereqId: null,
+          prereqRank: 0,
+          speedPctPerRank: 7,
+        },
+        {
+          id: 'speed_rally_momentum',
+          branch: 'hunt_speed',
+          tier: 2,
+          name: 'Apex Rally Surge',
+          emoji: '⚡',
+          desc: 'Increases Rally Hunt progress gain and maintains brisk hunt tempo.',
+          maxRank: 4,
+          costPerRank: 2,
+          prereqId: 'speed_strider',
+          prereqRank: 2,
+          rallyGainPerRank: 0.04,
+          speedPctPerRank: 5,
+        },
+        {
+          id: 'speed_blitz_predator',
+          branch: 'hunt_speed',
+          tier: 3,
+          name: 'Relentless Blitz',
+          emoji: '🌪️',
+          desc: 'Capstone speed mastery dramatically boosting Hunt Speed and CRIT odds.',
+          maxRank: 3,
+          costPerRank: 3,
+          prereqId: 'speed_rally_momentum',
+          prereqRank: 2,
+          speedPctPerRank: 12,
+          critChancePerRank: 0.03,
+        },
+        {
+          id: 'evo_lineage_codex',
+          branch: 'apex_evo',
+          tier: 1,
+          name: 'Lineage Conditioning',
+          emoji: '🧬',
+          desc: 'Reduces Dino Training & Gear upgrade Meat costs and adds ATK.',
+          maxRank: 5,
+          costPerRank: 1,
+          prereqId: null,
+          prereqRank: 0,
+          costDiscountPctPerRank: 5,
+          atkPctPerRank: 5,
+        },
+        {
+          id: 'evo_amber_attunement',
+          branch: 'apex_evo',
+          tier: 2,
+          name: 'Amber Evolution Bond',
+          emoji: '🧬',
+          desc: 'Reduces Dinosaur Evolution Meat & Amber costs and boosts loot.',
+          maxRank: 4,
+          costPerRank: 2,
+          prereqId: 'evo_lineage_codex',
+          prereqRank: 2,
+          evoCostDiscountPctPerRank: 7,
+          meatPctPerRank: 5,
+        },
+        {
+          id: 'evo_trex_sovereignty',
+          branch: 'apex_evo',
+          tier: 3,
+          name: 'Tyrant Sovereign',
+          emoji: '👑',
+          desc: 'Capstone evolution mastery lowering evolution costs and boosting all output.',
+          maxRank: 3,
+          costPerRank: 3,
+          prereqId: 'evo_amber_attunement',
+          prereqRank: 2,
+          evoCostDiscountPctPerRank: 10,
+          meatPctPerRank: 10,
+          amberPctPerRank: 10,
+          speedPctPerRank: 6,
+        },
+      ];
+
+      function createDefaultGearLevels() {
+        const levels = {};
+        GEAR_SLOTS.forEach((slot) => {
+          levels[slot.id] = 1;
+        });
+        return levels;
+      }
+
+      function createDefaultSkillRanks() {
+        const ranks = {};
+        SKILL_NODES.forEach((node) => {
+          ranks[node.id] = 0;
+        });
+        return ranks;
+      }
+
+      function createDefaultZoneHunts() {
+        const counts = {};
+        PREY_GROUNDS.forEach((zone) => {
+          counts[zone.id] = 0;
+        });
+        return counts;
+      }
+
+      const ZONE_MILESTONE_STEP = 100;
+
+      function createDefaultState() {
+        return {
+          meat: 45,
+          totalMeatEarned: 45,
+          amber: 10,
+          totalAmberEarned: 10,
+          fossilShards: 0,
+          ascensionsCompleted: 0,
+          dinoTier: 1,
+          trainingLevel: 1,
+          selectedPreyId: 'sunlit_fern_hollow',
+          huntProgress: 0,
+          totalHunts: 0,
+          zoneHunts: createDefaultZoneHunts(),
+          gearLevels: createDefaultGearLevels(),
+          skillRanks: createDefaultSkillRanks(),
+          activeSkillBranch: 'carnage',
+          unlockedAchievements: [],
+          unreadAchievementCount: 0,
+          achievementFilter: 'all',
+          hasDismissedFirstGuide: false,
+          activeTab: 'hunt',
+          autoHunt: true,
+          soundEnabled: true,
+          lastSavedAt: Date.now(),
+          logs: [
+            'Hatchling Compsognathus entered Sunlit Fern Hollow — auto-hunt active!',
+            'Upgrade 8 gear slots and evolve up to TI 10: Apex Tyrannosaurus Rex.'
+          ],
+        };
+      }
+
+      let state = createDefaultState();
+      let toastTimeout = null;
+      let audioCtx = null;
+      let lastFrameTime = performance.now();
+      let saveAccumulator = 0;
+      let latestSharePngDataUrl = '';
+      let latestSharePngBlob = null;
+
+      // ========================================================================
+      // SAFE NUMBER & CURRENCY HELPERS
+      // ========================================================================
+      function sanitizeNonNegativeNumber(val, fallback = 0) {
+        if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+          return val;
+        }
+        if (typeof val === 'string' && val.trim() !== '') {
+          const parsed = Number(val);
+          if (Number.isFinite(parsed) && parsed >= 0) {
+            return parsed;
+          }
+        }
+        return Number.isFinite(fallback) && fallback >= 0 ? fallback : 0;
+      }
+
+      function normalizeCurrencyState(targetState, fallbackSource = null) {
+        const fb = fallbackSource && typeof fallbackSource === 'object' ? fallbackSource : {};
+        const meat = sanitizeNonNegativeNumber(targetState.meat, sanitizeNonNegativeNumber(fb.meat, 0));
+        const amber = sanitizeNonNegativeNumber(targetState.amber, sanitizeNonNegativeNumber(fb.amber, 0));
+        const totalMeatEarned = Math.max(
+          meat,
+          sanitizeNonNegativeNumber(targetState.totalMeatEarned, sanitizeNonNegativeNumber(fb.totalMeatEarned, meat))
+        );
+        const totalAmberEarned = Math.max(
+          amber,
+          sanitizeNonNegativeNumber(targetState.totalAmberEarned, sanitizeNonNegativeNumber(fb.totalAmberEarned, amber))
+        );
+        const fossilShards = Math.floor(
+          sanitizeNonNegativeNumber(targetState.fossilShards, sanitizeNonNegativeNumber(fb.fossilShards, 0))
+        );
+
+        targetState.meat = meat;
+        targetState.amber = amber;
+        targetState.totalMeatEarned = totalMeatEarned;
+        targetState.totalAmberEarned = totalAmberEarned;
+        targetState.fossilShards = fossilShards;
+      }
+
+      // ========================================================================
+      // SOUND ENGINE (Web Audio API)
+      // ========================================================================
+      function playTone(freq, duration = 0.09, type = 'triangle', gainVal = 0.06) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (err) {
+          // Ignore audio restrictions silently
+        }
+      }
+
+      function playHuntCompleteSound(isCrit) {
+        if (isCrit) {
+          playTone(520, 0.08, 'sine', 0.07);
+          setTimeout(() => playTone(780, 0.14, 'triangle', 0.08), 70);
+        } else {
+          playTone(260, 0.08, 'triangle', 0.05);
+          setTimeout(() => playTone(340, 0.09, 'sine', 0.05), 60);
+        }
+      }
+
+      function playUpgradeSound() {
+        playTone(320, 0.07, 'triangle', 0.06);
+        setTimeout(() => playTone(480, 0.08, 'triangle', 0.06), 55);
+        setTimeout(() => playTone(640, 0.12, 'sine', 0.07), 110);
+      }
+
+      // ========================================================================
+      // NUMBER FORMATTING & STAT CALCULATIONS
+      // ========================================================================
+      function formatNumber(num) {
+        if (!Number.isFinite(num) || num < 0) return '0';
+        if (num < 1000) {
+          return num >= 100 ? Math.floor(num).toString() : Number(num.toFixed(1)).toString().replace(/\.0$/, '');
+        }
+        const suffixes = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi'];
+        const tier = Math.floor(Math.log10(num) / 3);
+        if (tier >= suffixes.length) {
+          return num.toExponential(2);
+        }
+        const scale = Math.pow(10, tier * 3);
+        const scaled = num / scale;
+        const decimals = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
+        return scaled.toFixed(decimals).replace(/\.0+$/, '').replace(/(\.[1-9])0$/, '$1') + suffixes[tier];
+      }
+
+      function getCurrentDino() {
+        return DINOSAURS.find((d) => d.tier === state.dinoTier) || DINOSAURS[0];
+      }
+
+      function getNextDino() {
+        return DINOSAURS.find((d) => d.tier === state.dinoTier + 1) || null;
+      }
+
+      function getSelectedPrey() {
+        return PREY_GROUNDS.find((p) => p.id === state.selectedPreyId) || PREY_GROUNDS[0];
+      }
+
+      function getSkillRank(skillId) {
+        if (!state.skillRanks || typeof state.skillRanks !== 'object') return 0;
+        const node = SKILL_NODES.find((n) => n.id === skillId);
+        const maxRank = node ? node.maxRank : 1;
+        return Math.min(maxRank, Math.max(0, Math.floor(sanitizeNonNegativeNumber(state.skillRanks[skillId], 0))));
+      }
+
+      function getSpentFossilShards() {
+        let spent = 0;
+        SKILL_NODES.forEach((node) => {
+          spent += getSkillRank(node.id) * node.costPerRank;
+        });
+        return spent;
+      }
+
+      function getAvailableFossilShards() {
+        const total = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
+        return Math.max(0, total - getSpentFossilShards());
+      }
+
+      function getSkillPrereqStatus(node) {
+        if (!node.prereqId) {
+          return { met: true, label: '' };
+        }
+        const prereqNode = SKILL_NODES.find((n) => n.id === node.prereqId);
+        const currentPrereqRank = getSkillRank(node.prereqId);
+        const requiredRank = node.prereqRank || 1;
+        const met = currentPrereqRank >= requiredRank;
+        return {
+          met,
+          label: `Req: ${prereqNode ? prereqNode.name : node.prereqId} Lv.${currentPrereqRank}/${requiredRank}`,
+        };
+      }
+
+      function canRefundSkillRank(node) {
+        const currentRank = getSkillRank(node.id);
+        if (currentRank <= 0) return false;
+        const nextRankAfterRefund = currentRank - 1;
+        for (const other of SKILL_NODES) {
+          if (other.prereqId === node.id && getSkillRank(other.id) > 0) {
+            if (nextRankAfterRefund < (other.prereqRank || 1)) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+
+      function computeSkillTreeBonuses() {
+        const totals = {
+          meatPct: 0,
+          amberPct: 0,
+          amberChanceAdd: 0,
+          speedPct: 0,
+          atkPct: 0,
+          critChanceAdd: 0,
+          rallyGainAdd: 0,
+          costDiscountPct: 0,
+          evoCostDiscountPct: 0,
+        };
+
+        SKILL_NODES.forEach((node) => {
+          const rank = getSkillRank(node.id);
+          if (rank <= 0) return;
+          if (node.meatPctPerRank) totals.meatPct += node.meatPctPerRank * rank;
+          if (node.amberPctPerRank) totals.amberPct += node.amberPctPerRank * rank;
+          if (node.amberChancePerRank) totals.amberChanceAdd += node.amberChancePerRank * rank;
+          if (node.speedPctPerRank) totals.speedPct += node.speedPctPerRank * rank;
+          if (node.atkPctPerRank) totals.atkPct += node.atkPctPerRank * rank;
+          if (node.critChancePerRank) totals.critChanceAdd += node.critChancePerRank * rank;
+          if (node.rallyGainPerRank) totals.rallyGainAdd += node.rallyGainPerRank * rank;
+          if (node.costDiscountPctPerRank) totals.costDiscountPct += node.costDiscountPctPerRank * rank;
+          if (node.evoCostDiscountPctPerRank) totals.evoCostDiscountPct += node.evoCostDiscountPctPerRank * rank;
+        });
+
+        totals.costDiscountPct = Math.min(60, totals.costDiscountPct);
+        totals.evoCostDiscountPct = Math.min(65, totals.evoCostDiscountPct);
+        return totals;
+      }
+
+      function getAchievementMetricValue(category) {
+        if (category === 'meat') return state.totalMeatEarned || 0;
+        if (category === 'amber') return state.totalAmberEarned || 0;
+        if (category === 'gear') {
+          return GEAR_SLOTS.reduce((sum, slot) => sum + (state.gearLevels[slot.id] || 1), 0);
+        }
+        if (category === 'dino') return state.dinoTier || 1;
+        if (category === 'hunts') return state.totalHunts || 0;
+        if (category === 'ascend') return state.ascensionsCompleted || 0;
+        if (category === 'shards') return state.fossilShards || 0;
+        return 0;
+      }
+
+      function computeAchievementBonuses() {
+        const bonuses = {
+          meatPct: 0,
+          amberPct: 0,
+          speedPct: 0,
+          fsPct: 0,
+        };
+        const unlockedSet = new Set(state.unlockedAchievements || []);
+        ACHIEVEMENTS.forEach((ach) => {
+          if (unlockedSet.has(ach.id) && Object.prototype.hasOwnProperty.call(bonuses, ach.rewardType)) {
+            bonuses[ach.rewardType] += ach.rewardVal;
+          }
+        });
+        return bonuses;
+      }
+
+      function evaluateAchievements() {
+        if (!Array.isArray(state.unlockedAchievements)) {
+          state.unlockedAchievements = [];
+        }
+        const unlockedSet = new Set(state.unlockedAchievements);
+        let newlyUnlocked = 0;
+
+        ACHIEVEMENTS.forEach((ach) => {
+          if (unlockedSet.has(ach.id)) return;
+          const currentVal = getAchievementMetricValue(ach.category);
+          if (currentVal >= ach.target) {
+            unlockedSet.add(ach.id);
+            state.unlockedAchievements.push(ach.id);
+            state.unreadAchievementCount = (state.unreadAchievementCount || 0) + 1;
+            newlyUnlocked += 1;
+            pushLog(`Achievement Unlocked: ${ach.title} (${ach.rewardLabel})!`);
+            showToast(`🏆 Achievement: ${ach.title} (${ach.rewardLabel})`);
+          }
+        });
+
+        if (newlyUnlocked > 0) {
+          playUpgradeSound();
+          saveGame(false, false);
+        }
+      }
+
+      function getGearTierBadge(level) {
+        if (level >= 15) return { label: 'APEX', cls: 'bg-red-500/20 text-red-300 border-red-500/40' };
+        if (level >= 10) return { label: 'MYTHIC', cls: 'bg-purple-500/20 text-purple-300 border-purple-500/40' };
+        if (level >= 6) return { label: 'RARE', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
+        if (level >= 3) return { label: 'UNCOMMON', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+        return { label: 'COMMON', cls: 'bg-stone-700/60 text-stone-300 border-white/10' };
+      }
+
+      function getGearUpgradeCost(slotId, targetLevel) {
+        const slot = GEAR_SLOTS.find((g) => g.id === slotId) || GEAR_SLOTS[0];
+        const lvl = Math.max(1, targetLevel || state.gearLevels[slotId] || 1);
+        const skillBonuses = computeSkillTreeBonuses();
+        const discountMult = Math.max(0.35, 1 - skillBonuses.costDiscountPct / 100);
+        const meatCost = Math.max(1, Math.round(slot.baseMeatCost * Math.pow(slot.costScale, lvl - 1) * discountMult));
+        const amberCost =
+          lvl >= slot.amberCostStartLvl
+            ? Math.max(1, Math.round(slot.amberBase * Math.pow(slot.amberScale, lvl - slot.amberCostStartLvl) * discountMult))
+            : 0;
+        return { meatCost, amberCost };
+      }
+
+      function getGearStatBreakdown(slotId, level) {
+        const lvl = Math.max(1, Math.floor(level || 1));
+        const nextLvl = lvl + 1;
+
+        if (slotId === 'hunting_claws') {
+          const curAtk = (lvl - 1) * 10;
+          const nextAtk = (nextLvl - 1) * 10;
+          const curSpdPct = Math.round((lvl - 1) * 6.5 * 10) / 10;
+          const nextSpdPct = Math.round((nextLvl - 1) * 6.5 * 10) / 10;
+          const curCritPct = Math.round((lvl - 1) * 1.0 * 10) / 10;
+          const nextCritPct = Math.round((nextLvl - 1) * 1.0 * 10) / 10;
+          return {
+            primaryLabel: 'ATK & Speed',
+            currentSummary: `+${curAtk} ATK • +${curSpdPct}% Speed`,
+            nextSummary: `+${nextAtk} ATK • +${nextSpdPct}% Speed`,
+            deltaText: `+${nextAtk - curAtk} ATK, +${(nextSpdPct - curSpdPct).toFixed(1)}% Speed, +${(nextCritPct - curCritPct).toFixed(1)}% CRIT`,
+            valueScore: (nextAtk - curAtk) * 1.4 + (nextSpdPct - curSpdPct) * 6 + (nextCritPct - curCritPct) * 5,
+          };
+        }
+
+        if (slotId === 'tracking_harness') {
+          const curMeatPct = Math.round((lvl - 1) * 4 * 10) / 10;
+          const nextMeatPct = Math.round((nextLvl - 1) * 4 * 10) / 10;
+          const curAmbChancePct = Math.round((lvl - 1) * 2 * 10) / 10;
+          const nextAmbChancePct = Math.round((nextLvl - 1) * 2 * 10) / 10;
+          const curCritPct = Math.round((lvl - 1) * 1.8 * 10) / 10;
+          const nextCritPct = Math.round((nextLvl - 1) * 1.8 * 10) / 10;
+          return {
+            primaryLabel: 'Amber Odds & CRIT',
+            currentSummary: `+${curAmbChancePct}% Amber Odds • +${curCritPct}% CRIT`,
+            nextSummary: `+${nextAmbChancePct}% Amber Odds • +${nextCritPct}% CRIT`,
+            deltaText: `+${(nextAmbChancePct - curAmbChancePct).toFixed(1)}% Amber Odds, +${(nextCritPct - curCritPct).toFixed(1)}% CRIT, +${(nextMeatPct - curMeatPct).toFixed(1)}% Meat`,
+            valueScore: (nextAmbChancePct - curAmbChancePct) * 5 + (nextCritPct - curCritPct) * 6 + (nextMeatPct - curMeatPct) * 3,
+          };
+        }
+
+        if (slotId === 'apex_jaws') {
+          const curAtk = (lvl - 1) * 22;
+          const nextAtk = (nextLvl - 1) * 22;
+          const curMeatPct = Math.round((lvl - 1) * 9 * 10) / 10;
+          const nextMeatPct = Math.round((nextLvl - 1) * 9 * 10) / 10;
+          return {
+            primaryLabel: 'Meat Yield & ATK',
+            currentSummary: `+${curMeatPct}% Meat • +${curAtk} ATK`,
+            nextSummary: `+${nextMeatPct}% Meat • +${nextAtk} ATK`,
+            deltaText: `+${(nextMeatPct - curMeatPct).toFixed(1)}% Meat Yield, +${nextAtk - curAtk} ATK`,
+            valueScore: (nextMeatPct - curMeatPct) * 4.5 + (nextAtk - curAtk) * 1.1,
+          };
+        }
+
+        if (slotId === 'serrated_talons') {
+          const curSpdPct = Math.round((lvl - 1) * 7.5 * 10) / 10;
+          const nextSpdPct = Math.round((nextLvl - 1) * 7.5 * 10) / 10;
+          const curCritPct = Math.round((lvl - 1) * 2.0 * 10) / 10;
+          const nextCritPct = Math.round((nextLvl - 1) * 2.0 * 10) / 10;
+          return {
+            primaryLabel: 'Speed & CRIT',
+            currentSummary: `+${curSpdPct}% Speed • +${curCritPct}% CRIT`,
+            nextSummary: `+${nextSpdPct}% Speed • +${nextCritPct}% CRIT`,
+            deltaText: `+${(nextSpdPct - curSpdPct).toFixed(1)}% Hunt Speed, +${(nextCritPct - curCritPct).toFixed(1)}% CRIT`,
+            valueScore: (nextSpdPct - curSpdPct) * 6.5 + (nextCritPct - curCritPct) * 6,
+          };
+        }
+
+        if (slotId === 'amber_siphon') {
+          const curAmbChancePct = Math.round((lvl - 1) * 3.0 * 10) / 10;
+          const nextAmbChancePct = Math.round((nextLvl - 1) * 3.0 * 10) / 10;
+          const curAmbAmtPct = Math.round((lvl - 1) * 18.0 * 10) / 10;
+          const nextAmbAmtPct = Math.round((nextLvl - 1) * 18.0 * 10) / 10;
+          return {
+            primaryLabel: 'Amber Haul & Odds',
+            currentSummary: `+${curAmbAmtPct}% Amber Amt • +${curAmbChancePct}% Odds`,
+            nextSummary: `+${nextAmbAmtPct}% Amber Amt • +${nextAmbChancePct}% Odds`,
+            deltaText: `+${(nextAmbAmtPct - curAmbAmtPct).toFixed(1)}% Amber Amount, +${(nextAmbChancePct - curAmbChancePct).toFixed(1)}% Amber Odds`,
+            valueScore: (nextAmbAmtPct - curAmbAmtPct) * 2.6 + (nextAmbChancePct - curAmbChancePct) * 5,
+          };
+        }
+
+        if (slotId === 'thermal_sight') {
+          const curHaulPct = Math.round((lvl - 1) * 13.0 * 10) / 10;
+          const nextHaulPct = Math.round((nextLvl - 1) * 13.0 * 10) / 10;
+          return {
+            primaryLabel: 'Carcass Meat Haul',
+            currentSummary: `+${curHaulPct}% Meat Haul`,
+            nextSummary: `+${nextHaulPct}% Meat Haul`,
+            deltaText: `+${(nextHaulPct - curHaulPct).toFixed(1)}% Meat Haul per hunt`,
+            valueScore: (nextHaulPct - curHaulPct) * 4.8,
+          };
+        }
+
+        if (slotId === 'quake_stomp') {
+          const curAtk = (lvl - 1) * 34;
+          const nextAtk = (nextLvl - 1) * 34;
+          const curSpdPct = Math.round((lvl - 1) * 4.0 * 10) / 10;
+          const nextSpdPct = Math.round((nextLvl - 1) * 4.0 * 10) / 10;
+          return {
+            primaryLabel: 'ATK & Hunt Speed',
+            currentSummary: `+${curAtk} ATK • +${curSpdPct}% Speed`,
+            nextSummary: `+${nextAtk} ATK • +${nextSpdPct}% Speed`,
+            deltaText: `+${nextAtk - curAtk} ATK, +${(nextSpdPct - curSpdPct).toFixed(1)}% Hunt Speed`,
+            valueScore: (nextAtk - curAtk) * 1.2 + (nextSpdPct - curSpdPct) * 5.5,
+          };
+        }
+
+        const curAtk = (lvl - 1) * 55;
+        const nextAtk = (nextLvl - 1) * 55;
+        const curSpdPct = Math.round((lvl - 1) * 5.0 * 10) / 10;
+        const nextSpdPct = Math.round((nextLvl - 1) * 5.0 * 10) / 10;
+        const curMeatPct = Math.round((lvl - 1) * 8.0 * 10) / 10;
+        const nextMeatPct = Math.round((nextLvl - 1) * 8.0 * 10) / 10;
+        const curAmbAmtPct = Math.round((lvl - 1) * 10.0 * 10) / 10;
+        const nextAmbAmtPct = Math.round((nextLvl - 1) * 10.0 * 10) / 10;
+        return {
+          primaryLabel: 'All-Around Apex',
+          currentSummary: `+${curAtk} ATK • +${curMeatPct}% Meat • +${curSpdPct}% Spd`,
+          nextSummary: `+${nextAtk} ATK • +${nextMeatPct}% Meat • +${nextSpdPct}% Spd`,
+          deltaText: `+${nextAtk - curAtk} ATK, +${(nextMeatPct - curMeatPct).toFixed(1)}% Meat, +${(nextSpdPct - curSpdPct).toFixed(1)}% Spd, +${(nextAmbAmtPct - curAmbAmtPct).toFixed(1)}% Amber`,
+          valueScore: (nextAtk - curAtk) * 1.1 + (nextMeatPct - curMeatPct) * 4 + (nextSpdPct - curSpdPct) * 5 + (nextAmbAmtPct - curAmbAmtPct) * 2,
+        };
+      }
+
+      function getEvolutionCost(dinoObj) {
+        if (!dinoObj) return null;
+        const targetTier =
+          typeof dinoObj === 'number'
+            ? dinoObj
+            : Math.min(DINOSAURS.length, Math.max(1, Math.floor(sanitizeNonNegativeNumber(dinoObj.tier, 0))));
+        const resolvedDino =
+          typeof dinoObj === 'object' && dinoObj !== null
+            ? dinoObj
+            : DINOSAURS.find((d) => d.tier === targetTier) || null;
+        if (!resolvedDino) return null;
+
+        let rawMeat = sanitizeNonNegativeNumber(resolvedDino.evolveMeatCost, 0);
+        let rawAmber = sanitizeNonNegativeNumber(resolvedDino.evolveAmberCost, 0);
+
+        // Fallback if evolving into Tier 10 (Apex Tyrannosaurus Rex) has null/0 cost fields on the entry itself
+        if (resolvedDino.tier === DINOSAURS.length && rawMeat <= 0 && rawAmber <= 0) {
+          rawMeat = 2400000;
+          rawAmber = 18500;
+        }
+
+        if (rawMeat <= 0 && rawAmber <= 0) return null;
+
+        const skillBonuses = computeSkillTreeBonuses();
+        const evoDiscountMult = Math.max(0.3, 1 - (skillBonuses.evoCostDiscountPct + skillBonuses.costDiscountPct * 0.5) / 100);
+        return {
+          meatCost: rawMeat > 0 ? Math.max(1, Math.round(rawMeat * evoDiscountMult)) : 0,
+          amberCost: rawAmber > 0 ? Math.max(1, Math.round(rawAmber * evoDiscountMult)) : 0,
+        };
+      }
+
+      function getTrainCost() {
+        const dino = getCurrentDino();
+        const skillBonuses = computeSkillTreeBonuses();
+        const discountMult = Math.max(0.35, 1 - skillBonuses.costDiscountPct / 100);
+        return Math.max(1, Math.round((30 + dino.tier * 24) * Math.pow(1.48, state.trainingLevel - 1) * discountMult));
+      }
+
+      function computeHuntStats() {
+        const dino = getCurrentDino();
+        const prey = getSelectedPrey();
+        const g = state.gearLevels || {};
+        const clawsLvl = g.hunting_claws || 1;
+        const harnessLvl = g.tracking_harness || 1;
+        const jawsLvl = g.apex_jaws || 1;
+        const spursLvl = g.serrated_talons || 1;
+        const sieveLvl = g.amber_siphon || 1;
+        const haulerLvl = g.thermal_sight || 1;
+        const crestLvl = g.quake_stomp || 1;
+        const collarLvl = g.primeval_crown || 1;
+
+        const skillBonuses = computeSkillTreeBonuses();
+        const achBonuses = computeAchievementBonuses();
+
+        const achMeatMult = 1 + achBonuses.meatPct / 100;
+        const achAmberMult = 1 + achBonuses.amberPct / 100;
+        const achSpeedMult = 1 + achBonuses.speedPct / 100;
+
+        const skillAtkMult = 1 + skillBonuses.atkPct / 100;
+        const skillMeatMult = 1 + skillBonuses.meatPct / 100;
+        const skillAmberMult = 1 + skillBonuses.amberPct / 100;
+        const skillSpeedMult = 1 + skillBonuses.speedPct / 100;
+
+        const rawAttack =
+          dino.baseAttack +
+          (state.trainingLevel - 1) * (5 * dino.tier) +
+          (clawsLvl - 1) * 10 +
+          (jawsLvl - 1) * 22 +
+          (crestLvl - 1) * 34 +
+          (collarLvl - 1) * 55;
+        const attackPower = Math.max(1, Math.round(rawAttack * skillAtkMult));
+
+        const speedMult = Number(
+          (
+            dino.baseSpeedMult *
+            (1 + (clawsLvl - 1) * 0.065) *
+            (1 + (spursLvl - 1) * 0.075) *
+            (1 + (crestLvl - 1) * 0.04) *
+            (1 + (collarLvl - 1) * 0.05) *
+            (1 + (state.trainingLevel - 1) * 0.015) *
+            skillSpeedMult *
+            achSpeedMult
+          ).toFixed(2)
+        );
+
+        const effectiveDuration = Math.max(1.8, prey.baseDuration / Math.max(0.25, speedMult));
+
+        const zoneCompletedHunts =
+          state.zoneHunts && typeof state.zoneHunts === 'object'
+            ? Math.floor(sanitizeNonNegativeNumber(state.zoneHunts[prey.id], 0))
+            : 0;
+        const zoneMasteryRank = Math.floor(zoneCompletedHunts / ZONE_MILESTONE_STEP);
+        const zoneMasteryMult = 1 + zoneMasteryRank * 0.1;
+
+        const lootMult = Number(
+          (
+            dino.baseLootMult *
+            (1 + (jawsLvl - 1) * 0.09) *
+            (1 + (harnessLvl - 1) * 0.04) *
+            (1 + (haulerLvl - 1) * 0.13) *
+            (1 + (collarLvl - 1) * 0.08) *
+            skillMeatMult *
+            achMeatMult *
+            zoneMasteryMult
+          ).toFixed(2)
+        );
+
+        const meatPerHunt = Math.max(1, Math.round(prey.baseMeat * lootMult));
+
+        const amberChance = Math.min(
+          0.95,
+          prey.amberChance +
+            (harnessLvl - 1) * 0.02 +
+            (sieveLvl - 1) * 0.03 +
+            (collarLvl - 1) * 0.015 +
+            skillBonuses.amberChanceAdd
+        );
+        const amberPerHunt = Math.max(
+          1,
+          Math.round(
+            prey.baseAmber *
+              (1 + (harnessLvl - 1) * 0.12) *
+              (1 + (sieveLvl - 1) * 0.18) *
+              (1 + (collarLvl - 1) * 0.1) *
+              skillAmberMult *
+              achAmberMult *
+              zoneMasteryMult
+          )
+        );
+
+        const critChance = Math.min(
+          0.8,
+          0.04 +
+            (harnessLvl - 1) * 0.018 +
+            (spursLvl - 1) * 0.02 +
+            (collarLvl - 1) * 0.02 +
+            (clawsLvl - 1) * 0.01 +
+            skillBonuses.critChanceAdd
+        );
+
+        const rallyGain = Math.min(0.65, 0.24 + skillBonuses.rallyGainAdd);
+
+        const meatPerSec = meatPerHunt / effectiveDuration;
+        const amberPerSec = (amberPerHunt * amberChance) / effectiveDuration;
+
+        return {
+          attackPower,
+          speedMult,
+          effectiveDuration,
+          lootMult,
+          meatPerHunt,
+          amberChance,
+          amberPerHunt,
+          critChance,
+          rallyGain,
+          meatPerSec,
+          amberPerSec,
+          zoneCompletedHunts,
+          zoneMasteryRank,
+        };
+      }
+
+      function getPendingFossilShards() {
+        const safeTotalMeat = sanitizeNonNegativeNumber(state.totalMeatEarned, sanitizeNonNegativeNumber(state.meat, 0));
+        const eligible = Math.floor(Math.pow(safeTotalMeat / 25000, 0.42));
+        const baseGain = Math.max(0, eligible - sanitizeNonNegativeNumber(state.fossilShards, 0));
+        if (baseGain <= 0) return 0;
+        const achBonuses = computeAchievementBonuses();
+        const fsMult = 1 + achBonuses.fsPct / 100;
+        return Math.max(1, Math.floor(baseGain * fsMult));
+      }
+
+      // ========================================================================
+      // TOAST & LOG HELPERS
+      // ========================================================================
+      function showToast(message) {
+        const banner = document.getElementById('toast-banner');
+        const textEl = document.getElementById('toast-text');
+        if (!banner || !textEl) return;
+        textEl.textContent = message;
+        banner.classList.remove('hidden');
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 2800);
+      }
+
+      function pushLog(entry) {
+        if (!Array.isArray(state.logs)) state.logs = [];
+        state.logs.unshift(entry);
+        if (state.logs.length > 14) {
+          state.logs.length = 14;
+        }
+      }
+
+      // Spawns floating hunt currency inside a padded arena box around the active hunt scene
+      function spawnFloatingLoot(text, toneClass) {
+        const layer = document.getElementById('floating-loot-layer');
+        if (!layer) return;
+
+        const rect = layer.getBoundingClientRect();
+        const width = rect.width > 0 ? rect.width : 340;
+        const height = rect.height > 0 ? rect.height : 120;
+
+        const padX = Math.min(72, Math.max(44, width * 0.18));
+        const usableW = Math.max(40, width - padX * 2);
+        const minY = Math.min(26, height * 0.22);
+        const maxY = Math.max(minY + 18, height - 38);
+
+        const spawnX = padX + Math.random() * usableW;
+        const spawnY = minY + Math.random() * (maxY - minY);
+        const driftX = (Math.random() * 2 - 1) * 14;
+        const driftY = (Math.random() * 2 - 1) * 6;
+        const rotDeg = ((Math.random() * 2 - 1) * 6).toFixed(1);
+
+        const el = document.createElement('div');
+        el.className = `floating-loot absolute font-mono font-extrabold text-xs px-2.5 py-1 rounded-full bg-stone-950/90 border border-white/15 shadow-lg whitespace-nowrap max-w-[85%] truncate ${toneClass}`;
+        el.style.left = `${spawnX.toFixed(1)}px`;
+        el.style.top = `${spawnY.toFixed(1)}px`;
+        el.style.setProperty('--loot-drift-x', `${driftX.toFixed(1)}px`);
+        el.style.setProperty('--loot-drift-y', `${driftY.toFixed(1)}px`);
+        el.style.setProperty('--loot-rot', `${rotDeg}deg`);
+        el.textContent = text;
+
+        layer.appendChild(el);
+        setTimeout(() => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 1120);
+      }
+
+      // ========================================================================
+      // SAVE & LOAD (apex_roar_save_v1) + 5-MINUTE AUTOSAVE
+      // ========================================================================
+      function buildSerializablePayload() {
+        normalizeCurrencyState(state);
+        const cleanGear = createDefaultGearLevels();
+        GEAR_SLOTS.forEach((slot) => {
+          const rawLvl = state.gearLevels ? state.gearLevels[slot.id] : 1;
+          cleanGear[slot.id] = Math.max(1, Math.floor(sanitizeNonNegativeNumber(rawLvl, 1)));
+        });
+
+        const cleanSkills = createDefaultSkillRanks();
+        SKILL_NODES.forEach((node) => {
+          const rawRank = state.skillRanks ? state.skillRanks[node.id] : 0;
+          cleanSkills[node.id] = Math.min(node.maxRank, Math.max(0, Math.floor(sanitizeNonNegativeNumber(rawRank, 0))));
+        });
+
+        const cleanZoneHunts = createDefaultZoneHunts();
+        PREY_GROUNDS.forEach((zone) => {
+          const rawCount = state.zoneHunts ? state.zoneHunts[zone.id] : 0;
+          cleanZoneHunts[zone.id] = Math.floor(sanitizeNonNegativeNumber(rawCount, 0));
+        });
+
+        let totalShardBudget = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
+        SKILL_NODES.forEach((node) => {
+          const maxAffordableRanks = Math.floor(totalShardBudget / node.costPerRank);
+          const clampedRank = Math.min(cleanSkills[node.id], maxAffordableRanks);
+          cleanSkills[node.id] = clampedRank;
+          totalShardBudget -= clampedRank * node.costPerRank;
+        });
+
+        return {
+          version: 7,
+          meat: state.meat,
+          amber: state.amber,
+          totalMeatEarned: state.totalMeatEarned,
+          totalAmberEarned: state.totalAmberEarned,
+          fossilShards: state.fossilShards,
+          pendingShards: getPendingFossilShards(),
+          ascensionsCompleted: Math.floor(sanitizeNonNegativeNumber(state.ascensionsCompleted, 0)),
+          dinoTier: Math.min(DINOSAURS.length, Math.max(1, Math.floor(sanitizeNonNegativeNumber(state.dinoTier, 1)))),
+          trainingLevel: Math.max(1, Math.floor(sanitizeNonNegativeNumber(state.trainingLevel, 1))),
+          selectedPreyId: PREY_GROUNDS.some((p) => p.id === state.selectedPreyId)
+            ? state.selectedPreyId
+            : 'sunlit_fern_hollow',
+          huntProgress: Math.min(0.999, Math.max(0, sanitizeNonNegativeNumber(state.huntProgress, 0))),
+          totalHunts: Math.floor(sanitizeNonNegativeNumber(state.totalHunts, 0)),
+          zoneHunts: cleanZoneHunts,
+          gearLevels: cleanGear,
+          skillRanks: cleanSkills,
+          activeSkillBranch: SKILL_BRANCHES.some((b) => b.id === state.activeSkillBranch)
+            ? state.activeSkillBranch
+            : 'carnage',
+          unlockedAchievements: Array.isArray(state.unlockedAchievements) ? [...state.unlockedAchievements] : [],
+          unreadAchievementCount: Math.floor(sanitizeNonNegativeNumber(state.unreadAchievementCount, 0)),
+          achievementFilter: ['all', 'unlocked', 'locked'].includes(state.achievementFilter) ? state.achievementFilter : 'all',
+          hasDismissedFirstGuide: Boolean(state.hasDismissedFirstGuide),
+          activeTab: ['hunt', 'dino', 'mydino', 'gear', 'achievements', 'apex'].includes(state.activeTab)
+            ? state.activeTab
+            : 'hunt',
+          autoHunt: state.autoHunt !== false,
+          soundEnabled: state.soundEnabled !== false,
+          lastSavedAt: Date.now(),
+          logs: Array.isArray(state.logs) ? state.logs.slice(0, 14) : [],
+        };
+      }
+
+      function formatCountdownMMSS(totalSeconds) {
+        const clamped = Math.max(0, Math.ceil(totalSeconds));
+        const mins = Math.floor(clamped / 60);
+        const secs = clamped % 60;
+        return `${mins}:${String(secs).padStart(2, '0')}`;
+      }
+
+      function updateAutosaveCountdownUI() {
+        const countdownEl = document.getElementById('autosave-countdown-text');
+        if (!countdownEl) return;
+        const remaining = Math.max(0, AUTOSAVE_INTERVAL_SEC - saveAccumulator);
+        countdownEl.textContent = `Next in ${formatCountdownMMSS(remaining)}`;
+      }
+
+      function updateSaveIndicator(label = 'SAVED') {
+        const ind = document.getElementById('save-indicator');
+        if (ind) {
+          ind.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${label}`;
+        }
+        const diagTime = document.getElementById('save-diagnostic-time');
+        if (diagTime) {
+          const now = new Date();
+          diagTime.textContent = `Last save: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+        }
+        const dMeat = document.getElementById('diag-saved-meat');
+        const dAmber = document.getElementById('diag-saved-amber');
+        const dFs = document.getElementById('diag-saved-fs');
+        if (dMeat) dMeat.textContent = formatNumber(state.meat);
+        if (dAmber) dAmber.textContent = formatNumber(state.amber);
+        if (dFs) dFs.textContent = formatNumber(state.fossilShards);
+        updateAutosaveCountdownUI();
+      }
+
+      function saveGame(showFeedback = false, isAutoSave = false) {
+        try {
+          const payload = buildSerializablePayload();
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          state.lastSavedAt = payload.lastSavedAt;
+          saveAccumulator = 0;
+          updateSaveIndicator(isAutoSave ? 'AUTO-SAVED' : 'SAVED');
+          if (isAutoSave) {
+            pushLog('Auto-saved progress (5-minute cycle) to device storage.');
+            showToast('⏱️ Auto-saved progress (every 5 min)');
+          } else if (showFeedback) {
+            showToast('💾 Saved Meat, Amber, Gear, Skills & Goals!');
+            playUpgradeSound();
+          }
+        } catch (err) {
+          updateSaveIndicator('SAVE ERR');
+          if (showFeedback || isAutoSave) {
+            showToast('⚠️ Could not write save to browser storage.');
+          }
+        }
+      }
+
+      function applyParsedSaveData(rawObj) {
+        const defaults = createDefaultState();
+        if (!rawObj || typeof rawObj !== 'object') {
+          state = defaults;
+          return;
+        }
+
+        const merged = {
+          ...defaults,
+          ...rawObj,
+          gearLevels: {
+            ...defaults.gearLevels,
+            ...(rawObj.gearLevels && typeof rawObj.gearLevels === 'object' ? rawObj.gearLevels : {}),
+          },
+          skillRanks: {
+            ...defaults.skillRanks,
+            ...(rawObj.skillRanks && typeof rawObj.skillRanks === 'object' ? rawObj.skillRanks : {}),
+          },
+          zoneHunts: {
+            ...defaults.zoneHunts,
+            ...(rawObj.zoneHunts && typeof rawObj.zoneHunts === 'object' ? rawObj.zoneHunts : {}),
+          },
+        };
+
+        normalizeCurrencyState(merged, rawObj);
+
+        PREY_GROUNDS.forEach((zone) => {
+          merged.zoneHunts[zone.id] = Math.floor(sanitizeNonNegativeNumber(merged.zoneHunts[zone.id], 0));
+        });
+
+        GEAR_SLOTS.forEach((slot) => {
+          merged.gearLevels[slot.id] = Math.max(
+            1,
+            Math.floor(sanitizeNonNegativeNumber(merged.gearLevels[slot.id], 1))
+          );
+        });
+
+        let shardPool = Math.floor(sanitizeNonNegativeNumber(merged.fossilShards, 0));
+        SKILL_NODES.forEach((node) => {
+          const requestedRank = Math.min(
+            node.maxRank,
+            Math.max(0, Math.floor(sanitizeNonNegativeNumber(merged.skillRanks[node.id], 0)))
+          );
+          const affordable = Math.floor(shardPool / node.costPerRank);
+          const actualRank = Math.min(requestedRank, affordable);
+          merged.skillRanks[node.id] = actualRank;
+          shardPool -= actualRank * node.costPerRank;
+        });
+
+        merged.dinoTier = Math.min(
+          DINOSAURS.length,
+          Math.max(1, Math.floor(sanitizeNonNegativeNumber(merged.dinoTier, 1)))
+        );
+        merged.trainingLevel = Math.max(1, Math.floor(sanitizeNonNegativeNumber(merged.trainingLevel, 1)));
+        merged.ascensionsCompleted = Math.floor(sanitizeNonNegativeNumber(merged.ascensionsCompleted, 0));
+        merged.totalHunts = Math.floor(sanitizeNonNegativeNumber(merged.totalHunts, 0));
+        merged.huntProgress = Math.min(0.999, Math.max(0, sanitizeNonNegativeNumber(merged.huntProgress, 0)));
+        merged.selectedPreyId = PREY_GROUNDS.some((p) => p.id === merged.selectedPreyId)
+          ? merged.selectedPreyId
+          : 'sunlit_fern_hollow';
+        merged.activeSkillBranch = SKILL_BRANCHES.some((b) => b.id === merged.activeSkillBranch)
+          ? merged.activeSkillBranch
+          : 'carnage';
+        merged.activeTab = ['hunt', 'dino', 'mydino', 'gear', 'achievements', 'apex'].includes(merged.activeTab)
+          ? merged.activeTab
+          : 'hunt';
+        merged.achievementFilter = ['all', 'unlocked', 'locked'].includes(merged.achievementFilter)
+          ? merged.achievementFilter
+          : 'all';
+        merged.unlockedAchievements = Array.isArray(merged.unlockedAchievements)
+          ? merged.unlockedAchievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id))
+          : [];
+        merged.unreadAchievementCount = Math.floor(sanitizeNonNegativeNumber(merged.unreadAchievementCount, 0));
+        merged.autoHunt = merged.autoHunt !== false;
+        merged.soundEnabled = merged.soundEnabled !== false;
+        merged.logs = Array.isArray(merged.logs) && merged.logs.length > 0 ? merged.logs.slice(0, 14) : defaults.logs;
+
+        const savedAt = sanitizeNonNegativeNumber(rawObj.lastSavedAt, 0);
+        if (savedAt > 0 && merged.autoHunt) {
+          const elapsedSec = Math.min(6 * 3600, Math.max(0, (Date.now() - savedAt) / 1000));
+          if (elapsedSec >= 3) {
+            state = merged;
+            const stats = computeHuntStats();
+            const safeDuration = Math.max(0.25, stats.effectiveDuration || 5.0);
+            const totalCycleProgress = merged.huntProgress + elapsedSec / safeDuration;
+            const completedOfflineHunts = Math.min(600, Math.floor(totalCycleProgress));
+            merged.huntProgress = totalCycleProgress - Math.floor(totalCycleProgress);
+            if (completedOfflineHunts > 0) {
+              const offlineMeat = completedOfflineHunts * stats.meatPerHunt;
+              const offlineAmber = Math.round(completedOfflineHunts * stats.amberPerHunt * stats.amberChance);
+              merged.meat += offlineMeat;
+              merged.totalMeatEarned += offlineMeat;
+              merged.amber += offlineAmber;
+              merged.totalAmberEarned += offlineAmber;
+              merged.totalHunts += completedOfflineHunts;
+              merged.zoneHunts[merged.selectedPreyId] =
+                (merged.zoneHunts[merged.selectedPreyId] || 0) + completedOfflineHunts;
+              merged.logs.unshift(
+                `AFK Hunt (+${Math.floor(elapsedSec)}s): +${formatNumber(offlineMeat)} Meat${
+                  offlineAmber > 0 ? ` & +${formatNumber(offlineAmber)} Amber` : ''
+                }.`
+              );
+            }
+          }
+        }
+
+        state = merged;
+        evaluateAchievements();
+      }
+
+      function loadGame() {
+        try {
+          const rawStr = window.localStorage.getItem(STORAGE_KEY);
+          if (!rawStr) {
+            state = createDefaultState();
+            saveGame(false, false);
+            return;
+          }
+          const parsed = JSON.parse(rawStr);
+          applyParsedSaveData(parsed);
+          updateSaveIndicator('LOADED');
+        } catch (err) {
+          state = createDefaultState();
+          updateSaveIndicator('NEW SAVE');
+        }
+      }
+
+      function exportSaveToClipboardOrBox() {
+        saveGame(false, false);
+        const jsonStr = JSON.stringify(buildSerializablePayload());
+        const importBox = document.getElementById('import-save-box');
+        const textarea = document.getElementById('import-save-textarea');
+        if (importBox && textarea) {
+          importBox.classList.remove('hidden');
+          textarea.value = jsonStr;
+          textarea.focus();
+          textarea.select();
+        }
+        try {
+          if (typeof document.execCommand === 'function') {
+            document.execCommand('copy');
+          }
+        } catch (err) {
+          // Ignore clipboard execCommand restrictions
+        }
+        showToast('📤 Save JSON exported & placed in box!');
+      }
+
+      function importSaveFromTextarea() {
+        const textarea = document.getElementById('import-save-textarea');
+        if (!textarea) return;
+        const rawText = textarea.value.trim();
+        if (!rawText) {
+          showToast('⚠️ Paste a valid save JSON string first.');
+          return;
+        }
+        try {
+          const parsed = JSON.parse(rawText);
+          applyParsedSaveData(parsed);
+          saveGame(false, false);
+          document.getElementById('import-save-box').classList.add('hidden');
+          renderAll();
+          showToast('📥 Save imported successfully!');
+          playUpgradeSound();
+        } catch (err) {
+          showToast('⚠️ Invalid JSON save data.');
+        }
+      }
+
+      function handleFullReset() {
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {
+          // Ignore storage error
+        }
+        state = createDefaultState();
+        document.getElementById('reset-confirm-box').classList.add('hidden');
+        switchTab('hunt');
+        renderAll();
+        saveGame(false, false);
+        showToast('🗑️ All save data wiped cleanly.');
+      }
+
+      // ========================================================================
+      // SHAREABLE PROGRESS PNG BRAG CARD GENERATOR
+      // ========================================================================
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function generateShareProgressPng() {
+        saveGame(false, false);
+
+        const dino = getCurrentDino();
+        const prey = getSelectedPrey();
+        const totalShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
+        const unlockedSkillRanks = SKILL_NODES.reduce((sum, n) => sum + getSkillRank(n.id), 0);
+        const totalSkillRanks = SKILL_NODES.reduce((sum, n) => sum + n.maxRank, 0);
+        const unlockedAchCount = Array.isArray(state.unlockedAchievements) ? state.unlockedAchievements.length : 0;
+        const totalAchCount = ACHIEVEMENTS.length;
+        const apexPct = Math.min(100, Math.max(0, (dino.tier / DINOSAURS.length) * 100));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 1080;
+        canvas.height = 1350;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1350);
+        bgGrad.addColorStop(0, '#14100d');
+        bgGrad.addColorStop(0.55, '#1d1612');
+        bgGrad.addColorStop(1, '#0e0b09');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const glowGrad = ctx.createRadialGradient(540, 290, 40, 540, 320, 620);
+        glowGrad.addColorStop(0, 'rgba(245, 158, 11, 0.24)');
+        glowGrad.addColorStop(0.6, 'rgba(234, 88, 12, 0.08)');
+        glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        drawRoundedRectPath(ctx, 36, 36, 1008, 1278, 44);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '800 28px Inter, system-ui, sans-serif';
+        ctx.fillText('APEX ROAR: PREHISTORIC HUNT', 84, 112);
+
+        ctx.fillStyle = '#a8a29e';
+        ctx.font = '700 22px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`APEX PATH ${Math.round(apexPct)}%`, 996, 112);
+        ctx.textAlign = 'left';
+
+        drawRoundedRectPath(ctx, 84, 150, 912, 240, 32);
+        ctx.fillStyle = 'rgba(28, 23, 20, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        drawRoundedRectPath(ctx, 118, 186, 168, 168, 28);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.15)';
+        ctx.fill();
+
+        ctx.font = '104px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(dino.emoji, 202, 274);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '800 22px "JetBrains Mono", monospace';
+        ctx.fillText(`TI ${dino.tier}/${DINOSAURS.length} • TRAINING LV.${state.trainingLevel}`, 316, 218);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 44px Inter, system-ui, sans-serif';
+        ctx.fillText(dino.name, 316, 276);
+
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '700 24px Inter, system-ui, sans-serif';
+        ctx.fillText(`Hunting Ground: ${prey.emoji} ${prey.name} (Zone ${prey.tier}/${PREY_GROUNDS.length})`, 316, 326);
+
+        const drawStatBox = (x, y, w, h, label, value, subValue, valueColor, borderColor) => {
+          drawRoundedRectPath(ctx, x, y, w, h, 28);
+          ctx.fillStyle = 'rgba(18, 15, 13, 0.9)';
+          ctx.fill();
+          ctx.strokeStyle = borderColor;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#a8a29e';
+          ctx.font = '700 20px Inter, system-ui, sans-serif';
+          ctx.fillText(label, x + 28, y + 48);
+
+          ctx.fillStyle = valueColor;
+          ctx.font = '800 44px "JetBrains Mono", monospace';
+          ctx.fillText(value, x + 28, y + 106);
+
+          ctx.fillStyle = '#78716c';
+          ctx.font = '600 18px "JetBrains Mono", monospace';
+          ctx.fillText(subValue, x + 28, y + 144);
+        };
+
+        drawStatBox(
+          84,
+          422,
+          442,
+          170,
+          '🥩 CURRENT MEAT',
+          formatNumber(state.meat),
+          `Total Earned: ${formatNumber(state.totalMeatEarned)}`,
+          '#fca5a5',
+          'rgba(239, 68, 68, 0.35)'
+        );
+
+        drawStatBox(
+          554,
+          422,
+          442,
+          170,
+          '🔸 CURRENT AMBER',
+          formatNumber(state.amber),
+          `Total Earned: ${formatNumber(state.totalAmberEarned)}`,
+          '#fcd34d',
+          'rgba(245, 158, 11, 0.35)'
+        );
+
+        drawStatBox(
+          84,
+          622,
+          442,
+          176,
+          '🔥 FOSSIL SHARDS (FS)',
+          formatNumber(totalShards),
+          `Skills Unlocked: ${unlockedSkillRanks}/${totalSkillRanks} ranks`,
+          '#fdba74',
+          'rgba(249, 115, 22, 0.35)'
+        );
+
+        drawStatBox(
+          554,
+          622,
+          442,
+          176,
+          '🏆 ACHIEVEMENTS',
+          `${unlockedAchCount} / ${totalAchCount}`,
+          `Ascensions: ${formatNumber(state.ascensionsCompleted)}`,
+          '#6ee7b7',
+          'rgba(16, 185, 129, 0.35)'
+        );
+
+        drawRoundedRectPath(ctx, 84, 828, 912, 136, 28);
+        ctx.fillStyle = 'rgba(18, 15, 13, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#a8a29e';
+        ctx.font = '700 20px Inter, system-ui, sans-serif';
+        ctx.fillText('🎯 TOTAL HUNTS COMPLETED', 116, 876);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 44px "JetBrains Mono", monospace';
+        ctx.fillText(`${formatNumber(state.totalHunts)} Hunts`, 116, 932);
+
+        const totalGearLvls = GEAR_SLOTS.reduce((acc, g) => acc + (state.gearLevels[g.id] || 1), 0);
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '700 22px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`Gear Lv.${totalGearLvls}`, 964, 912);
+        ctx.textAlign = 'left';
+
+        drawRoundedRectPath(ctx, 84, 994, 912, 186, 30);
+        ctx.fillStyle = 'rgba(28, 23, 20, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = '800 24px Inter, system-ui, sans-serif';
+        ctx.fillText('🦖 PROGRESS TO APEX TYRANNOSAURUS REX (TI 10)', 116, 1046);
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '800 24px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${Math.round(apexPct)}%`, 964, 1046);
+        ctx.textAlign = 'left';
+
+        const barX = 116;
+        const barY = 1076;
+        const barW = 848;
+        const barH = 34;
+
+        drawRoundedRectPath(ctx, barX, barY, barW, barH, 17);
+        ctx.fillStyle = '#0c0a09';
+        ctx.fill();
+
+        const fillW = Math.max(barH, Math.round((barW * apexPct) / 100));
+        const barGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+        barGrad.addColorStop(0, '#f59e0b');
+        barGrad.addColorStop(0.55, '#ea580c');
+        barGrad.addColorStop(1, '#ef4444');
+        drawRoundedRectPath(ctx, barX, barY, fillW, barH, 17);
+        ctx.fillStyle = barGrad;
+        ctx.fill();
+
+        ctx.fillStyle = '#a8a29e';
+        ctx.font = '600 19px "JetBrains Mono", monospace';
+        ctx.fillText(
+          dino.tier >= DINOSAURS.length
+            ? 'Sovereign of All Land achieved!'
+            : `${DINOSAURS.length - dino.tier} evolution tier(s) remaining to Apex Tyrannosaurus Rex`,
+          116,
+          1148
+        );
+
+        ctx.fillStyle = '#78716c';
+        ctx.font = '600 19px "JetBrains Mono", monospace';
+        ctx.fillText(`Generated ${new Date().toLocaleDateString()}`, 84, 1256);
+
+        ctx.fillStyle = '#d6d3d1';
+        ctx.textAlign = 'right';
+        ctx.fillText('Apex Roar • Prehistoric Hunt', 996, 1256);
+        ctx.textAlign = 'left';
+
+        const dataUrl = canvas.toDataURL('image/png');
+        latestSharePngDataUrl = dataUrl;
+
+        if (typeof canvas.toBlob === 'function') {
+          canvas.toBlob((blob) => {
+            latestSharePngBlob = blob;
+          }, 'image/png');
+        }
+
+        return dataUrl;
+      }
+
+      function triggerPngDownload(dataUrl) {
+        if (!dataUrl) return;
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 10);
+        link.download = `apex-roar-progress-${stamp}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+
+      function handleShareProgressPng() {
+        const dataUrl = generateShareProgressPng();
+        if (!dataUrl) {
+          showToast('⚠️ Could not generate PNG brag card.');
+          return;
+        }
+        triggerPngDownload(dataUrl);
+
+        const modal = document.getElementById('share-png-modal');
+        const img = document.getElementById('share-png-preview-img');
+        const note = document.getElementById('share-png-status-note');
+        if (img) img.src = dataUrl;
+        if (note) {
+          note.textContent = 'PNG downloaded! Tap "Share Image" to send directly to friends or use "Download PNG" again.';
+        }
+        if (modal) modal.classList.remove('hidden');
+
+        pushLog('Generated & downloaded shareable progress PNG brag card.');
+        showToast('📸 PNG brag card generated & downloaded!');
+        playUpgradeSound();
+      }
+
+      async function handleNativeSharePng() {
+        if (!latestSharePngDataUrl) {
+          generateShareProgressPng();
+        }
+        try {
+          if (navigator.share && typeof File !== 'undefined') {
+            let fileObj = null;
+            if (latestSharePngBlob) {
+              fileObj = new File([latestSharePngBlob], 'apex-roar-progress.png', { type: 'image/png' });
+            } else if (latestSharePngDataUrl) {
+              const res = await fetch(latestSharePngDataUrl);
+              const blob = await res.blob();
+              latestSharePngBlob = blob;
+              fileObj = new File([blob], 'apex-roar-progress.png', { type: 'image/png' });
+            }
+            if (fileObj && (!navigator.canShare || navigator.canShare({ files: [fileObj] }))) {
+              await navigator.share({
+                title: 'Apex Roar: Prehistoric Hunt',
+                text: `Check out my ${getCurrentDino().name} (TI ${getCurrentDino().tier}/${DINOSAURS.length}) in Apex Roar!`,
+                files: [fileObj],
+              });
+              showToast('🚀 Shared progress PNG!');
+              return;
+            }
+          }
+        } catch (err) {
+          // Fallback to direct download if share sheet is unavailable or dismissed
+        }
+        triggerPngDownload(latestSharePngDataUrl);
+        showToast('⬇️ PNG ready in your downloads—attach it to share with friends!');
+      }
+
+      // ========================================================================
+      // GAMEPLAY ACTIONS (HUNT, RALLY, TRAIN, EVOLVE, GEAR, SKILLS, ASCEND)
+      // ========================================================================
+      function completeHuntCycle(isRally = false) {
+        const prey = getSelectedPrey();
+        const stats = computeHuntStats();
+
+        if (!state.zoneHunts || typeof state.zoneHunts !== 'object') {
+          state.zoneHunts = createDefaultZoneHunts();
+        }
+
+        const isCrit = Math.random() < stats.critChance;
+        const critMult = isCrit ? 2 : 1;
+        const meatGain = Math.max(1, Math.round(stats.meatPerHunt * critMult * (isRally ? 0.65 : 1)));
+
+        const effectiveAmberChance = Math.min(0.98, stats.amberChance + (isCrit ? 0.12 : 0));
+        const droppedAmber = Math.random() < effectiveAmberChance;
+        const amberGain = droppedAmber
+          ? Math.max(1, Math.round(stats.amberPerHunt * critMult * (isRally ? 0.6 : 1)))
+          : 0;
+
+        state.meat = sanitizeNonNegativeNumber(state.meat, 0) + meatGain;
+        state.totalMeatEarned = sanitizeNonNegativeNumber(state.totalMeatEarned, 0) + meatGain;
+
+        if (amberGain > 0) {
+          state.amber = sanitizeNonNegativeNumber(state.amber, 0) + amberGain;
+          state.totalAmberEarned = sanitizeNonNegativeNumber(state.totalAmberEarned, 0) + amberGain;
+        }
+
+        state.totalHunts = Math.floor(sanitizeNonNegativeNumber(state.totalHunts, 0)) + 1;
+        const nextZoneCount = Math.floor(sanitizeNonNegativeNumber(state.zoneHunts[prey.id], 0)) + 1;
+        state.zoneHunts[prey.id] = nextZoneCount;
+
+        let milestoneBonusText = '';
+        if (nextZoneCount % ZONE_MILESTONE_STEP === 0) {
+          const milestoneNum = Math.floor(nextZoneCount / ZONE_MILESTONE_STEP);
+          const bonusMeat = Math.max(50, Math.round(stats.meatPerHunt * 12));
+          const bonusAmber = Math.max(10, Math.round(stats.amberPerHunt * 8));
+          state.meat += bonusMeat;
+          state.totalMeatEarned += bonusMeat;
+          state.amber += bonusAmber;
+          state.totalAmberEarned += bonusAmber;
+          milestoneBonusText = ` • ${ZONE_MILESTONE_STEP}-Hunt Mastery #${milestoneNum}: +${formatNumber(bonusMeat)} 🥩 +${formatNumber(bonusAmber)} 🔸 (+10% Zone Yield!)`;
+          pushLog(`${prey.name}: Reached ${nextZoneCount} hunts! Bonus +${formatNumber(bonusMeat)} Meat & +${formatNumber(bonusAmber)} Amber.`);
+          showToast(`🏅 ${nextZoneCount} Hunts in ${prey.name}! +${formatNumber(bonusMeat)} 🥩 & +${formatNumber(bonusAmber)} 🔸`);
+        }
+
+        if (amberGain > 0) {
+          pushLog(
+            `${isRally ? 'Rally ' : ''}${prey.name}: +${formatNumber(meatGain)} Meat & +${formatNumber(amberGain)} Amber${
+              isCrit ? ' (CRIT!)' : ''
+            }`
+          );
+          spawnFloatingLoot(
+            `+${formatNumber(meatGain)} 🥩 +${formatNumber(amberGain)} 🔸${isCrit ? ' CRIT!' : ''}${milestoneBonusText ? ' ★100!' : ''}`,
+            isCrit ? 'text-amber-300' : 'text-emerald-300'
+          );
+        } else {
+          pushLog(
+            `${isRally ? 'Rally ' : ''}${prey.name}: +${formatNumber(meatGain)} Meat${isCrit ? ' (CRIT!)' : ''}`
+          );
+          spawnFloatingLoot(
+            `+${formatNumber(meatGain)} 🥩${isCrit ? ' CRIT!' : ''}${milestoneBonusText ? ' ★100!' : ''}`,
+            isCrit ? 'text-purple-300' : 'text-red-200'
+          );
+        }
+
+        playHuntCompleteSound(isCrit);
+        evaluateAchievements();
+      }
+
+      // Rally advances progress and awards full hunt rewards on completion without spawning non-completing rally badges
+      function handleRallyHunt() {
+        const stats = computeHuntStats();
+        state.huntProgress += stats.rallyGain;
+        let completed = 0;
+        while (state.huntProgress >= 1 && completed < 5) {
+          state.huntProgress -= 1;
+          completeHuntCycle(true);
+          completed += 1;
+        }
+        if (completed === 0) {
+          playTone(410, 0.06, 'triangle', 0.05);
+        }
+        renderDynamicUI();
+        renderHuntTab();
+      }
+
+      function handleToggleAutoHunt() {
+        state.autoHunt = !state.autoHunt;
+        saveGame(false, false);
+        renderHuntTab();
+        renderDynamicUI();
+        showToast(state.autoHunt ? '▶️ Auto-Hunt enabled' : '⏸️ Auto-Hunt paused');
+      }
+
+      function handleSelectPrey(preyId) {
+        const prey = PREY_GROUNDS.find((p) => p.id === preyId);
+        if (!prey) return;
+        const stats = computeHuntStats();
+        if (stats.attackPower < prey.reqAttack) {
+          showToast(`Need ${formatNumber(prey.reqAttack)} ATK to unlock ${prey.name}!`);
+          return;
+        }
+        state.selectedPreyId = prey.id;
+        state.huntProgress = 0;
+        pushLog(`Moved hunting ground to ${prey.name}.`);
+        saveGame(false, false);
+        renderAll();
+        showToast(`🗺️ Now hunting ${prey.name}`);
+      }
+
+      function handleTrainDino() {
+        const cost = getTrainCost();
+        if (state.meat < cost) {
+          showToast(`Need ${formatNumber(cost)} Meat to train.`);
+          return;
+        }
+        state.meat -= cost;
+        state.trainingLevel += 1;
+        const dino = getCurrentDino();
+        pushLog(`Trained ${dino.name} to Training Rank ${state.trainingLevel}.`);
+        playUpgradeSound();
+        evaluateAchievements();
+        saveGame(false, false);
+        renderAll();
+        showToast(`🏋️ Training Rank ${state.trainingLevel}!`);
+      }
+
+      function handleEvolveDino() {
+        const currentTier = Math.min(
+          DINOSAURS.length,
+          Math.max(1, Math.floor(sanitizeNonNegativeNumber(state.dinoTier, 1)))
+        );
+        if (currentTier >= DINOSAURS.length) {
+          showToast('🦖 Already at TI 10: Apex Tyrannosaurus Rex!');
+          return;
+        }
+        const targetTier = currentTier + 1;
+        const nextDino = DINOSAURS.find((d) => d.tier === targetTier) || DINOSAURS[targetTier - 1] || null;
+        if (!nextDino) {
+          showToast('🦖 Already at TI 10: Apex Tyrannosaurus Rex!');
+          return;
+        }
+        const evoCost = getEvolutionCost(nextDino) || { meatCost: 2400000, amberCost: 18500 };
+        const safeMeat = sanitizeNonNegativeNumber(state.meat, 0);
+        const safeAmber = sanitizeNonNegativeNumber(state.amber, 0);
+        if (safeMeat < evoCost.meatCost || safeAmber < evoCost.amberCost) {
+          showToast(
+            `Need ${formatNumber(evoCost.meatCost)} Meat & ${formatNumber(evoCost.amberCost)} Amber to evolve into ${nextDino.name}.`
+          );
+          return;
+        }
+        state.meat = Math.max(0, safeMeat - evoCost.meatCost);
+        state.amber = Math.max(0, safeAmber - evoCost.amberCost);
+        state.dinoTier = targetTier;
+        state.huntProgress = 0;
+        pushLog(`EVOLVED into TI ${nextDino.tier}: ${nextDino.name} ${nextDino.emoji}!`);
+        playUpgradeSound();
+        evaluateAchievements();
+        saveGame(false, false);
+        renderAll();
+        showToast(`🦕 Evolved into ${nextDino.name}!`);
+      }
+
+      function handleUpgradeGear(slotId) {
+        const slot = GEAR_SLOTS.find((g) => g.id === slotId);
+        if (!slot) return;
+        const curLvl = state.gearLevels[slotId] || 1;
+        const { meatCost, amberCost } = getGearUpgradeCost(slotId, curLvl);
+        if (state.meat < meatCost || state.amber < amberCost) {
+          showToast(`Need more resources for ${slot.name} Lv.${curLvl + 1}.`);
+          return;
+        }
+        state.meat -= meatCost;
+        state.amber -= amberCost;
+        state.gearLevels[slotId] = curLvl + 1;
+        const breakdown = getGearStatBreakdown(slotId, curLvl);
+        pushLog(`Upgraded ${slot.name} to Lv.${curLvl + 1} (${breakdown.deltaText}).`);
+        playUpgradeSound();
+        evaluateAchievements();
+        saveGame(false, false);
+        renderAll();
+        showToast(`⚔️ ${slot.name} Lv.${curLvl + 1}!`);
+      }
+
+      function handleBuySkillRank(skillId) {
+        const node = SKILL_NODES.find((n) => n.id === skillId);
+        if (!node) return;
+        const curRank = getSkillRank(skillId);
+        if (curRank >= node.maxRank) {
+          showToast(`${node.name} is already at max rank.`);
+          return;
+        }
+        const prereq = getSkillPrereqStatus(node);
+        if (!prereq.met) {
+          showToast(prereq.label);
+          return;
+        }
+        const freeShards = getAvailableFossilShards();
+        if (freeShards < node.costPerRank) {
+          showToast(`Need ${node.costPerRank} free FS (Ascend to earn more FS).`);
+          return;
+        }
+        state.skillRanks[skillId] = curRank + 1;
+        pushLog(`Learned ${node.name} Rank ${curRank + 1}/${node.maxRank} (${node.costPerRank} FS).`);
+        playUpgradeSound();
+        saveGame(false, false);
+        renderAll();
+        showToast(`🌳 ${node.name} Rank ${curRank + 1}!`);
+      }
+
+      function handleRefundSkillRank(skillId) {
+        const node = SKILL_NODES.find((n) => n.id === skillId);
+        if (!node) return;
+        if (!canRefundSkillRank(node)) {
+          showToast('Lower dependent skill ranks first before refunding this rank.');
+          return;
+        }
+        const curRank = getSkillRank(skillId);
+        state.skillRanks[skillId] = curRank - 1;
+        pushLog(`Refunded ${node.name} to Rank ${curRank - 1}/${node.maxRank} (+${node.costPerRank} FS).`);
+        playTone(300, 0.08, 'triangle', 0.05);
+        saveGame(false, false);
+        renderAll();
+        showToast(`↺ Refunded ${node.costPerRank} FS from ${node.name}`);
+      }
+
+      function handleRespecAllSkills() {
+        const refunded = getSpentFossilShards();
+        state.skillRanks = createDefaultSkillRanks();
+        const box = document.getElementById('respec-confirm-box');
+        if (box) box.classList.add('hidden');
+        pushLog(`Respecced Passive Skill Tree (+${refunded} FS available).`);
+        playUpgradeSound();
+        saveGame(false, false);
+        renderAll();
+        showToast(`↺ Refunded ${refunded} Fossil Shards!`);
+      }
+
+      function handleAscend() {
+        const gain = getPendingFossilShards();
+        if (gain <= 0) {
+          showToast('Earn more total Meat to gain Fossil Shards (FS).');
+          return;
+        }
+        state.fossilShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0)) + gain;
+        state.ascensionsCompleted = Math.floor(sanitizeNonNegativeNumber(state.ascensionsCompleted, 0)) + 1;
+
+        state.meat = 45;
+        state.amber = 10;
+        state.dinoTier = 1;
+        state.trainingLevel = 1;
+        state.selectedPreyId = 'sunlit_fern_hollow';
+        state.huntProgress = 0;
+        state.gearLevels = createDefaultGearLevels();
+
+        pushLog(`ASCENDED (#${state.ascensionsCompleted}) for +${gain} Fossil Shards (FS)!`);
+        playUpgradeSound();
+        evaluateAchievements();
+        saveGame(false, false);
+        renderAll();
+        showToast(`🌋 Ascended! +${gain} FS (spend in Passive Skill Tree)`);
+      }
+
+      function setGuideModalOpen(isOpen) {
+        const modal = document.getElementById('acronym-guide-modal');
+        if (!modal) return;
+        if (isOpen) modal.classList.remove('hidden');
+        else modal.classList.add('hidden');
+      }
+
+      // ========================================================================
+      // TAB SWITCHING & RENDER FUNCTIONS
+      // ========================================================================
+      function switchTab(tabName) {
+        const validTabs = ['hunt', 'dino', 'mydino', 'gear', 'achievements', 'apex'];
+        const targetTab = validTabs.includes(tabName) ? tabName : 'hunt';
+        state.activeTab = targetTab;
+
+        if (targetTab === 'achievements') {
+          state.unreadAchievementCount = 0;
+        }
+
+        validTabs.forEach((sec) => {
+          const el = document.getElementById(`tab-${sec}`);
+          if (el) {
+            if (sec === targetTab) {
+              el.classList.remove('hidden');
+            } else {
+              el.classList.add('hidden');
+            }
+          }
+        });
+
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          const btnTab = btn.getAttribute('data-tab');
+          const isActive = btnTab === targetTab;
+          btn.classList.toggle('text-amber-300', isActive);
+          btn.classList.toggle('bg-amber-500/15', isActive);
+          btn.classList.toggle('border-amber-500/30', isActive);
+          btn.classList.toggle('text-stone-400', !isActive);
+          btn.classList.toggle('border-transparent', !isActive);
+        });
+
+        const scrollArea = document.getElementById('main-scroll-area');
+        if (scrollArea) {
+          scrollArea.scrollTop = 0;
+        }
+
+        renderAll();
+      }
+
+      function renderDynamicUI() {
+        const dino = getCurrentDino();
+        const prey = getSelectedPrey();
+        const stats = computeHuntStats();
+        const pendingFs = getPendingFossilShards();
+
+        const setText = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+
+        setText('meat-display', formatNumber(state.meat));
+        setText('meat-rate-display', `+${formatNumber(stats.meatPerSec)}/s`);
+        setText('amber-display', formatNumber(state.amber));
+        setText('amber-rate-display', `+${formatNumber(stats.amberPerSec)}/s`);
+
+        setText('header-dino-emoji', dino.emoji);
+        setText('header-dino-name', dino.name);
+        setText('header-dino-stage', `TI ${dino.tier}/${DINOSAURS.length}`);
+        setText('header-fs-total', formatNumber(state.fossilShards));
+        setText('header-fs-pending', formatNumber(pendingFs));
+
+        setText('sound-toggle-btn', state.soundEnabled ? '🔊 SFX' : '🔇 Muted');
+
+        const guideCard = document.getElementById('first-launch-guide-card');
+        if (guideCard) {
+          if (state.hasDismissedFirstGuide) guideCard.classList.add('hidden');
+          else guideCard.classList.remove('hidden');
+        }
+
+        const navAchBadge = document.getElementById('nav-ach-badge');
+        if (navAchBadge) {
+          if ((state.unreadAchievementCount || 0) > 0) navAchBadge.classList.remove('hidden');
+          else navAchBadge.classList.add('hidden');
+        }
+
+        const pct = Math.min(100, Math.max(0, (state.huntProgress || 0) * 100));
+        const barEl = document.getElementById('hunt-progress-bar');
+        const timerEl = document.getElementById('hunt-timer-text');
+        const dotEl = document.getElementById('hunt-status-dot');
+        const labelEl = document.getElementById('hunt-status-label');
+
+        if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
+        if (timerEl) {
+          const elapsed = ((state.huntProgress || 0) * stats.effectiveDuration).toFixed(1);
+          timerEl.textContent = `${elapsed}s / ${stats.effectiveDuration.toFixed(1)}s`;
+        }
+        if (dotEl && labelEl) {
+          if (state.autoHunt) {
+            dotEl.classList.remove('bg-stone-500');
+            dotEl.classList.add('bg-emerald-400', 'animate-ping');
+            labelEl.textContent = `Hunting • ${prey.name}`;
+            labelEl.className = 'text-emerald-300';
+          } else {
+            dotEl.classList.remove('bg-emerald-400', 'animate-ping');
+            dotEl.classList.add('bg-stone-500');
+            labelEl.textContent = 'Auto-Hunt Paused';
+            labelEl.className = 'text-amber-300';
+          }
+        }
+      }
+
+      function renderHuntTab() {
+        const dino = getCurrentDino();
+        const prey = getSelectedPrey();
+        const stats = computeHuntStats();
+        const trainCost = getTrainCost();
+        const aps = 1 / Math.max(0.25, stats.effectiveDuration);
+        const dps = stats.attackPower * aps;
+
+        const setText = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+
+        setText('hunt-arena-dino-emoji', dino.emoji);
+        setText('prey-title', prey.name);
+        setText('prey-subtitle', prey.subtitle);
+        setText('prey-emoji', prey.emoji);
+        setText('prey-tier-badge', `ZONE ${prey.tier}/${PREY_GROUNDS.length}`);
+
+        const autoBtn = document.getElementById('auto-hunt-toggle-btn');
+        if (autoBtn) {
+          autoBtn.textContent = state.autoHunt ? 'AUTO: ON' : 'AUTO: OFF';
+          autoBtn.className = state.autoHunt
+            ? 'tactile-btn px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold'
+            : 'tactile-btn px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold';
+        }
+
+        setText('arena-aps-dps', `${aps.toFixed(2)} • ${formatNumber(dps)}`);
+        setText('expected-meat', `+${formatNumber(stats.meatPerHunt)} • ${Math.round(stats.amberChance * 100)}%`);
+        setText('crit-chance-display', `${Math.round(stats.critChance * 100)}%`);
+        setText('rally-gain-label', `+${Math.round(stats.rallyGain * 100)}% Progress`);
+
+        const trainBtn = document.getElementById('train-dino-btn');
+        const trainCostEl = document.getElementById('train-cost-text');
+        const trainEffectEl = document.getElementById('train-effect-text');
+        if (trainBtn && trainCostEl) {
+          trainCostEl.textContent = `Cost: ${formatNumber(trainCost)} Meat`;
+          trainBtn.disabled = state.meat < trainCost;
+        }
+        if (trainEffectEl) {
+          trainEffectEl.textContent = `Rank ${state.trainingLevel} • +${5 * dino.tier} ATK & +1.5% Spd`;
+        }
+
+        setText('total-hunts-badge', `${formatNumber(state.totalHunts)} Hunts`);
+
+        const listEl = document.getElementById('prey-grounds-list');
+        if (listEl) {
+          listEl.innerHTML = '';
+          PREY_GROUNDS.forEach((zone) => {
+            const unlocked = stats.attackPower >= zone.reqAttack;
+            const isSelected = zone.id === prey.id;
+            const zoneCount =
+              state.zoneHunts && typeof state.zoneHunts === 'object'
+                ? Math.floor(sanitizeNonNegativeNumber(state.zoneHunts[zone.id], 0))
+                : 0;
+            const zoneProgressInCycle = zoneCount % ZONE_MILESTONE_STEP;
+            const zoneMasteryRank = Math.floor(zoneCount / ZONE_MILESTONE_STEP);
+            const zonePct = Math.min(100, (zoneProgressInCycle / ZONE_MILESTONE_STEP) * 100);
+
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = `tactile-btn w-full text-left rounded-2xl p-3 border flex flex-col gap-2 ${
+              isSelected
+                ? 'bg-amber-500/15 border-amber-400/45 text-white'
+                : unlocked
+                ? 'bg-stone-950/75 hover:bg-stone-800/80 border-white/[0.07] text-stone-200'
+                : 'bg-stone-950/40 border-white/[0.04] text-stone-500 opacity-75'
+            }`;
+
+            card.innerHTML = `
+              <div class="flex items-center justify-between gap-2.5 w-full">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-2xl shrink-0">${unlocked ? zone.emoji : '🔒'}</span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-xs font-extrabold text-white truncate">${zone.name}</span>
+                      ${isSelected ? '<span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300">ACTIVE</span>' : ''}
+                      ${zoneMasteryRank > 0 ? `<span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">+${zoneMasteryRank * 10}% YIELD</span>` : ''}
+                    </div>
+                    <div class="text-[11px] font-mono text-stone-400 truncate mt-0.5">
+                      ${
+                        unlocked
+                          ? `+${formatNumber(zone.baseMeat)} Base Meat • ${Math.round(zone.amberChance * 100)}% Amber • ${zone.baseDuration}s`
+                          : `Requires ${formatNumber(zone.reqAttack)} ATK (Current: ${formatNumber(stats.attackPower)})`
+                      }
+                    </div>
+                  </div>
+                </div>
+                <span class="text-xs font-mono font-bold shrink-0 ${
+                  isSelected ? 'text-amber-300' : unlocked ? 'text-emerald-300' : 'text-stone-500'
+                }">${isSelected ? 'HUNTING' : unlocked ? 'SELECT' : 'LOCKED'}</span>
+              </div>
+              <div class="w-full space-y-1">
+                <div class="flex items-center justify-between text-[10px] font-mono text-stone-400">
+                  <span>100-Hunt Bonus: ${zoneProgressInCycle} / ${ZONE_MILESTONE_STEP}</span>
+                  <span class="text-amber-300/90">${zoneCount} total</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-stone-900 overflow-hidden">
+                  <div class="h-full rounded-full ${zoneMasteryRank > 0 ? 'bg-emerald-400' : 'bg-amber-500'}" style="width: ${zonePct.toFixed(1)}%;"></div>
+                </div>
+              </div>
+            `;
+            card.addEventListener('click', () => handleSelectPrey(zone.id));
+            listEl.appendChild(card);
+          });
+        }
+
+        const logEl = document.getElementById('hunt-log-list');
+        if (logEl) {
+          logEl.innerHTML = '';
+          (state.logs || []).slice(0, 6).forEach((line, idx) => {
+            const row = document.createElement('div');
+            row.className = `px-2.5 py-1.5 rounded-xl bg-stone-950/65 border border-white/[0.04] truncate ${
+              idx === 0 ? 'text-amber-200 font-bold' : 'text-stone-400'
+            }`;
+            row.textContent = line;
+            logEl.appendChild(row);
+          });
+        }
+      }
+
+      function renderDinoTab() {
+        const dino = getCurrentDino();
+        const nextDino = getNextDino();
+        const stats = computeHuntStats();
+        const trainCost = getTrainCost();
+
+        const setText = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+
+        setText('spotlight-emoji', dino.emoji);
+        setText('spotlight-lvl', `TI ${dino.tier}`);
+        setText('spotlight-badge', dino.badge);
+        setText('spotlight-name', dino.name);
+        setText('spotlight-desc', dino.desc);
+
+        setText('stat-attack', formatNumber(stats.attackPower));
+        setText('stat-speed', `${stats.speedMult.toFixed(2)}x`);
+        setText('stat-loot-mult', `${stats.lootMult.toFixed(2)}x`);
+        setText('stat-training-rank', `Rank ${state.trainingLevel}`);
+
+        const dinoTrainSub = document.getElementById('dino-tab-train-sub');
+        const dinoTrainBtn = document.getElementById('dino-tab-train-btn');
+        if (dinoTrainSub && dinoTrainBtn) {
+          dinoTrainSub.textContent = `Rank ${state.trainingLevel} • +${5 * dino.tier} ATK & +1.5% Speed/rank`;
+          dinoTrainBtn.textContent = `Train (${formatNumber(trainCost)} 🥩)`;
+          dinoTrainBtn.disabled = state.meat < trainCost;
+        }
+
+        const evoTitleEl = document.getElementById('next-evo-title');
+        const evoCostEl = document.getElementById('next-evo-cost');
+        const evoBtn = document.getElementById('evolve-dino-btn');
+
+        const currentTier = Math.min(
+          DINOSAURS.length,
+          Math.max(1, Math.floor(sanitizeNonNegativeNumber(state.dinoTier, 1)))
+        );
+        const resolvedNextDino =
+          currentTier < DINOSAURS.length
+            ? nextDino || DINOSAURS.find((d) => d.tier === currentTier + 1) || DINOSAURS[currentTier] || null
+            : null;
+
+        if (resolvedNextDino && evoTitleEl && evoCostEl && evoBtn) {
+          const evoCost = getEvolutionCost(resolvedNextDino) || { meatCost: 2400000, amberCost: 18500 };
+          const safeMeat = sanitizeNonNegativeNumber(state.meat, 0);
+          const safeAmber = sanitizeNonNegativeNumber(state.amber, 0);
+          const canAffordMeat = safeMeat >= evoCost.meatCost;
+          const canAffordAmber = safeAmber >= evoCost.amberCost;
+          evoTitleEl.textContent = `Next: ${resolvedNextDino.emoji} ${resolvedNextDino.name}`;
+          evoCostEl.innerHTML = `
+            <span class="${canAffordMeat ? 'text-red-300' : 'text-red-500'}">${formatNumber(evoCost.meatCost)} 🥩</span>
+            <span class="text-stone-500 mx-1">/</span>
+            <span class="${canAffordAmber ? 'text-amber-300' : 'text-amber-600'}">${formatNumber(evoCost.amberCost)} 🔸</span>
+          `;
+          evoBtn.disabled = !(canAffordMeat && canAffordAmber);
+          evoBtn.textContent = `🦕 EVOLVE INTO ${resolvedNextDino.name.toUpperCase()}`;
+        } else if (evoTitleEl && evoCostEl && evoBtn) {
+          evoTitleEl.textContent = '👑 Apex Tyrannosaurus Rex Reached!';
+          evoCostEl.innerHTML = '<span class="text-emerald-300">MAX TI 10/10</span>';
+          evoBtn.disabled = true;
+          evoBtn.textContent = '👑 APEX SOVEREIGN OF ALL LAND';
+        }
+
+        const rosterEl = document.getElementById('dino-roster-list');
+        if (rosterEl) {
+          rosterEl.innerHTML = '';
+          DINOSAURS.forEach((d) => {
+            const isCurrent = d.tier === dino.tier;
+            const isUnlocked = d.tier <= dino.tier;
+            const row = document.createElement('div');
+            row.className = `rounded-2xl p-2.5 border flex items-center justify-between gap-2.5 ${
+              isCurrent
+                ? 'bg-amber-500/15 border-amber-400/40'
+                : isUnlocked
+                ? 'bg-stone-950/75 border-white/[0.06]'
+                : 'bg-stone-950/40 border-white/[0.04] opacity-75'
+            }`;
+            row.innerHTML = `
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-2xl shrink-0">${d.emoji}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-stone-800 text-amber-300">TI ${d.tier}</span>
+                    <span class="text-xs font-extrabold text-white truncate">${d.name}</span>
+                  </div>
+                  <div class="text-[10px] font-mono text-stone-400 mt-0.5">
+                    Base ATK ${d.baseAttack} • SPD ${d.baseSpeedMult}x • Loot ${d.baseLootMult}x
+                  </div>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono font-bold shrink-0 ${
+                isCurrent ? 'text-amber-300' : isUnlocked ? 'text-emerald-300' : 'text-stone-400'
+              }">${isCurrent ? 'ACTIVE' : isUnlocked ? 'UNLOCKED' : 'FUTURE TI'}</span>
+            `;
+            rosterEl.appendChild(row);
+          });
+        }
+      }
+
+      function renderMyDinoTab() {
+        const dino = getCurrentDino();
+        const nextDino = getNextDino();
+        const prey = getSelectedPrey();
+        const stats = computeHuntStats();
+        const skillBonuses = computeSkillTreeBonuses();
+        const achBonuses = computeAchievementBonuses();
+
+        const setText = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+
+        const aps = 1 / Math.max(0.25, stats.effectiveDuration);
+        const dps = stats.attackPower * aps;
+        const apexPct = Math.round((dino.tier / DINOSAURS.length) * 100);
+        const remainingTiers = Math.max(0, DINOSAURS.length - dino.tier);
+
+        setText('mydino-emoji', dino.emoji);
+        setText('mydino-tier-badge', `TI ${dino.tier} / ${DINOSAURS.length}`);
+        setText('mydino-stage-index', `STAGE ${dino.tier} • ${dino.badge}`);
+        setText('mydino-name', dino.name);
+        setText('mydino-zone-label', `Zone ${prey.tier}/${PREY_GROUNDS.length}: ${prey.name} (Req ${formatNumber(prey.reqAttack)} ATK)`);
+
+        setText('mydino-aps', `${aps.toFixed(2)} APS`);
+        setText('mydino-cycle-time', `${stats.effectiveDuration.toFixed(2)}s / hunt`);
+        setText('mydino-dps', `${formatNumber(dps)} DPS`);
+        setText('mydino-atk-val', `ATK: ${formatNumber(stats.attackPower)}`);
+        setText('mydino-crit', `${Math.round(stats.critChance * 100)}%`);
+        setText('mydino-apex-progress', `${apexPct}%`);
+        setText('mydino-apex-sub', remainingTiers === 0 ? 'Apex T-Rex Sovereign active!' : `${remainingTiers} tier${remainingTiers === 1 ? '' : 's'} to Apex T-Rex`);
+
+        const totalMeatPct = skillBonuses.meatPct + achBonuses.meatPct;
+        const totalAmberPct = skillBonuses.amberPct + achBonuses.amberPct;
+        const totalSpeedPct = skillBonuses.speedPct + achBonuses.speedPct;
+
+        setText('mydino-eff-meat-mult', `${stats.lootMult.toFixed(2)}x`);
+        setText('mydino-eff-meat-rate', `+${formatNumber(stats.meatPerSec)} Meat/s • Skills+Goals +${totalMeatPct}%`);
+
+        setText('mydino-eff-amber-mult', `${(1 + totalAmberPct / 100).toFixed(2)}x (${Math.round(stats.amberChance * 100)}% odds)`);
+        setText('mydino-eff-amber-rate', `+${formatNumber(stats.amberPerSec)} Amber/s • +${totalAmberPct}%`);
+
+        setText('mydino-eff-speed-mult', `${stats.speedMult.toFixed(2)}x`);
+        setText('mydino-eff-rally', `Rally: +${Math.round(stats.rallyGain * 100)}% • Spd Bonus +${totalSpeedPct}%`);
+
+        setText('mydino-eff-discounts', `-${skillBonuses.costDiscountPct}% / -${skillBonuses.evoCostDiscountPct}%`);
+
+        const milestoneBox = document.getElementById('mydino-next-milestone-box');
+        const nextLockedZone = PREY_GROUNDS.find((p) => stats.attackPower < p.reqAttack);
+        if (milestoneBox) {
+          if (nextDino) {
+            const evoCost = getEvolutionCost(nextDino);
+            const atkNote = nextLockedZone
+              ? ` Next zone "${nextLockedZone.name}" unlocks at ${formatNumber(nextLockedZone.reqAttack)} ATK (need +${formatNumber(
+                  Math.max(0, nextLockedZone.reqAttack - stats.attackPower)
+                )} ATK).`
+              : ' All 8 hunting grounds are unlocked!';
+            milestoneBox.innerHTML =
+              `<strong class="text-amber-300">Next Evolution (${nextDino.name}):</strong> Needs ` +
+              `<span class="text-red-300 font-mono">${formatNumber(evoCost.meatCost)} Meat</span> &amp; ` +
+              `<span class="text-amber-300 font-mono">${formatNumber(evoCost.amberCost)} Amber</span>.${atkNote}`;
+          } else {
+            const pendingFs = getPendingFossilShards();
+            milestoneBox.innerHTML =
+              `<strong class="text-emerald-300">Apex Tyrannosaurus Rex Achieved!</strong> You command the supreme land predator across all 8 hunting grounds.` +
+              (pendingFs > 0
+                ? ` Ready to Ascend for <span class="text-orange-300 font-mono">+${pendingFs} FS</span>.`
+                : ' Keep hunting or spending FS in the Passive Skill Tree.');
+          }
+        }
+
+        const trainAtkGain = (state.trainingLevel - 1) * (5 * dino.tier);
+        const trainSpdPct = Math.round((state.trainingLevel - 1) * 1.5 * 10) / 10;
+        const totalGearLvls = GEAR_SLOTS.reduce((acc, g) => acc + (state.gearLevels[g.id] || 1), 0);
+
+        const trainEvoSummary = document.getElementById('mydino-training-evo-summary');
+        if (trainEvoSummary) {
+          trainEvoSummary.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span>Training Rank <strong class="text-sky-300">Lv.${state.trainingLevel}</strong></span>
+              <span class="text-emerald-300">+${formatNumber(trainAtkGain)} ATK • +${trainSpdPct}% Spd</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span>Dino Base (<strong class="text-amber-200">${dino.name}</strong>)</span>
+              <span class="text-stone-200">ATK ${dino.baseAttack} • SPD ${dino.baseSpeedMult}x • Loot ${dino.baseLootMult}x</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span>Equipped Gear Total</span>
+              <span class="text-amber-300">Lv.${totalGearLvls} across ${GEAR_SLOTS.length} slots</span>
+            </div>
+          `;
+        }
+
+        const runGearEl = document.getElementById('mydino-run-gear-list');
+        if (runGearEl) {
+          runGearEl.innerHTML = '';
+          GEAR_SLOTS.forEach((slot) => {
+            const lvl = state.gearLevels[slot.id] || 1;
+            const breakdown = getGearStatBreakdown(slot.id, lvl);
+            const isAmberFocus = slot.id === 'tracking_harness' || slot.id === 'amber_siphon';
+            const isHybridFocus = slot.id === 'primeval_crown';
+            const focusLabel = isAmberFocus
+              ? '🔸 AMBER-FOCUSED'
+              : isHybridFocus
+              ? '👑 HYBRID (MEAT + AMBER)'
+              : '🥩 MEAT & HUNT-FOCUSED';
+            const focusCls = isAmberFocus
+              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+              : isHybridFocus
+              ? 'bg-orange-500/15 text-orange-200 border-orange-500/30'
+              : 'bg-red-500/15 text-red-200 border-red-500/30';
+
+            const row = document.createElement('div');
+            row.className = 'bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5 space-y-1';
+            row.innerHTML = `
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-sm shrink-0">${slot.emoji}</span>
+                  <span class="text-xs font-extrabold text-white truncate">${slot.name}</span>
+                  <span class="text-[10px] font-mono font-bold text-amber-300">Lv.${lvl}</span>
+                </div>
+                <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border shrink-0 ${focusCls}">
+                  ${focusLabel}
+                </span>
+              </div>
+              <div class="text-[10px] font-mono text-stone-200">Active: ${breakdown.currentSummary}</div>
+              <div class="text-[10px] font-mono text-emerald-300/90">Next Lv.${lvl + 1} Δ: ${breakdown.deltaText}</div>
+            `;
+            runGearEl.appendChild(row);
+          });
+        }
+
+        const totalShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
+        const spentShards = getSpentFossilShards();
+        const availableShards = getAvailableFossilShards();
+        const unlockedAchs = Array.isArray(state.unlockedAchievements) ? state.unlockedAchievements.length : 0;
+
+        const permOverview = document.getElementById('mydino-permanent-overview');
+        if (permOverview) {
+          permOverview.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span>Fossil Shards (FS)</span>
+              <span class="text-orange-300 font-bold">Total ${formatNumber(totalShards)} • Spent ${formatNumber(spentShards)} • Free ${formatNumber(availableShards)}</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span>Skill Tree Totals</span>
+              <span class="text-sky-200">+${skillBonuses.meatPct}% Meat • +${skillBonuses.amberPct}% Amber • +${skillBonuses.speedPct}% Spd • +${skillBonuses.atkPct}% ATK</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span>Achievements (${unlockedAchs}/${ACHIEVEMENTS.length})</span>
+              <span class="text-emerald-300">+${achBonuses.meatPct}% Meat • +${achBonuses.amberPct}% Amber • +${achBonuses.speedPct}% Spd • +${achBonuses.fsPct}% FS</span>
+            </div>
+          `;
+        }
+
+        const activeSkillsEl = document.getElementById('mydino-active-skills-list');
+        if (activeSkillsEl) {
+          activeSkillsEl.innerHTML = '';
+          const allocatedNodes = SKILL_NODES.filter((n) => getSkillRank(n.id) > 0);
+          if (allocatedNodes.length === 0) {
+            activeSkillsEl.innerHTML =
+              '<div class="text-[11px] font-mono text-stone-400 bg-stone-950/60 border border-white/[0.04] rounded-xl p-2">No Passive Skill Tree nodes allocated yet. Ascend to earn Fossil Shards (FS) and customize your build.</div>';
+          } else {
+            allocatedNodes.forEach((node) => {
+              const rank = getSkillRank(node.id);
+              const branchObj = SKILL_BRANCHES.find((b) => b.id === node.branch);
+              const row = document.createElement('div');
+              row.className = 'flex items-center justify-between gap-2 bg-stone-950/75 border border-white/[0.06] rounded-xl px-2.5 py-1.5 text-[10px] font-mono';
+              row.innerHTML = `
+                <span class="text-white font-bold truncate">${node.emoji} ${node.name} <span class="text-amber-300">Lv.${rank}/${node.maxRank}</span></span>
+                <span class="text-stone-400 shrink-0">${branchObj ? branchObj.label : node.branch} (${rank * node.costPerRank} FS)</span>
+              `;
+              activeSkillsEl.appendChild(row);
+            });
+          }
+        }
+
+        const achSummaryEl = document.getElementById('mydino-achievements-summary-list');
+        if (achSummaryEl) {
+          achSummaryEl.innerHTML = '';
+          const unlockedList = ACHIEVEMENTS.filter((a) => (state.unlockedAchievements || []).includes(a.id));
+          if (unlockedList.length === 0) {
+            achSummaryEl.innerHTML =
+              '<div class="text-[10px] font-mono text-stone-400">No long-term achievements unlocked yet—check the Goals tab to track milestones.</div>';
+          } else {
+            unlockedList.forEach((ach) => {
+              const pill = document.createElement('div');
+              pill.className = 'flex items-center justify-between gap-2 bg-emerald-950/25 border border-emerald-500/25 rounded-xl px-2.5 py-1 text-[10px] font-mono';
+              pill.innerHTML = `
+                <span class="text-emerald-200 truncate">🏆 ${ach.title}</span>
+                <span class="text-amber-300 font-bold shrink-0">${ach.rewardLabel}</span>
+              `;
+              achSummaryEl.appendChild(pill);
+            });
+          }
+        }
+      }
+
+      function renderGearTab() {
+        const listEl = document.getElementById('gear-slots-list');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+
+        const totalLvls = GEAR_SLOTS.reduce((acc, g) => acc + (state.gearLevels[g.id] || 1), 0);
+        const countBadge = document.getElementById('gear-count-badge');
+        if (countBadge) countBadge.textContent = `${GEAR_SLOTS.length} Slots • Lv.${totalLvls}`;
+
+        let bestSlotId = GEAR_SLOTS[0].id;
+        let bestRatio = -1;
+        GEAR_SLOTS.forEach((slot) => {
+          const lvl = state.gearLevels[slot.id] || 1;
+          const cost = getGearUpgradeCost(slot.id, lvl);
+          const breakdown = getGearStatBreakdown(slot.id, lvl);
+          const totalCostWeight = cost.meatCost + cost.amberCost * 12;
+          const ratio = breakdown.valueScore / Math.max(1, totalCostWeight);
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            bestSlotId = slot.id;
+          }
+        });
+
+        const bestSlotObj = GEAR_SLOTS.find((g) => g.id === bestSlotId) || GEAR_SLOTS[0];
+        const bestPill = document.getElementById('gear-best-pick-pill');
+        if (bestPill) {
+          bestPill.textContent = `BEST ROI: ${bestSlotObj.name.toUpperCase()}`;
+        }
+
+        GEAR_SLOTS.forEach((slot) => {
+          const lvl = state.gearLevels[slot.id] || 1;
+          const tierBadge = getGearTierBadge(lvl);
+          const cost = getGearUpgradeCost(slot.id, lvl);
+          const breakdown = getGearStatBreakdown(slot.id, lvl);
+          const isBestPick = slot.id === bestSlotId;
+
+          const missingMeat = Math.max(0, cost.meatCost - state.meat);
+          const missingAmber = Math.max(0, cost.amberCost - state.amber);
+          const canAfford = missingMeat === 0 && missingAmber === 0;
+
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-3 border space-y-2 ${
+            isBestPick
+              ? 'bg-stone-900/95 border-amber-400/40 shadow'
+              : 'bg-stone-950/80 border-white/[0.07]'
+          }`;
+
+          const shortfallHtml = canAfford
+            ? '<span class="text-emerald-300 font-semibold">Ready to upgrade</span>'
+            : `<span class="text-stone-400">Need ${
+                missingMeat > 0 ? `<span class="text-red-300">+${formatNumber(missingMeat)} 🥩</span>` : ''
+              }${missingMeat > 0 && missingAmber > 0 ? ' & ' : ''}${
+                missingAmber > 0 ? `<span class="text-amber-300">+${formatNumber(missingAmber)} 🔸</span>` : ''
+              }</span>`;
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-stone-800 border border-white/10 flex items-center justify-center text-xl shrink-0">
+                  ${slot.emoji}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-extrabold text-white truncate">${slot.name}</span>
+                    <span class="text-[10px] font-mono font-bold text-amber-300">Lv.${lvl}</span>
+                    <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border ${tierBadge.cls}">${tierBadge.label}</span>
+                    ${
+                      isBestPick
+                        ? '<span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35">★ TOP ROI</span>'
+                        : ''
+                    }
+                  </div>
+                  <p class="text-[11px] text-stone-400 leading-snug mt-0.5">${slot.desc}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-stone-900/85 border border-white/[0.05] rounded-xl p-2 text-[10px] font-mono space-y-1">
+              <div class="text-stone-300">Now (Lv.${lvl}): <span class="text-white">${breakdown.currentSummary}</span></div>
+              <div class="text-emerald-300 font-bold">Next (Lv.${lvl + 1}) Δ: +${breakdown.deltaText.replace(/^\+/, '')}</div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <div class="text-[11px] font-mono leading-tight">
+                <div>
+                  <span class="${missingMeat === 0 ? 'text-red-300' : 'text-red-400'} font-bold">${formatNumber(cost.meatCost)} 🥩</span>
+                  ${
+                    cost.amberCost > 0
+                      ? `<span class="text-stone-500 mx-1">+</span><span class="${
+                          missingAmber === 0 ? 'text-amber-300' : 'text-amber-500'
+                        } font-bold">${formatNumber(cost.amberCost)} 🔸</span>`
+                      : ''
+                  }
+                </div>
+                <div class="text-[10px] mt-0.5">${shortfallHtml}</div>
+              </div>
+
+              <button
+                type="button"
+                ${canAfford ? '' : 'disabled'}
+                class="tactile-btn px-3 py-2 rounded-xl font-extrabold text-xs shrink-0 ${
+                  canAfford
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-stone-950 shadow'
+                    : 'bg-stone-800 text-stone-400 border border-white/10'
+                }"
+              >
+                Upgrade Lv.${lvl + 1}
+              </button>
+            </div>
+          `;
+
+          const upgBtn = card.querySelector('button');
+          if (upgBtn) {
+            upgBtn.addEventListener('click', () => handleUpgradeGear(slot.id));
+          }
+          listEl.appendChild(card);
+        });
+      }
+
+      function renderAchievementsTab() {
+        const bonuses = computeAchievementBonuses();
+        const setText = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+        setText('ach-meat-bonus', `+${bonuses.meatPct}%`);
+        setText('ach-amber-bonus', `+${bonuses.amberPct}%`);
+        setText('ach-speed-bonus', `+${bonuses.speedPct}%`);
+        setText('ach-fs-bonus', `+${bonuses.fsPct}%`);
+
+        const unlockedSet = new Set(state.unlockedAchievements || []);
+        setText('achievements-summary-badge', `${unlockedSet.size} / ${ACHIEVEMENTS.length} Unlocked`);
+
+        document.querySelectorAll('.ach-filter-btn').forEach((btn) => {
+          const f = btn.getAttribute('data-ach-filter');
+          const active = f === state.achievementFilter;
+          btn.className = active
+            ? 'ach-filter-btn tactile-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-amber-500 text-stone-950'
+            : 'ach-filter-btn tactile-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-stone-800 text-stone-300 border border-white/10';
+        });
+
+        const listEl = document.getElementById('achievements-list');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+
+        const filtered = ACHIEVEMENTS.filter((ach) => {
+          const isUnlocked = unlockedSet.has(ach.id);
+          if (state.achievementFilter === 'unlocked') return isUnlocked;
+          if (state.achievementFilter === 'locked') return !isUnlocked;
+          return true;
+        });
+
+        filtered.forEach((ach) => {
+          const isUnlocked = unlockedSet.has(ach.id);
+          const curVal = getAchievementMetricValue(ach.category);
+          const pct = Math.min(100, Math.max(0, (curVal / Math.max(1, ach.target)) * 100));
+
+          const row = document.createElement('div');
+          row.className = `rounded-2xl p-3 border space-y-1.5 ${
+            isUnlocked
+              ? 'bg-emerald-950/25 border-emerald-500/35'
+              : 'bg-stone-950/75 border-white/[0.06]'
+          }`;
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-white">${isUnlocked ? '🏆' : '🎯'} ${ach.title}</span>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">${ach.rewardLabel}</span>
+            </div>
+            <p class="text-[11px] text-stone-400">${ach.desc}</p>
+            <div class="flex items-center justify-between text-[10px] font-mono text-stone-300">
+              <span>${formatNumber(Math.min(curVal, ach.target))} / ${formatNumber(ach.target)}</span>
+              <span>${isUnlocked ? 'UNLOCKED' : `${Math.round(pct)}%`}</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-stone-900 overflow-hidden">
+              <div class="h-full rounded-full ${isUnlocked ? 'bg-emerald-400' : 'bg-amber-500'}" style="width: ${pct.toFixed(1)}%;"></div>
+            </div>
+          `;
+          listEl.appendChild(row);
+        });
+      }
+
+      function renderSkillTree() {
+        const totalShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
+        const spentShards = getSpentFossilShards();
+        const availableShards = getAvailableFossilShards();
+
+        const summaryEl = document.getElementById('skill-tree-summary');
+        if (summaryEl) {
+          summaryEl.textContent = `Available FS: ${formatNumber(availableShards)} • Spent FS: ${formatNumber(spentShards)} / ${formatNumber(totalShards)}`;
+        }
+
+        const respecBtn = document.getElementById('respec-skills-prompt-btn');
+        if (respecBtn) {
+          respecBtn.disabled = spentShards <= 0;
+        }
+
+        document.querySelectorAll('.skill-branch-btn').forEach((btn) => {
+          const bId = btn.getAttribute('data-skill-branch');
+          const active = bId === state.activeSkillBranch;
+          btn.className = active
+            ? 'skill-branch-btn tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold bg-amber-500 text-stone-950 border border-amber-300 shadow'
+            : 'skill-branch-btn tactile-btn py-1.5 px-2 rounded-xl text-[11px] font-bold bg-stone-800 text-stone-300 border border-white/10';
+        });
+
+        const nodesContainer = document.getElementById('skill-tree-nodes');
+        if (!nodesContainer) return;
+        nodesContainer.innerHTML = '';
+
+        const branchNodes = SKILL_NODES.filter((n) => n.branch === state.activeSkillBranch);
+        branchNodes.forEach((node) => {
+          const rank = getSkillRank(node.id);
+          const isMax = rank >= node.maxRank;
+          const prereq = getSkillPrereqStatus(node);
+          const canBuy = !isMax && prereq.met && availableShards >= node.costPerRank;
+          const canRefund = canRefundSkillRank(node);
+
+          const effects = [];
+          if (node.meatPctPerRank) effects.push(`+${node.meatPctPerRank}% Meat/rank`);
+          if (node.amberPctPerRank) effects.push(`+${node.amberPctPerRank}% Amber/rank`);
+          if (node.amberChancePerRank) effects.push(`+${Math.round(node.amberChancePerRank * 100)}% Amber Odds/rank`);
+          if (node.speedPctPerRank) effects.push(`+${node.speedPctPerRank}% Speed/rank`);
+          if (node.atkPctPerRank) effects.push(`+${node.atkPctPerRank}% ATK/rank`);
+          if (node.critChancePerRank) effects.push(`+${Math.round(node.critChancePerRank * 100)}% CRIT/rank`);
+          if (node.rallyGainPerRank) effects.push(`+${Math.round(node.rallyGainPerRank * 100)}% Rally/rank`);
+          if (node.costDiscountPctPerRank) effects.push(`-${node.costDiscountPctPerRank}% Train/Gear Cost/rank`);
+          if (node.evoCostDiscountPctPerRank) effects.push(`-${node.evoCostDiscountPctPerRank}% Evo Cost/rank`);
+
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-3 border space-y-2 ${
+            rank > 0
+              ? 'bg-stone-900/95 border-amber-400/35'
+              : prereq.met
+              ? 'bg-stone-950/80 border-white/[0.07]'
+              : 'bg-stone-950/45 border-white/[0.04] opacity-75'
+          }`;
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-base">${node.emoji}</span>
+                  <span class="text-xs font-extrabold text-white">${node.name}</span>
+                  <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-stone-800 text-amber-300">Rank ${rank}/${node.maxRank}</span>
+                </div>
+                <p class="text-[11px] text-stone-400 mt-0.5">${node.desc}</p>
+                <div class="text-[10px] font-mono text-emerald-300 mt-1">${effects.join(' • ')}</div>
+                ${
+                  !prereq.met
+                    ? `<div class="text-[10px] font-mono text-amber-300/90 mt-1">🔒 ${prereq.label}</div>`
+                    : ''
+                }
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-0.5">
+              ${
+                rank > 0
+                  ? `<button type="button" ${
+                      canRefund ? '' : 'disabled'
+                    } class="refund-skill-btn tactile-btn px-2.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/10 text-stone-200 font-bold text-[11px]">-1 Rank (+${node.costPerRank} FS)</button>`
+                  : ''
+              }
+              <button type="button" ${
+                canBuy ? '' : 'disabled'
+              } class="buy-skill-btn tactile-btn px-3 py-1.5 rounded-xl font-extrabold text-[11px] ${
+                canBuy
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-stone-950 shadow'
+                  : 'bg-stone-800 text-stone-400 border border-white/10'
+              }">${isMax ? 'MAX RANK' : `Invest (${node.costPerRank} FS)`}</button>
+            </div>
+          `;
+
+          const buyBtn = card.querySelector('.buy-skill-btn');
+          if (buyBtn) buyBtn.addEventListener('click', () => handleBuySkillRank(node.id));
+          const refundBtn = card.querySelector('.refund-skill-btn');
+          if (refundBtn) refundBtn.addEventListener('click', () => handleRefundSkillRank(node.id));
+
+          nodesContainer.appendChild(card);
+        });
+      }
+
+      function renderApexTab() {
+        const totalShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
+        const spentShards = getSpentFossilShards();
+        const availableShards = getAvailableFossilShards();
+        const pendingShards = getPendingFossilShards();
+
+        const setText = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+
+        setText('fossil-shards-display', formatNumber(totalShards));
+        setText('available-shards-display', formatNumber(availableShards));
+        setText('pending-shards-display', `+${formatNumber(pendingShards)}`);
+        setText('shard-bonus-display', `${formatNumber(spentShards)} Spent • ${formatNumber(availableShards)} Free FS`);
+
+        setText(
+          'ascend-req-display',
+          `Total Meat Harvested: ${formatNumber(state.totalMeatEarned)} • Next FS milestone at 25,000+ Total Meat`
+        );
+
+        const ascendBtn = document.getElementById('ascend-btn');
+        if (ascendBtn) {
+          ascendBtn.disabled = pendingShards <= 0;
+          ascendBtn.textContent =
+            pendingShards > 0
+              ? `🌋 ASCEND NOW (+${formatNumber(pendingShards)} FS)`
+              : '🌋 ASCEND FOR FOSSIL SHARDS (EARN MORE TOTAL MEAT)';
+        }
+
+        renderSkillTree();
+        updateSaveIndicator();
+      }
+
+      function renderAll() {
+        try {
+          renderDynamicUI();
+        } catch (err) {
+          // Guard dynamic HUD rendering
+        }
+        try {
+          renderHuntTab();
+        } catch (err) {
+          // Guard Hunt tab rendering
+        }
+        try {
+          renderDinoTab();
+        } catch (err) {
+          // Guard Evo tab rendering
+        }
+        try {
+          renderMyDinoTab();
+        } catch (err) {
+          // Guard My Dino tab rendering
+        }
+        try {
+          renderGearTab();
+        } catch (err) {
+          // Guard Gear tab rendering
+        }
+        try {
+          renderAchievementsTab();
+        } catch (err) {
+          // Guard Goals tab rendering
+        }
+        try {
+          renderApexTab();
+        } catch (err) {
+          // Guard Apex tab rendering
+        }
+      }
+
+      // ========================================================================
+      // CLOCK & DUAL TICK LOOP (requestAnimationFrame + setInterval fallback)
+      // ========================================================================
+      function updateClock() {
+        const clockEl = document.getElementById('clock-display');
+        if (!clockEl) return;
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, '0');
+        const mins = String(now.getMinutes()).padStart(2, '0');
+        clockEl.textContent = `${hours}:${mins}`;
+      }
+
+      function advanceSimulation(dt) {
+        if (!state.autoHunt) return;
+        const stats = computeHuntStats();
+        const safeDuration = Math.max(0.25, stats.effectiveDuration || 5.0);
+        state.huntProgress += dt / safeDuration;
+
+        let safetyGuard = 0;
+        while (state.huntProgress >= 1 && safetyGuard < 25) {
+          state.huntProgress -= 1;
+          completeHuntCycle(false);
+          safetyGuard += 1;
+        }
+        if (safetyGuard >= 25 && state.huntProgress >= 1) {
+          state.huntProgress = 0;
+        }
+      }
+
+      function stepTick(dt) {
+        try {
+          advanceSimulation(dt);
+        } catch (err) {
+          // Keep simulation running
+        }
+        try {
+          renderDynamicUI();
+        } catch (err) {
+          // Keep HUD updating
+        }
+        try {
+          saveAccumulator += dt;
+          updateAutosaveCountdownUI();
+          if (saveAccumulator >= AUTOSAVE_INTERVAL_SEC) {
+            saveAccumulator = 0;
+            saveGame(false, true);
+          }
+        } catch (err) {
+          // Keep autosave timer resilient
+        }
+      }
+
+      function gameLoop(now) {
+        const currentNow = typeof now === 'number' ? now : performance.now();
+        const dt = Math.min(0.25, Math.max(0, (currentNow - lastFrameTime) / 1000));
+        lastFrameTime = currentNow;
+        stepTick(dt);
+        requestAnimationFrame(gameLoop);
+      }
+
+      setInterval(() => {
+        const now = performance.now();
+        const dt = Math.min(0.5, Math.max(0.05, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+        stepTick(dt);
+      }, 250);
+
+      // ========================================================================
+      // EVENT BINDINGS & INITIALIZATION
+      // ========================================================================
+      function onClick(id, handler) {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', handler);
+      }
+
+      function bindEvents() {
+        const bottomNav = document.getElementById('bottom-nav');
+        if (bottomNav) {
+          bottomNav.addEventListener('click', (e) => {
+            const btn = e.target.closest('.nav-tab-btn');
+            if (btn) {
+              const tab = btn.getAttribute('data-tab');
+              if (tab) switchTab(tab);
+            }
+          });
+        }
+
+        document.querySelectorAll('.ach-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const f = btn.getAttribute('data-ach-filter');
+            if (f) {
+              state.achievementFilter = f;
+              renderAchievementsTab();
+            }
+          });
+        });
+
+        onClick('auto-hunt-toggle-btn', handleToggleAutoHunt);
+        onClick('guide-open-btn', () => setGuideModalOpen(true));
+        onClick('open-guide-from-banner-btn', () => setGuideModalOpen(true));
+        onClick('close-guide-modal-btn', () => setGuideModalOpen(false));
+        onClick('acronym-guide-modal', (e) => {
+          if (e.target && e.target.id === 'acronym-guide-modal') setGuideModalOpen(false);
+        });
+
+        onClick('dismiss-first-guide-btn', () => {
+          state.hasDismissedFirstGuide = true;
+          saveGame(false, false);
+          renderDynamicUI();
+        });
+        onClick('hide-first-guide-forever-btn', () => {
+          state.hasDismissedFirstGuide = true;
+          saveGame(false, false);
+          renderDynamicUI();
+        });
+
+        onClick('rally-hunt-btn', handleRallyHunt);
+        onClick('train-dino-btn', handleTrainDino);
+        onClick('dino-tab-train-btn', handleTrainDino);
+        onClick('evolve-dino-btn', handleEvolveDino);
+        onClick('ascend-btn', handleAscend);
+
+        onClick('mydino-jump-dino-btn', () => switchTab('dino'));
+        onClick('mydino-jump-gear-btn', () => switchTab('gear'));
+        onClick('mydino-jump-apex-btn', () => switchTab('apex'));
+
+        document.querySelectorAll('.skill-branch-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const branch = btn.getAttribute('data-skill-branch');
+            if (branch) {
+              state.activeSkillBranch = branch;
+              renderSkillTree();
+            }
+          });
+        });
+
+        onClick('respec-skills-prompt-btn', () => {
+          const box = document.getElementById('respec-confirm-box');
+          if (box) box.classList.toggle('hidden');
+        });
+        onClick('confirm-respec-btn', handleRespecAllSkills);
+        onClick('cancel-respec-btn', () => {
+          const box = document.getElementById('respec-confirm-box');
+          if (box) box.classList.add('hidden');
+        });
+
+        onClick('manual-save-btn', () => saveGame(true, false));
+        onClick('share-progress-png-btn', handleShareProgressPng);
+        onClick('close-share-modal-btn', () => {
+          const modal = document.getElementById('share-png-modal');
+          if (modal) modal.classList.add('hidden');
+        });
+        onClick('share-png-modal', (e) => {
+          if (e.target && e.target.id === 'share-png-modal') {
+            e.target.classList.add('hidden');
+          }
+        });
+        onClick('redownload-png-btn', () => {
+          triggerPngDownload(latestSharePngDataUrl || generateShareProgressPng());
+          showToast('⬇️ Downloaded progress PNG!');
+        });
+        onClick('native-share-png-btn', handleNativeSharePng);
+
+        onClick('export-save-btn', exportSaveToClipboardOrBox);
+        onClick('import-save-toggle-btn', () => {
+          const box = document.getElementById('import-save-box');
+          if (box) box.classList.toggle('hidden');
+        });
+        onClick('confirm-import-btn', importSaveFromTextarea);
+        onClick('cancel-import-btn', () => {
+          const box = document.getElementById('import-save-box');
+          if (box) box.classList.add('hidden');
+        });
+        onClick('reset-prompt-btn', () => {
+          const box = document.getElementById('reset-confirm-box');
+          if (box) box.classList.remove('hidden');
+        });
+        onClick('cancel-reset-btn', () => {
+          const box = document.getElementById('reset-confirm-box');
+          if (box) box.classList.add('hidden');
+        });
+        onClick('confirm-reset-btn', handleFullReset);
+
+        onClick('sound-toggle-btn', () => {
+          state.soundEnabled = !state.soundEnabled;
+          if (state.soundEnabled) playTone(520, 0.08, 'sine', 0.06);
+          saveGame(false, false);
+          renderDynamicUI();
+        });
+
+        onClick('toast-close', () => {
+          const banner = document.getElementById('toast-banner');
+          if (banner) banner.classList.add('hidden');
+        });
+
+        window.addEventListener('beforeunload', () => {
+          saveGame(false, false);
+        });
+      }
+
+      let gameInitialized = false;
+
+      function initGame() {
+        if (gameInitialized) return;
+        gameInitialized = true;
+
+        try {
+          loadGame();
+        } catch (err) {
+          state = createDefaultState();
+        }
+
+        state.autoHunt = true;
+
+        try {
+          bindEvents();
+        } catch (err) {
+          // Guard event binding
+        }
+
+        updateClock();
+        setInterval(updateClock, 15000);
+
+        switchTab(state.activeTab || 'hunt');
+        renderAll();
+
+        lastFrameTime = performance.now();
+        requestAnimationFrame(gameLoop);
+      }
+
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', initGame);
+      } else {
+        initGame();
+      }
+      window.addEventListener('load', initGame);
+    })();
+  </script>
+</body>
+</html>
