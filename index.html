@@ -1528,13 +1528,15 @@
         { id: 'relic_starfall_heart', name: 'Starfall Meteor Core', emoji: '☄️', bonusText: '+20% All Output', meatPct: 20, amberPct: 20, atkPct: 15 },
       ];
 
-      // 3 Timed Pack Expeditions (Longer turnaround for slower pacing)
+      // 6 Timed Pack Expeditions (Scaled Meat costs, no guaranteed FS, 1% FS drop rate on harder expeditions)
       const EXPEDITIONS = [
         {
           id: 'exp_amber_caves',
           name: 'Resin Cavern Scout',
           emoji: '🏺',
           durationSec: 120,
+          meatCost: 120,
+          fsDropRate: 0,
           desc: '2m scout run for burst Amber & Meat.',
           rewardType: 'amber_burst',
         },
@@ -1543,16 +1545,50 @@
           name: 'Ancient Fossil Excavation',
           emoji: '⛏️',
           durationSec: 300,
-          desc: '5m dig yielding Fossil Shards (FS) & a chance at unowned Relics!',
+          meatCost: 480,
+          fsDropRate: 0.01,
+          desc: '5m dig for Amber & unowned Relics (1% Fossil Shard drop chance).',
           rewardType: 'relic_dig',
+        },
+        {
+          id: 'exp_tar_trappers',
+          name: 'Tar Pit Salvage Crew',
+          emoji: '🕳️',
+          durationSec: 420,
+          meatCost: 1400,
+          fsDropRate: 0.01,
+          desc: '7m salvage trek for heavy Meat & Amber (1% Fossil Shard drop chance).',
+          rewardType: 'tar_salvage',
         },
         {
           id: 'exp_apex_patrol',
           name: 'Continental Apex Patrol',
           emoji: '🦖',
           durationSec: 600,
-          desc: '10m deep expedition returning huge Meat, Amber & guaranteed Relic progress.',
+          meatCost: 4500,
+          fsDropRate: 0.01,
+          desc: '10m patrol for huge Meat, Amber & Relic progress (1% Fossil Shard drop chance).',
           rewardType: 'grand_haul',
+        },
+        {
+          id: 'exp_caldera_expedition',
+          name: 'Volcanic Caldera Raid',
+          emoji: '🌋',
+          durationSec: 900,
+          meatCost: 15000,
+          fsDropRate: 0.01,
+          desc: '15m magma-ridge raid for massive Meat, Amber & Relic odds (1% Fossil Shard drop chance).',
+          rewardType: 'caldera_raid',
+        },
+        {
+          id: 'exp_meteor_sanctum_sweep',
+          name: 'Meteor Sanctum Sweep',
+          emoji: '☄️',
+          durationSec: 1200,
+          meatCost: 50000,
+          fsDropRate: 0.01,
+          desc: '20m deep sanctum sweep for colossal Meat, Amber & Relic progress (1% Fossil Shard drop chance).',
+          rewardType: 'sanctum_sweep',
         },
       ];
 
@@ -3080,12 +3116,18 @@
         const now = Date.now();
 
         if (!entry) {
+          const cost = sanitizeNonNegativeNumber(exp.meatCost, 0);
+          if (state.meat < cost) {
+            showToast(`Need ${formatNumber(cost)} 🥩 Meat to start ${exp.name}.`);
+            return;
+          }
+          state.meat = Math.max(0, state.meat - cost);
           state.activeExpeditions[expId] = { startedAt: now, endsAt: now + exp.durationSec * 1000 };
-          pushLog(`Dispatched pack on ${exp.name} (${exp.durationSec}s).`);
+          pushLog(`Dispatched pack on ${exp.name} (-${formatNumber(cost)} 🥩, ${exp.durationSec}s).`);
           playTone(380, 0.08, 'triangle', 0.06);
           saveGame(false, false);
-          renderExpeditionsTab();
-          showToast(`🧭 Dispatched: ${exp.name}`);
+          renderAll();
+          showToast(`🧭 Dispatched: ${exp.name} (-${formatNumber(cost)} 🥩)`);
           return;
         }
 
@@ -3097,7 +3139,7 @@
 
         delete state.activeExpeditions[expId];
         const stats = computeHuntStats();
-        let summary = '';
+        const parts = [];
 
         if (exp.rewardType === 'amber_burst') {
           const meatGain = Math.round(stats.meatPerHunt * 12);
@@ -3106,39 +3148,83 @@
           state.totalMeatEarned += meatGain;
           state.amber += amberGain;
           state.totalAmberEarned += amberGain;
-          summary = `+${formatNumber(meatGain)} 🥩 & +${formatNumber(amberGain)} 🔸`;
+          parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
         } else if (exp.rewardType === 'relic_dig') {
-          const fsGain = Math.max(1, Math.floor(1 + (state.primordialCores || 0) * 0.4));
-          state.fossilShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0)) + fsGain;
+          const amberGain = Math.max(12, Math.round(stats.amberPerHunt * 14));
+          state.amber += amberGain;
+          state.totalAmberEarned += amberGain;
+          parts.push(`+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
           if (unowned.length > 0 && Math.random() < 0.5) {
             const found = unowned[Math.floor(Math.random() * unowned.length)];
             state.ownedRelics.push(found.id);
-            summary = `+${fsGain} FS & Excavated Relic: ${found.emoji} ${found.name}!`;
-          } else {
-            const amberGain = Math.max(12, Math.round(stats.amberPerHunt * 14));
-            state.amber += amberGain;
-            state.totalAmberEarned += amberGain;
-            summary = `+${fsGain} FS & +${formatNumber(amberGain)} 🔸`;
+            parts.push(`Relic: ${found.emoji} ${found.name}`);
           }
-        } else {
+        } else if (exp.rewardType === 'tar_salvage') {
+          const meatGain = Math.round(stats.meatPerHunt * 20);
+          const amberGain = Math.max(16, Math.round(stats.amberPerHunt * 14));
+          state.meat += meatGain;
+          state.totalMeatEarned += meatGain;
+          state.amber += amberGain;
+          state.totalAmberEarned += amberGain;
+          parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
+          const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
+          if (unowned.length > 0 && Math.random() < 0.65) {
+            const found = unowned[Math.floor(Math.random() * unowned.length)];
+            state.ownedRelics.push(found.id);
+            parts.push(`Relic: ${found.emoji} ${found.name}`);
+          }
+        } else if (exp.rewardType === 'grand_haul') {
           const meatGain = Math.round(stats.meatPerHunt * 28);
           const amberGain = Math.max(20, Math.round(stats.amberPerHunt * 20));
           state.meat += meatGain;
           state.totalMeatEarned += meatGain;
           state.amber += amberGain;
           state.totalAmberEarned += amberGain;
+          parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
           if (unowned.length > 0) {
             const found = unowned[0];
             state.ownedRelics.push(found.id);
-            summary = `+${formatNumber(meatGain)} 🥩, +${formatNumber(amberGain)} 🔸 & Relic: ${found.name}!`;
-          } else {
-            state.fossilShards += 2;
-            summary = `+${formatNumber(meatGain)} 🥩, +${formatNumber(amberGain)} 🔸 & +2 FS!`;
+            parts.push(`Relic: ${found.name}`);
+          }
+        } else if (exp.rewardType === 'caldera_raid') {
+          const meatGain = Math.round(stats.meatPerHunt * 42);
+          const amberGain = Math.max(32, Math.round(stats.amberPerHunt * 30));
+          state.meat += meatGain;
+          state.totalMeatEarned += meatGain;
+          state.amber += amberGain;
+          state.totalAmberEarned += amberGain;
+          parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
+          const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
+          if (unowned.length > 0 && Math.random() < 0.85) {
+            const found = unowned[Math.floor(Math.random() * unowned.length)];
+            state.ownedRelics.push(found.id);
+            parts.push(`Relic: ${found.emoji} ${found.name}`);
+          }
+        } else {
+          const meatGain = Math.round(stats.meatPerHunt * 60);
+          const amberGain = Math.max(48, Math.round(stats.amberPerHunt * 44));
+          state.meat += meatGain;
+          state.totalMeatEarned += meatGain;
+          state.amber += amberGain;
+          state.totalAmberEarned += amberGain;
+          parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
+          const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
+          if (unowned.length > 0) {
+            const found = unowned[0];
+            state.ownedRelics.push(found.id);
+            parts.push(`Relic: ${found.emoji} ${found.name}`);
           }
         }
 
+        const dropRate = sanitizeNonNegativeNumber(exp.fsDropRate, 0);
+        if (dropRate > 0 && Math.random() < dropRate) {
+          state.fossilShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0)) + 1;
+          parts.push('✨ RARE DROP: +1 Fossil Shard (FS)!');
+        }
+
+        const summary = parts.join(' & ');
         pushLog(`${exp.name} returned: ${summary}`);
         playUpgradeSound();
         evaluateAchievements();
@@ -3936,6 +4022,8 @@
             const isRunning = entry && now < entry.endsAt;
             const isReady = entry && now >= entry.endsAt;
             const secsLeft = isRunning ? Math.ceil((entry.endsAt - now) / 1000) : 0;
+            const cost = sanitizeNonNegativeNumber(exp.meatCost, 0);
+            const canAfford = state.meat >= cost;
 
             const card = document.createElement('div');
             card.className = `rounded-2xl p-2.5 border flex items-center justify-between gap-2.5 ${
@@ -3949,21 +4037,34 @@
               <div class="flex items-center gap-2.5 min-w-0">
                 <span class="text-xl shrink-0">${exp.emoji}</span>
                 <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-white truncate">${exp.name}</div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-extrabold text-white truncate">${exp.name}</span>
+                    <span class="text-[10px] font-mono font-bold ${
+                      canAfford ? 'text-red-300' : 'text-red-500'
+                    }">${formatNumber(cost)} 🥩</span>
+                    ${
+                      exp.fsDropRate > 0
+                        ? '<span class="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-orange-500/15 text-orange-300 border border-orange-500/30">1% FS</span>'
+                        : ''
+                    }
+                  </div>
                   <div class="text-[10px] text-stone-400 leading-snug">${exp.desc}</div>
                 </div>
               </div>
               <button
                 type="button"
+                ${!isRunning && !isReady && !canAfford ? 'disabled' : ''}
                 class="tactile-btn px-2.5 py-1.5 rounded-xl font-extrabold text-[10px] shrink-0 ${
                   isReady
                     ? 'bg-emerald-500 text-stone-950 shadow animate-pulse'
                     : isRunning
                     ? 'bg-stone-800 text-amber-300 border border-amber-500/30'
-                    : 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/35'
+                    : canAfford
+                    ? 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/35'
+                    : 'bg-stone-800/70 text-stone-500 border border-white/10'
                 }"
               >
-                ${isReady ? '🎁 CLAIM' : isRunning ? `⏳ ${secsLeft}s` : `Dispatch (${exp.durationSec}s)`}
+                ${isReady ? '🎁 CLAIM' : isRunning ? `⏳ ${secsLeft}s` : `Start (${exp.durationSec}s)`}
               </button>
             `;
             const btn = card.querySelector('button');
