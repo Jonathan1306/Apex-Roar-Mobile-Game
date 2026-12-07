@@ -1298,11 +1298,11 @@
           emoji: '🐉',
           badge: 'CATACLYSM EMPEROR',
           desc: 'Volcanic-forged super-predator capable of tearing down primordial titans.',
-          baseAttack: 11000,
+          baseAttack: 10800,
           baseSpeedMult: 1.05,
           baseLootMult: 5.6,
-          evolveMeatCost: 19000000,
-          evolveAmberCost: 85000,
+          evolveMeatCost: 17500000,
+          evolveAmberCost: 82000,
         },
         {
           id: 'cosmic_leviathan',
@@ -1311,11 +1311,11 @@
           emoji: '☄️',
           badge: 'ETERNAL APEX DEITY',
           desc: 'Ascendant meteor-born sovereign whose roar shakes entire geological eras.',
-          baseAttack: 24000,
+          baseAttack: 23500,
           baseSpeedMult: 1.15,
           baseLootMult: 7.2,
-          evolveMeatCost: null,
-          evolveAmberCost: null,
+          evolveMeatCost: 56000000,
+          evolveAmberCost: 210000,
         },
       ];
 
@@ -2462,6 +2462,9 @@
             : DINOSAURS.find((d) => d.tier === targetTier) || null;
         if (!resolvedDino) return null;
 
+        if (resolvedDino.tier > DINOSAURS.length || (resolvedDino.evolveMeatCost == null && resolvedDino.evolveAmberCost == null)) {
+          return null;
+        }
         const rawMeat = sanitizeNonNegativeNumber(resolvedDino.evolveMeatCost, 0);
         const rawAmber = sanitizeNonNegativeNumber(resolvedDino.evolveAmberCost, 0);
 
@@ -4024,8 +4027,9 @@
             ? nextDino || DINOSAURS.find((d) => d.tier === currentTier + 1) || DINOSAURS[currentTier] || null
             : null;
 
-        if (resolvedNextDino && evoTitleEl && evoCostEl && evoBtn) {
-          const evoCost = getEvolutionCost(resolvedNextDino);
+        const resolvedEvoCost = resolvedNextDino ? getEvolutionCost(resolvedNextDino) : null;
+        if (resolvedNextDino && resolvedEvoCost && evoTitleEl && evoCostEl && evoBtn) {
+          const evoCost = resolvedEvoCost;
           const safeMeat = sanitizeNonNegativeNumber(state.meat, 0);
           const safeAmber = sanitizeNonNegativeNumber(state.amber, 0);
           const canAffordMeat = safeMeat >= evoCost.meatCost;
