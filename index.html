@@ -1012,7 +1012,7 @@
               </span>
             </div>
             <p class="text-xs text-stone-400 leading-relaxed">
-              Ascend to reset current Meat, Amber, Dinosaur Tier, Training, and Gear in exchange for <span class="text-orange-300 font-semibold">Fossil Shards (FS)</span>. Spend unspent FS in the Passive Skill Tree below. Relics, Totems, Companions, Boss Kills, and Goals are kept permanently.
+              Ascend to reset current Meat, Amber, Dinosaur Tier, Training, and Gear for <span class="text-orange-300 font-semibold">Fossil Shards (FS)</span>. Each shard carries potent permanent power, and rewards scale on a diminishing curve as your shard reserve grows.
             </p>
 
             <div class="grid grid-cols-3 gap-2 text-center">
@@ -1031,7 +1031,7 @@
             </div>
 
             <div id="ascend-req-display" class="text-[11px] font-mono text-stone-400 text-center">
-              Total Meat: 45 / 75,000
+              Run Meat: 45 / 350,000 required for +1 FS
             </div>
 
             <button
@@ -1040,7 +1040,7 @@
               disabled
               class="tactile-btn w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white font-extrabold text-xs shadow-lg"
             >
-              🌋 ASCEND FOR FOSSIL SHARDS (FS)
+              🌋 ASCEND FOR FOSSIL SHARDS (REQ 350K MEAT)
             </button>
           </div>
 
@@ -1053,12 +1053,12 @@
               </span>
             </div>
             <p class="text-xs text-stone-300 leading-relaxed">
-              Once you hold <span class="text-orange-300 font-semibold">40+ Fossil Shards</span>, trigger a cataclysmic <span class="text-purple-300 font-bold">Extinction Event</span> to reset FS &amp; Skill Ranks in exchange for <span class="text-purple-200 font-extrabold">Primordial Cores</span>—permanently multiplying ALL Meat, Amber, and FS gains by <span class="text-emerald-300 font-bold">+75% per Core</span> and unlocking higher Prehistoric Eras!
+              Combine <span class="text-orange-300 font-semibold">30 Fossil Shards</span> into <span class="text-purple-200 font-extrabold">1 Fossil Core</span> per Extinction reset—permanently multiplying Meat &amp; Amber by <span class="text-emerald-300 font-bold">+15% per Core</span> and FS by <span class="text-orange-300 font-bold">+5% per Core</span>, unlocking Prehistoric Eras, and funding Passive Skill Tree ranks!
             </p>
             <div class="grid grid-cols-2 gap-2 text-center font-mono">
               <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
-                <div class="text-[10px] text-stone-400 uppercase font-sans">Primordial Cores</div>
-                <div id="primordial-cores-display" class="font-extrabold text-lg text-purple-300 mt-0.5">0</div>
+                <div class="text-[10px] text-stone-400 uppercase font-sans">Fossil Cores</div>
+                <div id="fossil-cores-display" class="font-extrabold text-lg text-purple-300 mt-0.5">0</div>
               </div>
               <div class="bg-stone-950/75 border border-white/[0.06] rounded-2xl p-2.5">
                 <div class="text-[10px] text-stone-400 uppercase font-sans">Extinction Gain</div>
@@ -1071,7 +1071,7 @@
               disabled
               class="tactile-btn w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white font-extrabold text-xs shadow-lg"
             >
-              ☄️ TRIGGER EXTINCTION EVENT (REQ 40 FS)
+              ☄️ TRIGGER EXTINCTION EVENT (REQ 30 FS)
             </button>
           </div>
 
@@ -1344,7 +1344,7 @@
             </div>
             <div>
               <div class="font-mono font-extrabold text-purple-300">☄️ EXTINCTIONS, ERAS &amp; COSMIC SKILL TREE</div>
-              <p class="text-stone-300 mt-0.5">Earn Primordial Cores (+75% all gains per core) through Tier-2 Extinctions to unlock 6 Prehistoric Eras and the 5th Cosmic Dominion branch of the Passive Skill Tree.</p>
+              <p class="text-stone-300 mt-0.5">Fuse 30 Fossil Shards into 1 Fossil Core per Extinction reset (+15% Meat &amp; Amber, +5% FS per core) to unlock 6 Prehistoric Eras and the 5th Cosmic Dominion branch of the Passive Skill Tree.</p>
             </div>
           </div>
         </div>
@@ -1499,7 +1499,7 @@
           name: 'Dread Giganotosaurus',
           emoji: '🐉',
           badge: 'CATACLYSM EMPEROR',
-          desc: 'Volcanic-forged super-predator capable of tearing down primordial titans.',
+          desc: 'Volcanic-forged super-predator capable of tearing down ancient titans.',
           baseAttack: 10800,
           baseSpeedMult: 1.52,
           baseLootMult: 7.00,
@@ -1563,7 +1563,7 @@
           tier: 16,
           name: 'Genesis World-Eater',
           emoji: '🌞',
-          badge: 'PRIMORDIAL CREATOR',
+          badge: 'GENESIS CREATOR',
           desc: 'The ultimate evolutionary pinnacle—eternal sovereign of life, meteor, and stone.',
           baseAttack: 650000,
           baseSpeedMult: 1.85,
@@ -1650,7 +1650,7 @@
           baseBones: 1,
           bossName: 'Broodmother Meganeura',
           bossEmoji: '🪰',
-          bossHp: 1120,
+          bossHp: 1232,
           relicId: 'relic_fern_skull',
         },
         {
@@ -1668,7 +1668,7 @@
           baseBones: 2,
           bossName: 'Sarchosuchus Mire-King',
           bossEmoji: '🐊',
-          bossHp: 3080,
+          bossHp: 3388,
           relicId: 'relic_amber_fang',
         },
         {
@@ -1686,7 +1686,7 @@
           baseBones: 3,
           bossName: 'Tar-Crowned Smilodon',
           bossEmoji: '🐅',
-          bossHp: 8400,
+          bossHp: 9240,
           relicId: 'relic_tar_claw',
         },
         {
@@ -1704,7 +1704,7 @@
           baseBones: 5,
           bossName: 'Sky-Talon Quetzalcoatlus',
           bossEmoji: '🦅',
-          bossHp: 22400,
+          bossHp: 24640,
           relicId: 'relic_basalt_plume',
         },
         {
@@ -1722,7 +1722,7 @@
           baseBones: 8,
           bossName: 'Dune-Breaker Carnotaurus',
           bossEmoji: '🐂',
-          bossHp: 61250,
+          bossHp: 67375,
           relicId: 'relic_canyon_horn',
         },
         {
@@ -1740,7 +1740,7 @@
           baseBones: 13,
           bossName: 'Obsidian Stegosaurus Prime',
           bossEmoji: '🦔',
-          bossHp: 168000,
+          bossHp: 184800,
           relicId: 'relic_obsidian_plate',
         },
         {
@@ -1758,7 +1758,7 @@
           baseBones: 21,
           bossName: 'Magma-Spine Spinosaurus',
           bossEmoji: '🦈',
-          bossHp: 437500,
+          bossHp: 481250,
           relicId: 'relic_caldera_sail',
         },
         {
@@ -1776,7 +1776,7 @@
           baseBones: 34,
           bossName: 'Emperor Tyrant Rex',
           bossEmoji: '🦖',
-          bossHp: 1120000,
+          bossHp: 1232000,
           relicId: 'relic_sovereign_crown',
         },
         {
@@ -1794,7 +1794,7 @@
           baseBones: 55,
           bossName: 'Abyssal Mosasaurus Lord',
           bossEmoji: '🐋',
-          bossHp: 2870000,
+          bossHp: 3157000,
           relicId: 'relic_abyssal_trident',
         },
         {
@@ -1812,7 +1812,7 @@
           baseBones: 90,
           bossName: 'Starfall Omega Leviathan',
           bossEmoji: '🐉',
-          bossHp: 7700000,
+          bossHp: 8470000,
           relicId: 'relic_starfall_heart',
         },
         {
@@ -1830,7 +1830,7 @@
           baseBones: 150,
           bossName: 'Frost-Tusk Mastodon King',
           bossEmoji: '🦣',
-          bossHp: 21000000,
+          bossHp: 23100000,
           relicId: 'relic_glacial_tusk',
         },
         {
@@ -1848,7 +1848,7 @@
           baseBones: 250,
           bossName: 'Prism-Scale Basilisk',
           bossEmoji: '🐍',
-          bossHp: 57750000,
+          bossHp: 63525000,
           relicId: 'relic_crystal_prism',
         },
         {
@@ -1866,7 +1866,7 @@
           baseBones: 420,
           bossName: 'Tempest Roc Sovereign',
           bossEmoji: '🦅',
-          bossHp: 161000000,
+          bossHp: 177100000,
           relicId: 'relic_aether_feather',
         },
         {
@@ -1874,7 +1874,7 @@
           tier: 14,
           name: 'Genesis Core Nexus',
           emoji: '🌞',
-          subtitle: 'Molten planetary heart & primordial world-titans',
+          subtitle: 'Molten planetary heart & fossil world-titans',
           reqAttack: 620000,
           baseDuration: 36.0,
           baseMeat: 3885000,
@@ -1884,7 +1884,7 @@
           baseBones: 750,
           bossName: 'Primeval World-Breaker',
           bossEmoji: '🌞',
-          bossHp: 455000000,
+          bossHp: 500500000,
           relicId: 'relic_genesis_seed',
         },
       ];
@@ -2200,11 +2200,11 @@
           name: 'Jurassic Monsoon',
           emoji: '⛈️',
           reqCores: 1,
-          desc: 'Heavy storms slow hunts by 20%, but grant +40% Fossil Shards & +25% Amber.',
+          desc: 'Heavy storms slow hunts by 20%, but grant +15% Fossil Shards & +35% Amber.',
           speedMult: 0.80,
           costMult: 1.15,
-          fsMult: 1.40,
-          amberMult: 1.25,
+          fsMult: 1.15,
+          amberMult: 1.35,
         },
         {
           id: 'era_ice_age',
@@ -2212,11 +2212,11 @@
           name: 'Pleistocene Ice Age',
           emoji: '❄️',
           reqCores: 2,
-          desc: 'Harsh frost slows hunts by 25% & raises costs 40%, but boosts FS by +85%.',
+          desc: 'Harsh frost slows hunts by 25% & raises costs 40%, granting +30% FS & +75% Amber.',
           speedMult: 0.75,
           costMult: 1.40,
-          fsMult: 1.85,
-          amberMult: 1.45,
+          fsMult: 1.30,
+          amberMult: 1.75,
         },
         {
           id: 'era_meteor_cataclysm',
@@ -2224,11 +2224,11 @@
           name: 'Meteor Cataclysm',
           emoji: '☄️',
           reqCores: 4,
-          desc: 'Extreme survival trial (0.70x speed, +65% costs), granting 2.6x FS & 1.8x Amber.',
+          desc: 'Extreme survival trial (0.70x speed, +65% costs), granting +45% FS & 2.3x Amber.',
           speedMult: 0.70,
           costMult: 1.65,
-          fsMult: 2.6,
-          amberMult: 1.8,
+          fsMult: 1.45,
+          amberMult: 2.3,
         },
         {
           id: 'era_void_eclipse',
@@ -2236,11 +2236,11 @@
           name: 'Solar Void Eclipse',
           emoji: '🌑',
           reqCores: 7,
-          desc: 'Eternal twilight (0.65x speed, +90% costs), granting 3.8x FS & 2.3x Amber.',
+          desc: 'Eternal twilight (0.65x speed, +90% costs), granting +60% FS & 3.0x Amber.',
           speedMult: 0.65,
           costMult: 1.90,
-          fsMult: 3.8,
-          amberMult: 2.3,
+          fsMult: 1.60,
+          amberMult: 3.0,
         },
         {
           id: 'era_genesis_crucible',
@@ -2248,11 +2248,11 @@
           name: 'Genesis Crucible',
           emoji: '🌞',
           reqCores: 12,
-          desc: 'Ultimate cosmic forge (0.60x speed, 2.2x costs), granting 5.5x FS & 3.2x Amber.',
+          desc: 'Ultimate cosmic forge (0.60x speed, 2.2x costs), granting +80% FS & 4.0x Amber.',
           speedMult: 0.60,
           costMult: 2.20,
-          fsMult: 5.5,
-          amberMult: 3.2,
+          fsMult: 1.80,
+          amberMult: 4.0,
         },
       ];
 
@@ -2361,7 +2361,7 @@
           id: 'genesis_heartstone',
           name: 'Genesis Heartstone',
           emoji: '🌞',
-          desc: 'Primordial core amplifier multiplying ATK, Speed, Meat, Amber & Bones.',
+          desc: 'Fossil core amplifier multiplying ATK, Speed, Meat, Amber & Bones.',
           baseMeatCost: 27750,
           costScale: 2.10,
           amberCostStartLvl: 1,
@@ -2386,7 +2386,7 @@
         { id: 'dino_tier_5', title: 'Resonant Runner', desc: 'Evolve to TI 5 (Crest Parasaurolophus) or higher.', category: 'dino', target: 5, rewardType: 'speedPct', rewardVal: 4, rewardLabel: '+4% Hunt Speed' },
         { id: 'dino_tier_10', title: 'Apex Land Sovereign', desc: 'Evolve into the TI 10 Apex Tyrannosaurus Rex.', category: 'dino', target: 10, rewardType: 'amberPct', rewardVal: 10, rewardLabel: '+10% Amber Yield' },
         { id: 'dino_tier_12', title: 'Celestial Apex', desc: 'Reach TI 12 Starforged Omega Rex.', category: 'dino', target: 12, rewardType: 'fsPct', rewardVal: 14, rewardLabel: '+14% FS Yield' },
-        { id: 'dino_tier_16', title: 'Primordial Creator', desc: 'Reach the ultimate TI 16 Genesis World-Eater.', category: 'dino', target: 16, rewardType: 'fsPct', rewardVal: 25, rewardLabel: '+25% FS Yield' },
+        { id: 'dino_tier_16', title: 'Fossil Creator', desc: 'Reach the ultimate TI 16 Genesis World-Eater.', category: 'dino', target: 16, rewardType: 'fsPct', rewardVal: 25, rewardLabel: '+25% FS Yield' },
         { id: 'boss_3', title: 'Guardian Slayer', desc: 'Defeat 3 Alpha Zone Guardians.', category: 'bosses', target: 3, rewardType: 'meatPct', rewardVal: 8, rewardLabel: '+8% Meat Yield' },
         { id: 'boss_10', title: 'Pangaea Conqueror', desc: 'Defeat 10 Alpha Zone Guardians.', category: 'bosses', target: 10, rewardType: 'amberPct', rewardVal: 16, rewardLabel: '+16% Amber Yield' },
         { id: 'boss_14', title: 'Genesis Overlord', desc: 'Defeat all 14 Alpha Zone Guardians.', category: 'bosses', target: 14, rewardType: 'fsPct', rewardVal: 22, rewardLabel: '+22% FS Yield' },
@@ -2414,13 +2414,13 @@
           tier: 1,
           name: 'Serrated Rip',
           emoji: '🦷',
-          desc: 'Increases Meat yield per hunt and boosts Attack Power (ATK).',
-          maxRank: 5,
+          desc: 'Significantly increases Meat yield per hunt and boosts Attack Power (ATK).',
+          maxRank: 3,
           costPerRank: 1,
           prereqId: null,
           prereqRank: 0,
-          meatPctPerRank: 7,
-          atkPctPerRank: 7,
+          meatPctPerRank: 18,
+          atkPctPerRank: 16,
         },
         {
           id: 'carnage_crit_edge',
@@ -2428,13 +2428,13 @@
           tier: 2,
           name: 'Vital Artery Strike',
           emoji: '💥',
-          desc: 'Raises Critical Haul (CRIT) chance and adds extra Meat output.',
-          maxRank: 4,
+          desc: 'Sharply raises Critical Haul (CRIT) chance and adds heavy Meat output.',
+          maxRank: 3,
           costPerRank: 2,
           prereqId: 'carnage_cleaver',
           prereqRank: 2,
-          critChancePerRank: 0.025,
-          meatPctPerRank: 5,
+          critChancePerRank: 0.04,
+          meatPctPerRank: 15,
         },
         {
           id: 'carnage_sovereign_maul',
@@ -2442,13 +2442,13 @@
           tier: 3,
           name: 'Titan Bonebreaker',
           emoji: '🦴',
-          desc: 'Capstone carnage surge boosting Attack Power and Meat yield for heavy prey.',
-          maxRank: 3,
+          desc: 'Capstone carnage surge multiplying Attack Power and Meat yield for heavy prey.',
+          maxRank: 2,
           costPerRank: 3,
           prereqId: 'carnage_crit_edge',
           prereqRank: 2,
-          atkPctPerRank: 14,
-          meatPctPerRank: 12,
+          atkPctPerRank: 32,
+          meatPctPerRank: 28,
         },
         {
           id: 'amber_prospecting',
@@ -2457,12 +2457,12 @@
           name: 'Amber Vein Sense',
           emoji: '🔸',
           desc: 'Increases Amber drop chance and Amber haul size on completed hunts.',
-          maxRank: 5,
+          maxRank: 3,
           costPerRank: 1,
           prereqId: null,
           prereqRank: 0,
-          amberChancePerRank: 0.025,
-          amberPctPerRank: 8,
+          amberChancePerRank: 0.045,
+          amberPctPerRank: 20,
         },
         {
           id: 'amber_silt_extractor',
@@ -2471,27 +2471,27 @@
           name: 'Resin Excavation',
           emoji: '⛏️',
           desc: 'Boosts Amber value and adds extra Meat haul efficiency.',
-          maxRank: 4,
+          maxRank: 3,
           costPerRank: 2,
           prereqId: 'amber_prospecting',
           prereqRank: 2,
-          amberPctPerRank: 12,
-          meatPctPerRank: 4,
+          amberPctPerRank: 26,
+          meatPctPerRank: 12,
         },
         {
           id: 'amber_relic_magnet',
           branch: 'amber_loot',
           tier: 3,
-          name: 'Primordial Reliquary',
+          name: 'Fossil Reliquary',
           emoji: '✨',
           desc: 'Capstone amber mastery boosting Amber yield, drop odds, and Rally progress.',
-          maxRank: 3,
+          maxRank: 2,
           costPerRank: 3,
           prereqId: 'amber_silt_extractor',
           prereqRank: 2,
-          amberPctPerRank: 16,
-          amberChancePerRank: 0.03,
-          rallyGainPerRank: 0.02,
+          amberPctPerRank: 35,
+          amberChancePerRank: 0.05,
+          rallyGainPerRank: 0.04,
         },
         {
           id: 'speed_strider',
@@ -2500,11 +2500,11 @@
           name: 'Strider Cadence',
           emoji: '💨',
           desc: 'Accelerates hunt cycle speed across all hunting grounds.',
-          maxRank: 5,
+          maxRank: 3,
           costPerRank: 1,
           prereqId: null,
           prereqRank: 0,
-          speedPctPerRank: 4,
+          speedPctPerRank: 8,
         },
         {
           id: 'speed_rally_momentum',
@@ -2513,12 +2513,12 @@
           name: 'Apex Rally Surge',
           emoji: '⚡',
           desc: 'Increases Rally Hunt progress gain and maintains brisk hunt tempo.',
-          maxRank: 4,
+          maxRank: 3,
           costPerRank: 2,
           prereqId: 'speed_strider',
           prereqRank: 2,
-          rallyGainPerRank: 0.025,
-          speedPctPerRank: 3,
+          rallyGainPerRank: 0.045,
+          speedPctPerRank: 7,
         },
         {
           id: 'speed_blitz_predator',
@@ -2527,12 +2527,12 @@
           name: 'Relentless Blitz',
           emoji: '🌪️',
           desc: 'Capstone speed mastery boosting Hunt Speed and CRIT odds.',
-          maxRank: 3,
+          maxRank: 2,
           costPerRank: 3,
           prereqId: 'speed_rally_momentum',
           prereqRank: 2,
-          speedPctPerRank: 7,
-          critChancePerRank: 0.025,
+          speedPctPerRank: 14,
+          critChancePerRank: 0.045,
         },
         {
           id: 'evo_lineage_codex',
@@ -2541,12 +2541,12 @@
           name: 'Lineage Conditioning',
           emoji: '🧬',
           desc: 'Reduces Dino Training & Gear upgrade Meat costs and adds ATK.',
-          maxRank: 5,
+          maxRank: 3,
           costPerRank: 1,
           prereqId: null,
           prereqRank: 0,
-          costDiscountPctPerRank: 4,
-          atkPctPerRank: 5,
+          costDiscountPctPerRank: 8,
+          atkPctPerRank: 12,
         },
         {
           id: 'evo_amber_attunement',
@@ -2555,12 +2555,12 @@
           name: 'Amber Evolution Bond',
           emoji: '🧬',
           desc: 'Reduces Dinosaur Evolution Meat & Amber costs and boosts loot.',
-          maxRank: 4,
+          maxRank: 3,
           costPerRank: 2,
           prereqId: 'evo_lineage_codex',
           prereqRank: 2,
-          evoCostDiscountPctPerRank: 6,
-          meatPctPerRank: 4,
+          evoCostDiscountPctPerRank: 11,
+          meatPctPerRank: 14,
         },
         {
           id: 'evo_trex_sovereignty',
@@ -2569,14 +2569,14 @@
           name: 'Tyrant Sovereign',
           emoji: '👑',
           desc: 'Capstone evolution mastery lowering evolution costs and boosting all output.',
-          maxRank: 3,
+          maxRank: 2,
           costPerRank: 3,
           prereqId: 'evo_amber_attunement',
           prereqRank: 2,
-          evoCostDiscountPctPerRank: 8,
-          meatPctPerRank: 8,
-          amberPctPerRank: 8,
-          speedPctPerRank: 3,
+          evoCostDiscountPctPerRank: 13,
+          meatPctPerRank: 22,
+          amberPctPerRank: 22,
+          speedPctPerRank: 8,
         },
         {
           id: 'cosmic_bone_alchemy',
@@ -2585,12 +2585,12 @@
           name: 'Ossuary Transmutation',
           emoji: '🦴',
           desc: 'Boosts Fossil Bone drops & Bone yield across all zones.',
-          maxRank: 5,
-          costPerRank: 2,
+          maxRank: 3,
+          costPerRank: 1,
           prereqId: null,
           prereqRank: 0,
-          bonePctPerRank: 14,
-          boneChancePerRank: 0.03,
+          bonePctPerRank: 28,
+          boneChancePerRank: 0.05,
         },
         {
           id: 'cosmic_companion_bond',
@@ -2598,13 +2598,13 @@
           tier: 2,
           name: 'Pack Alpha Resonance',
           emoji: '🐣',
-          desc: 'Amplifies Companion bonuses and increases ATK & Amber yield.',
-          maxRank: 4,
-          costPerRank: 3,
+          desc: 'Amplifies Combat Power and increases ATK & Amber yield.',
+          maxRank: 3,
+          costPerRank: 2,
           prereqId: 'cosmic_bone_alchemy',
           prereqRank: 2,
-          atkPctPerRank: 15,
-          amberPctPerRank: 15,
+          atkPctPerRank: 30,
+          amberPctPerRank: 30,
         },
         {
           id: 'cosmic_genesis_singularity',
@@ -2613,14 +2613,14 @@
           name: 'Genesis Singularity',
           emoji: '🌞',
           desc: 'Supreme cosmic mastery multiplying Meat, Amber, Bones & Speed.',
-          maxRank: 3,
-          costPerRank: 5,
+          maxRank: 2,
+          costPerRank: 3,
           prereqId: 'cosmic_companion_bond',
           prereqRank: 2,
-          meatPctPerRank: 22,
-          amberPctPerRank: 22,
-          bonePctPerRank: 25,
-          speedPctPerRank: 6,
+          meatPctPerRank: 45,
+          amberPctPerRank: 45,
+          bonePctPerRank: 50,
+          speedPctPerRank: 12,
         },
       ];
 
@@ -2707,7 +2707,7 @@
           lifetimeBonesEarned: 0,
           fossilShards: 0,
           ascensionsCompleted: 0,
-          primordialCores: 0,
+          fossilCores: 0,
           extinctionsCompleted: 0,
           activeEraId: 'era_cretaceous',
           lineagePath: 'predator',
@@ -2881,6 +2881,32 @@
         return PREY_GROUNDS.find((p) => p.id === state.selectedPreyId) || PREY_GROUNDS[0];
       }
 
+      function getMaxDinoTierForZone(prey) {
+        const zTier = prey ? Math.max(1, Math.floor(sanitizeNonNegativeNumber(prey.tier, 1))) : 1;
+        return Math.min(DINOSAURS.length, zTier);
+      }
+
+      function getTotalGearLevels() {
+        return GEAR_SLOTS.reduce((sum, slot) => sum + Math.max(1, Math.floor(sanitizeNonNegativeNumber((state.gearLevels || {})[slot.id], 1))), 0);
+      }
+
+      function getMaxTrainingLevelForZone(prey) {
+        const zTier = prey ? Math.max(1, Math.floor(sanitizeNonNegativeNumber(prey.tier, 1))) : 1;
+        const gearBonusRanks = Math.max(0, getTotalGearLevels() - GEAR_SLOTS.length);
+        return zTier * 4 + gearBonusRanks;
+      }
+
+      function getDinoZoneLockReason(nextDino, prey) {
+        if (!nextDino) return '';
+        const maxTier = getMaxDinoTierForZone(prey);
+        if (nextDino.tier > maxTier) {
+          const requiredZone = PREY_GROUNDS.find((z) => z.tier >= nextDino.tier) || PREY_GROUNDS[PREY_GROUNDS.length - 1];
+          return `🔒 Reach ${requiredZone.emoji} ${requiredZone.name} (Zone ${requiredZone.tier}) to evolve to TI ${nextDino.tier}! Buy gear to defeat bosses & advance zones.`;
+        }
+        return '';
+      }
+
+
       function getZoneHuntCount(zoneId) {
         if (!state.zoneHunts || typeof state.zoneHunts !== 'object') return 0;
         return Math.floor(sanitizeNonNegativeNumber(state.zoneHunts[zoneId], 0));
@@ -3017,7 +3043,7 @@
         return Math.min(maxRank, Math.max(0, Math.floor(sanitizeNonNegativeNumber(state.skillRanks[skillId], 0))));
       }
 
-      function getSpentFossilShards() {
+      function getSpentFossilCores() {
         let spent = 0;
         SKILL_NODES.forEach((node) => {
           spent += getSkillRank(node.id) * node.costPerRank;
@@ -3025,9 +3051,9 @@
         return spent;
       }
 
-      function getAvailableFossilShards() {
-        const total = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
-        return Math.max(0, total - getSpentFossilShards());
+      function getAvailableFossilCores() {
+        const total = Math.floor(sanitizeNonNegativeNumber(state.fossilCores, 0));
+        return Math.max(0, total - getSpentFossilCores());
       }
 
       function getSkillPrereqStatus(node) {
@@ -3387,7 +3413,7 @@
         const resonanceRank = getGearResonanceRank();
         const resonanceLootMult = 1 + (resonanceRank - 1) * 0.12;
         const resonanceAtkMult = 1 + (resonanceRank - 1) * 0.08;
-        const primordialMult = 1 + (state.primordialCores || 0) * 0.75;
+        const fossilCoreMult = 1 + (state.fossilCores || 0) * 0.15;
         const roarActiveMult = (state.roarBuffRemaining || 0) > 0 ? 2.2 : 1.0;
         const comboMult = getRallyComboMultiplier();
 
@@ -3466,7 +3492,7 @@
             lineage.meatMult *
             weather.meatMult *
             resonanceLootMult *
-            primordialMult *
+            fossilCoreMult *
             roarActiveMult *
             comboMult
           ).toFixed(2)
@@ -3501,7 +3527,7 @@
               lineage.amberMult *
               era.amberMult *
               weather.amberMult *
-              primordialMult *
+              fossilCoreMult *
               roarActiveMult *
               comboMult
           )
@@ -3563,22 +3589,36 @@
 
       function getPendingFossilShards() {
         const safeRunMeat = sanitizeNonNegativeNumber(state.totalMeatEarned, sanitizeNonNegativeNumber(state.meat, 0));
-        const baseGain = Math.floor(Math.pow(safeRunMeat / 75000, 0.35));
-        if (baseGain <= 0) return 0;
+        const MIN_ASCEND_MEAT = 350000;
+        if (safeRunMeat < MIN_ASCEND_MEAT) return 0;
+
+        // Curve designed so gathering 30 Fossil Shards to fuse into 1 Fossil Core is brisk and rewarding
+        const ratio = safeRunMeat / MIN_ASCEND_MEAT;
+        const rawProgress = 2 + Math.log2(ratio) * 1.4 + Math.pow(ratio - 1, 0.28);
+
         const achBonuses = computeAchievementBonuses();
         const relicBonuses = computeRelicBonuses();
         const geneBonuses = computeGeneBonuses();
         const totemBonuses = computeTotemBonuses();
         const era = getActiveEra();
-        const primordialMult = 1 + (state.primordialCores || 0) * 0.75;
-        const fsMult = (1 + (achBonuses.fsPct + relicBonuses.fsPct + geneBonuses.fsPct + totemBonuses.fsPct) / 100) * era.fsMult * primordialMult;
-        return Math.max(1, Math.floor(baseGain * fsMult));
+        // Fossil Cores give +5% FS bonus per core on subsequent runs
+        const coreFsMult = 1 + (state.fossilCores || 0) * 0.05;
+        const bonusPct = achBonuses.fsPct + relicBonuses.fsPct + geneBonuses.fsPct + totemBonuses.fsPct;
+        const fsMult = (1 + bonusPct / 100) * era.fsMult * coreFsMult;
+
+        // Gentle damping so combining 30 FS into a Fossil Core remains attainable
+        const currentFs = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
+        const ascensions = Math.floor(sanitizeNonNegativeNumber(state.ascensionsCompleted, 0));
+        const reserveDamping = 1 / (1 + currentFs / 45 + ascensions * 0.06);
+
+        const finalShards = Math.floor(rawProgress * fsMult * reserveDamping);
+        return Math.max(1, Math.min(30, finalShards));
       }
 
-      function getPendingPrimordialCores() {
+      function getPendingFossilCores() {
         const totalFs = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
-        if (totalFs < 40) return 0;
-        return Math.max(1, Math.floor(totalFs / 35));
+        // Each Extinction reset combines 30 Fossil Shards into 1 Fossil Core
+        return totalFs >= 30 ? 1 : 0;
       }
 
       function showToast(message) {
@@ -3924,12 +3964,14 @@
           cleanZoneHunts[zone.id] = Math.floor(sanitizeNonNegativeNumber(rawCount, 0));
         });
 
-        let totalShardBudget = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
+        const rawCoresForClamp =
+          state.fossilCores !== undefined ? state.fossilCores : state.fossilCores;
+        let totalCoreBudget = Math.floor(sanitizeNonNegativeNumber(rawCoresForClamp, 0));
         SKILL_NODES.forEach((node) => {
-          const maxAffordableRanks = Math.floor(totalShardBudget / node.costPerRank);
+          const maxAffordableRanks = Math.floor(totalCoreBudget / node.costPerRank);
           const clampedRank = Math.min(cleanSkills[node.id], maxAffordableRanks);
           cleanSkills[node.id] = clampedRank;
-          totalShardBudget -= clampedRank * node.costPerRank;
+          totalCoreBudget -= clampedRank * node.costPerRank;
         });
 
         return {
@@ -3945,7 +3987,7 @@
           fossilShards: state.fossilShards,
           pendingShards: getPendingFossilShards(),
           ascensionsCompleted: Math.floor(sanitizeNonNegativeNumber(state.ascensionsCompleted, 0)),
-          primordialCores: Math.floor(sanitizeNonNegativeNumber(state.primordialCores, 0)),
+          fossilCores: Math.floor(sanitizeNonNegativeNumber(state.fossilCores !== undefined ? state.fossilCores : state.fossilCores, 0)),
           extinctionsCompleted: Math.floor(sanitizeNonNegativeNumber(state.extinctionsCompleted, 0)),
           activeEraId: PREHISTORIC_ERAS.some((e) => e.id === state.activeEraId) ? state.activeEraId : 'era_cretaceous',
           lineagePath: LINEAGE_PATHS.some((l) => l.id === state.lineagePath) ? state.lineagePath : 'predator',
@@ -4092,16 +4134,19 @@
           );
         });
 
-        let shardPool = Math.floor(sanitizeNonNegativeNumber(merged.fossilShards, 0));
+        const rawMergedCores =
+          merged.fossilCores !== undefined ? merged.fossilCores : merged.fossilCores;
+        merged.fossilCores = Math.floor(sanitizeNonNegativeNumber(rawMergedCores, 0));
+        let corePool = merged.fossilCores;
         SKILL_NODES.forEach((node) => {
           const requestedRank = Math.min(
             node.maxRank,
             Math.max(0, Math.floor(sanitizeNonNegativeNumber(merged.skillRanks[node.id], 0)))
           );
-          const affordable = Math.floor(shardPool / node.costPerRank);
+          const affordable = Math.floor(corePool / node.costPerRank);
           const actualRank = Math.min(requestedRank, affordable);
           merged.skillRanks[node.id] = actualRank;
-          shardPool -= actualRank * node.costPerRank;
+          corePool -= actualRank * node.costPerRank;
         });
 
         merged.dinoTier = Math.min(
@@ -4110,7 +4155,7 @@
         );
         merged.trainingLevel = Math.max(1, Math.floor(sanitizeNonNegativeNumber(merged.trainingLevel, 1)));
         merged.ascensionsCompleted = Math.floor(sanitizeNonNegativeNumber(merged.ascensionsCompleted, 0));
-        merged.primordialCores = Math.floor(sanitizeNonNegativeNumber(merged.primordialCores, 0));
+        merged.fossilCores = Math.floor(sanitizeNonNegativeNumber(merged.fossilCores !== undefined ? merged.fossilCores : merged.fossilCores, 0));
         merged.extinctionsCompleted = Math.floor(sanitizeNonNegativeNumber(merged.extinctionsCompleted, 0));
         merged.activeEraId = PREHISTORIC_ERAS.some((e) => e.id === merged.activeEraId) ? merged.activeEraId : 'era_cretaceous';
         merged.lineagePath = LINEAGE_PATHS.some((l) => l.id === merged.lineagePath) ? merged.lineagePath : 'predator';
@@ -4428,7 +4473,13 @@
         if (!state.activeExpeditions || typeof state.activeExpeditions !== 'object') {
           state.activeExpeditions = {};
         }
-        const entry = state.activeExpeditions[expId];
+        const rawEntry = state.activeExpeditions[expId];
+        const entry = rawEntry && typeof rawEntry.endsAt === 'number' && typeof rawEntry.startedAt === 'number'
+          ? rawEntry
+          : null;
+        if (rawEntry && !entry) {
+          delete state.activeExpeditions[expId];
+        }
         const now = Date.now();
 
         if (!entry) {
@@ -4509,8 +4560,8 @@
       function handleSelectEra(eraId) {
         const era = PREHISTORIC_ERAS.find((e) => e.id === eraId);
         if (!era) return;
-        if ((state.primordialCores || 0) < era.reqCores) {
-          showToast(`Requires ${era.reqCores} Primordial Core(s) from Extinction Events!`);
+        if ((state.fossilCores || 0) < era.reqCores) {
+          showToast(`Requires ${era.reqCores} Fossil Core(s) from Extinction Events!`);
           return;
         }
         state.activeEraId = era.id;
@@ -4522,19 +4573,19 @@
       }
 
       function handleExtinctionEvent() {
-        const coreGain = getPendingPrimordialCores();
+        const coreGain = getPendingFossilCores();
         if (coreGain <= 0) {
-          showToast('Hold at least 40 Fossil Shards (FS) to trigger an Extinction Event.');
+          showToast('Hold at least 30 Fossil Shards (FS) to fuse 1 Fossil Core.');
           return;
         }
         activeBossFight = null;
-        state.primordialCores = Math.floor(sanitizeNonNegativeNumber(state.primordialCores, 0)) + coreGain;
+        state.fossilCores = Math.floor(sanitizeNonNegativeNumber(state.fossilCores, 0)) + 1;
         state.extinctionsCompleted = Math.floor(sanitizeNonNegativeNumber(state.extinctionsCompleted, 0)) + 1;
 
         state.lifetimeMeatEarned = Math.max(state.lifetimeMeatEarned || 0, state.totalMeatEarned || 0);
         state.lifetimeAmberEarned = Math.max(state.lifetimeAmberEarned || 0, state.totalAmberEarned || 0);
         state.fossilShards = 0;
-        state.skillRanks = createDefaultSkillRanks();
+        state.ascensionsCompleted = 0;
         state.meat = 45;
         state.totalMeatEarned = 45;
         state.amber = 10;
@@ -4545,12 +4596,12 @@
         state.huntProgress = 0;
         state.gearLevels = createDefaultGearLevels();
 
-        pushLog(`METEORIC EXTINCTION #${state.extinctionsCompleted}! Gained +${coreGain} Primordial Core(s)!`);
+        pushLog(`METEORIC EXTINCTION #${state.extinctionsCompleted}! Combined 30 FS into +1 Fossil Core (Total: ${state.fossilCores})!`);
         playUpgradeSound();
         evaluateAchievements();
         saveGame(false, false);
         renderAll();
-        showToast(`☄️ EXTINCTION COMPLETE! +${coreGain} Primordial Core(s) (+${coreGain * 75}% All Gains)!`);
+        showToast(`☄️ EXTINCTION COMPLETE! +1 Fossil Core (+15% Meat & Amber, +5% FS)!`);
       }
 
       function completeHuntCycle(isRally = false) {
@@ -4673,6 +4724,12 @@
       }
 
       function handleTrainDino() {
+        const prey = getSelectedPrey();
+        const maxTrain = getMaxTrainingLevelForZone(prey);
+        if (state.trainingLevel >= maxTrain) {
+          showToast(`🔒 Conditioning capped at Rank ${maxTrain} in ${prey.name}! Buy gear or unlock higher zones to train further.`);
+          return;
+        }
         const cost = getTrainCost();
         if (state.meat < cost) {
           showToast(`Need ${formatNumber(cost)} 🥩 Meat to train.`);
@@ -4691,6 +4748,12 @@
         const nextDino = getNextDino();
         if (!nextDino) {
           showToast('👑 Maximum evolution tier (TI 16: Genesis World-Eater) reached!');
+          return;
+        }
+        const prey = getSelectedPrey();
+        const lockReason = getDinoZoneLockReason(nextDino, prey);
+        if (lockReason) {
+          showToast(lockReason);
           return;
         }
         const evoCost = getEvolutionCost(nextDino);
@@ -4792,14 +4855,14 @@
           showToast(prereq.label || 'Unlock prerequisite skill first.');
           return;
         }
-        const available = getAvailableFossilShards();
+        const available = getAvailableFossilCores();
         if (available < node.costPerRank) {
-          showToast(`Need ${node.costPerRank} available Fossil Shard${node.costPerRank > 1 ? 's' : ''}.`);
+          showToast(`Need ${node.costPerRank} available Fossil Core${node.costPerRank > 1 ? 's' : ''}.`);
           return;
         }
 
         state.skillRanks[skillId] = currentRank + 1;
-        pushLog(`Learned Skill: ${node.name} Rank ${currentRank + 1}/${node.maxRank} (-${node.costPerRank} FS).`);
+        pushLog(`Learned Skill: ${node.name} Rank ${currentRank + 1}/${node.maxRank} (-${node.costPerRank} Fossil Core${node.costPerRank > 1 ? 's' : ''}).`);
         playUpgradeSound();
         saveGame(false, false);
         renderAll();
@@ -4817,33 +4880,33 @@
         }
 
         state.skillRanks[skillId] = currentRank - 1;
-        pushLog(`Refunded 1 rank of ${node.name} (+${node.costPerRank} FS available).`);
+        pushLog(`Refunded 1 rank of ${node.name} (+${node.costPerRank} Fossil Core${node.costPerRank > 1 ? 's' : ''} available).`);
         playTone(320, 0.07, 'triangle', 0.05);
         saveGame(false, false);
         renderAll();
-        showToast(`↩️ Refunded ${node.name} (+${node.costPerRank} FS)`);
+        showToast(`↩️ Refunded ${node.name} (+${node.costPerRank} Core${node.costPerRank > 1 ? 's' : ''})`);
       }
 
       function handleRespecSkills() {
-        const spent = getSpentFossilShards();
+        const spent = getSpentFossilCores();
         if (spent <= 0) {
-          showToast('No Fossil Shards are currently allocated in the Skill Tree.');
+          showToast('No Fossil Cores are currently allocated in the Skill Tree.');
           document.getElementById('respec-confirm-box').classList.add('hidden');
           return;
         }
         state.skillRanks = createDefaultSkillRanks();
         document.getElementById('respec-confirm-box').classList.add('hidden');
-        pushLog(`Respecced Passive Skill Tree: refunded ${spent} Fossil Shards (FS).`);
+        pushLog(`Respecced Passive Skill Tree: refunded ${spent} Fossil Core${spent === 1 ? '' : 's'}.`);
         playUpgradeSound();
         saveGame(false, false);
         renderAll();
-        showToast(`↺ Refunded ${spent} FS! Reassign your skills anytime.`);
+        showToast(`↺ Refunded ${spent} Fossil Core${spent === 1 ? '' : 's'}! Reassign your skills anytime.`);
       }
 
       function handleAscendPrestige() {
         const pendingShards = getPendingFossilShards();
         if (pendingShards <= 0) {
-          showToast('Earn at least 75,000 total Meat this run to ascend for Fossil Shards.');
+          showToast('Earn at least 350,000 total Meat this run to ascend for Fossil Shards.');
           return;
         }
 
@@ -4957,8 +5020,8 @@
         const totemBonuses = computeTotemBonuses();
         const era = getActiveEra();
         const pendingFs = getPendingFossilShards();
-        const spentFs = getSpentFossilShards();
-        const availFs = getAvailableFossilShards();
+        const spentFs = getSpentFossilCores();
+        const availFs = getAvailableFossilCores();
 
         const setText = (id, val) => {
           const el = document.getElementById(id);
@@ -4998,7 +5061,7 @@
             (1 + totalAmberPct / 100) *
             (1 + stats.zoneMasteryRank * 0.1) *
             era.amberMult *
-            (1 + (state.primordialCores || 0) * 0.75)
+            (1 + (state.fossilCores || 0) * 0.15)
           ).toFixed(2)
         );
 
@@ -5058,10 +5121,11 @@
           permOverviewEl.innerHTML = `
             <div>• Fossil Shards (FS): <strong class="text-orange-300">${formatNumber(
               state.fossilShards
-            )} Total</strong> (<strong class="text-emerald-300">${formatNumber(availFs)} Free</strong> • ${formatNumber(
+            )} Total</strong> (Pending: <strong class="text-amber-300">+${formatNumber(pendingFs)}</strong> • 30 FS = 1 Fossil Core)</div>
+            <div>• Fossil Cores: <strong class="text-purple-300">${state.fossilCores || 0} Total</strong> (<strong class="text-emerald-300">${formatNumber(availFs)} Free</strong> • ${formatNumber(
             spentFs
-          )} Spent • Pending: <strong class="text-amber-300">+${formatNumber(pendingFs)}</strong>)</div>
-            <div>• Primordial Cores &amp; Era: <strong class="text-purple-300">${state.primordialCores || 0} Cores</strong> • <strong class="text-amber-200">${era.name}</strong></div>
+          )} Spent in Skill Tree)</div>
+            <div>• Fossil Cores &amp; Era: <strong class="text-purple-300">${state.fossilCores || 0} Fossil Cores</strong> • <strong class="text-amber-200">${era.name}</strong></div>
             <div>• Permanent Skill Totals: <strong class="text-red-300">+${totalMeatPct}% Meat</strong>, <strong class="text-amber-300">+${totalAmberPct}% Amber</strong>, <strong class="text-emerald-300">+${
               skillBonuses.speedPct + achBonuses.speedPct + relicBonuses.speedPct + petBonuses.speedPct + geneBonuses.speedPct + totemBonuses.speedPct
             }% Speed</strong></div>
@@ -5162,54 +5226,75 @@
         const expList = document.getElementById('expeditions-list');
         const now = Date.now();
         if (expList) {
-          expList.innerHTML = EXPEDITIONS.map((exp) => {
-            const active = (state.activeExpeditions || {})[exp.id];
-            const isRunning = Boolean(active && now < active.endsAt);
-            const isReady = Boolean(active && now >= active.endsAt);
-            const secLeft = isRunning ? Math.max(1, Math.ceil((active.endsAt - now) / 1000)) : exp.durationSec;
-            const pct = isRunning
-              ? Math.min(
-                  100,
-                  Math.max(0, Math.round(((now - active.startedAt) / Math.max(1000, active.endsAt - active.startedAt)) * 100))
-                )
-              : 0;
-            const canAfford = state.meat >= (exp.meatCost || 0);
+          if (!Array.isArray(EXPEDITIONS) || EXPEDITIONS.length === 0) {
+            expList.innerHTML = `<div class="text-xs text-stone-400 font-mono p-3 rounded-2xl bg-stone-950/80 border border-white/[0.07]">No expeditions configured.</div>`;
+          } else {
+            expList.innerHTML = EXPEDITIONS.map((exp) => {
+              const active = (state.activeExpeditions && typeof state.activeExpeditions === 'object')
+                ? state.activeExpeditions[exp.id]
+                : null;
+              const hasValidActive = Boolean(
+                active && typeof active.endsAt === 'number' && typeof active.startedAt === 'number'
+              );
+              const isRunning = Boolean(hasValidActive && now < active.endsAt);
+              const isReady = Boolean(hasValidActive && now >= active.endsAt);
+              const secLeft = isRunning ? Math.max(1, Math.ceil((active.endsAt - now) / 1000)) : exp.durationSec;
+              const pct = isRunning
+                ? Math.min(
+                    100,
+                    Math.max(0, Math.round(((now - active.startedAt) / Math.max(1000, active.endsAt - active.startedAt)) * 100))
+                  )
+                : 0;
+              const cost = sanitizeNonNegativeNumber(exp.meatCost, 0);
+              const canAfford = sanitizeNonNegativeNumber(state.meat, 0) >= cost;
 
-            return `
-              <div class="bg-stone-950/80 border ${
-                isReady ? 'border-emerald-400/60' : 'border-white/[0.07]'
-              } rounded-2xl p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-2xl shrink-0">${exp.emoji}</span>
-                    <div class="min-w-0">
-                      <div class="text-xs font-extrabold text-white truncate">${exp.name}</div>
-                      <div class="text-[10px] text-stone-400 truncate">${exp.desc}</div>
+              return `
+                <div class="bg-stone-950/80 border ${
+                  isReady ? 'border-emerald-400/60' : isRunning ? 'border-amber-400/40' : 'border-white/[0.07]'
+                } rounded-2xl p-3 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="text-2xl shrink-0">${exp.emoji}</span>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-xs font-extrabold text-white truncate">${exp.name}</span>
+                          <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-stone-800 text-stone-300 shrink-0">${formatCountdownMMSS(exp.durationSec)}</span>
+                        </div>
+                        <div class="text-[10px] text-stone-400 truncate">${exp.desc}</div>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      data-exp-id="${exp.id}"
+                      ${!hasValidActive && !canAfford ? 'disabled' : ''}
+                      class="expedition-action-btn tactile-btn px-3 py-2 rounded-xl text-[11px] font-extrabold shrink-0 ${
+                        isReady
+                          ? 'bg-emerald-500 text-stone-950 shadow'
+                          : isRunning
+                            ? 'bg-stone-800 text-amber-300 border border-amber-500/30'
+                            : canAfford
+                              ? 'bg-amber-500 hover:bg-amber-400 text-stone-950 border border-amber-300/40 shadow'
+                              : 'bg-stone-800/70 text-stone-400 border border-white/10'
+                      }"
+                    >
+                      ${isReady ? '🎁 Claim' : isRunning ? `${formatCountdownMMSS(secLeft)}` : `Start (${formatNumber(cost)} 🥩)`}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    data-exp-id="${exp.id}"
-                    ${!active && !canAfford ? 'disabled' : ''}
-                    class="expedition-action-btn tactile-btn px-3 py-2 rounded-xl text-[11px] font-extrabold shrink-0 ${
-                      isReady
-                        ? 'bg-emerald-500 text-stone-950 shadow'
-                        : isRunning
-                          ? 'bg-stone-800 text-amber-300 border border-amber-500/30'
-                          : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/35'
-                    }"
-                  >
-                    ${isReady ? '🎁 Claim' : isRunning ? `${secLeft}s` : `Start (${formatNumber(exp.meatCost)} 🥩)`}
-                  </button>
+                  ${
+                    isRunning
+                      ? `<div class="space-y-1">
+                          <div class="flex items-center justify-between text-[9px] font-mono text-amber-300/90">
+                            <span>In Progress...</span>
+                            <span>${pct}%</span>
+                          </div>
+                          <div class="w-full h-1.5 rounded-full bg-stone-900 overflow-hidden"><div class="h-full bg-emerald-400 transition-[width] duration-200" style="width:${pct}%;"></div></div>
+                        </div>`
+                      : ''
+                  }
                 </div>
-                ${
-                  isRunning
-                    ? `<div class="w-full h-1.5 rounded-full bg-stone-900 overflow-hidden"><div class="h-full bg-emerald-400 transition-[width] duration-200" style="width:${pct}%;"></div></div>`
-                    : ''
-                }
-              </div>
-            `;
-          }).join('');
+              `;
+            }).join('');
+          }
         }
 
         const hasteBtn = document.getElementById('expedition-haste-btn');
@@ -5427,10 +5512,20 @@
 
         // Train Dino Bar
         const trainCost = getTrainCost();
-        setText('train-effect-text', `+${5 * dino.tier} ATK & +0.7% Spd`);
-        setText('train-cost-text', `Cost: ${formatNumber(trainCost)} Meat`);
+        const maxTrainForZone = getMaxTrainingLevelForZone(prey);
+        const isTrainZoneCapped = state.trainingLevel >= maxTrainForZone;
+        setText(
+          'train-effect-text',
+          isTrainZoneCapped
+            ? `ZONE CAP (${state.trainingLevel}/${maxTrainForZone}) • Gear Up & Beat Boss`
+            : `+${5 * dino.tier} ATK & +0.7% Spd`
+        );
+        setText(
+          'train-cost-text',
+          isTrainZoneCapped ? `Gear to Advance` : `Cost: ${formatNumber(trainCost)} Meat`
+        );
         const trainBtn = document.getElementById('train-dino-btn');
-        if (trainBtn) trainBtn.disabled = state.meat < trainCost;
+        if (trainBtn) trainBtn.disabled = isTrainZoneCapped || state.meat < trainCost;
 
         // Bounty Contracts
         const bountyList = document.getElementById('bounty-contracts-list');
@@ -5675,12 +5770,20 @@
         setText('stat-loot-mult', `${stats.lootMult.toFixed(2)}x`);
         setText('stat-training-rank', `Rank ${state.trainingLevel}`);
 
+        const prey = getSelectedPrey();
         const trainCost = getTrainCost();
-        setText('dino-tab-train-sub', `Rank ${state.trainingLevel} • +${5 * dino.tier} ATK & +0.7% Speed`);
+        const maxTrainForZone = getMaxTrainingLevelForZone(prey);
+        const isTrainZoneCapped = state.trainingLevel >= maxTrainForZone;
+        setText(
+          'dino-tab-train-sub',
+          isTrainZoneCapped
+            ? `Capped at Rank ${maxTrainForZone} in ${prey.name} • Buy gear & beat boss for next zone`
+            : `Rank ${state.trainingLevel}/${maxTrainForZone} • +${5 * dino.tier} ATK & +0.7% Speed`
+        );
         const dinoTabTrainBtn = document.getElementById('dino-tab-train-btn');
         if (dinoTabTrainBtn) {
-          dinoTabTrainBtn.textContent = `Train (${formatNumber(trainCost)} 🥩)`;
-          dinoTabTrainBtn.disabled = state.meat < trainCost;
+          dinoTabTrainBtn.textContent = isTrainZoneCapped ? `Zone Capped` : `Train (${formatNumber(trainCost)} 🥩)`;
+          dinoTabTrainBtn.disabled = isTrainZoneCapped || state.meat < trainCost;
         }
 
         const evoBox = document.getElementById('evolution-action-box');
@@ -5699,6 +5802,7 @@
             meatCost: nextDino.evolveMeatCost,
             amberCost: nextDino.evolveAmberCost,
           };
+          const evoZoneLock = getDinoZoneLockReason(nextDino, prey);
           setText('next-evo-title', `Next: ${nextDino.emoji} ${nextDino.name}`);
           const costEl = document.getElementById('next-evo-cost');
           const hasMeat = state.meat >= evoCost.meatCost;
@@ -5714,8 +5818,13 @@
             `;
           }
           if (evolveBtn) {
-            evolveBtn.disabled = !(hasMeat && hasAmber);
-            evolveBtn.textContent = `🦕 EVOLVE TO TI ${nextDino.tier} (${nextDino.name})`;
+            if (evoZoneLock) {
+              evolveBtn.disabled = true;
+              evolveBtn.textContent = `🔒 ZONE LOCKED (GEAR UP & BEAT BOSS FOR NEXT ZONE)`;
+            } else {
+              evolveBtn.disabled = !(hasMeat && hasAmber);
+              evolveBtn.textContent = `🦕 EVOLVE TO TI ${nextDino.tier} (${nextDino.name})`;
+            }
           }
           if (evoBox) evoBox.classList.remove('hidden');
         }
@@ -6008,26 +6117,26 @@
       }
 
       function renderSkillTreeSection() {
-        const totalFs = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
-        const spentFs = getSpentFossilShards();
-        const availableFs = getAvailableFossilShards();
+        const totalCores = Math.floor(sanitizeNonNegativeNumber(state.fossilCores, 0));
+        const spentCores = getSpentFossilCores();
+        const availableCores = getAvailableFossilCores();
         const activeBranch = SKILL_BRANCHES.some((b) => b.id === state.activeSkillBranch)
           ? state.activeSkillBranch
           : 'carnage';
 
         const summaryEl = document.getElementById('skill-tree-summary');
         if (summaryEl) {
-          summaryEl.textContent = `Available FS: ${formatNumber(availableFs)} • Spent FS: ${formatNumber(spentFs)} (Total: ${formatNumber(totalFs)})`;
+          summaryEl.textContent = `Available Fossil Cores: ${formatNumber(availableCores)} • Spent: ${formatNumber(spentCores)} (Total: ${formatNumber(totalCores)})`;
         }
 
         const respecBtn = document.getElementById('respec-skills-prompt-btn');
         if (respecBtn) {
-          respecBtn.disabled = spentFs <= 0;
+          respecBtn.disabled = spentCores <= 0;
         }
 
         const respecTextEl = document.getElementById('respec-confirm-text');
         if (respecTextEl) {
-          respecTextEl.textContent = `Refund all ${spentFs} spent Fossil Shard${spentFs === 1 ? '' : 's'} so you can reassign your passive skills?`;
+          respecTextEl.textContent = `Refund all ${spentCores} spent Fossil Core${spentCores === 1 ? '' : 's'} so you can reassign your passive skills?`;
         }
 
         document.querySelectorAll('.skill-branch-btn').forEach((btn) => {
@@ -6047,7 +6156,7 @@
             const rank = getSkillRank(node.id);
             const isMax = rank >= node.maxRank;
             const prereq = getSkillPrereqStatus(node);
-            const canAfford = !isMax && prereq.met && availableFs >= node.costPerRank;
+            const canAfford = !isMax && prereq.met && availableCores >= node.costPerRank;
             const canRefund = canRefundSkillRank(node);
 
             return `
@@ -6078,7 +6187,7 @@
 
                 <div class="flex items-center justify-between gap-2 pt-0.5">
                   <div class="text-[10px] font-mono text-stone-400">
-                    ${isMax ? 'Max Rank Reached' : `Cost: <strong class="text-orange-300">${node.costPerRank} FS</strong> / rank`}
+                    ${isMax ? 'Max Rank Reached' : `Cost: <strong class="text-purple-300">${node.costPerRank} Fossil Core${node.costPerRank > 1 ? 's' : ''}</strong> / rank`}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     ${
@@ -6113,11 +6222,11 @@
       function renderApexTab() {
         const pendingShards = getPendingFossilShards();
         const totalShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0));
-        const spentShards = getSpentFossilShards();
-        const availableShards = getAvailableFossilShards();
+        const spentCores = getSpentFossilCores();
+        const availableCores = getAvailableFossilCores();
         const safeRunMeat = sanitizeNonNegativeNumber(state.totalMeatEarned, sanitizeNonNegativeNumber(state.meat, 0));
-        const cores = Math.floor(sanitizeNonNegativeNumber(state.primordialCores, 0));
-        const pendingCores = getPendingPrimordialCores();
+        const cores = Math.floor(sanitizeNonNegativeNumber(state.fossilCores, 0));
+        const pendingCores = getPendingFossilCores();
 
         const setText = (id, val) => {
           const el = document.getElementById(id);
@@ -6147,7 +6256,7 @@
                     <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 shrink-0">${era.tag}</span>
                   </div>
                   <div class="text-[10px] text-stone-300 mt-1 leading-snug break-words">${
-                    unlocked ? era.desc : `🔒 Requires ${era.reqCores} Primordial Core(s) from Extinction`
+                    unlocked ? era.desc : `🔒 Requires ${era.reqCores} Fossil Core(s) from Extinction`
                   }</div>
                 </div>
                 <button
@@ -6170,17 +6279,17 @@
         }
 
         setText('fossil-shards-display', formatNumber(totalShards));
-        setText('available-shards-display', formatNumber(availableShards));
+        setText('available-shards-display', formatNumber(availableCores));
         setText('pending-shards-display', `+${formatNumber(pendingShards)}`);
         setText(
           'shard-bonus-display',
-          `${formatNumber(spentShards)} Spent • ${formatNumber(availableShards)} Free FS`
+          `${formatNumber(spentCores)} Spent • ${formatNumber(availableCores)} Free Cores`
         );
         setText(
           'ascend-req-display',
           pendingShards > 0
-            ? `Ready to Ascend for +${formatNumber(pendingShards)} Fossil Shard${pendingShards > 1 ? 's' : ''} (Run Meat: ${formatNumber(safeRunMeat)})`
-            : `Run Meat: ${formatNumber(safeRunMeat)} / 75,000 required for first +1 FS`
+            ? `Ready to Ascend for +${formatNumber(pendingShards)} Fossil Shard${pendingShards > 1 ? 's' : ''} (30 FS = 1 Fossil Core • Run Meat: ${formatNumber(safeRunMeat)})`
+            : `Run Meat: ${formatNumber(safeRunMeat)} / 350,000 required for +1 FS (30 FS = 1 Fossil Core)`
         );
 
         const ascendBtn = document.getElementById('ascend-btn');
@@ -6189,20 +6298,20 @@
           ascendBtn.textContent =
             pendingShards > 0
               ? `🌋 ASCEND NOW (+${formatNumber(pendingShards)} FS)`
-              : '🌋 ASCEND FOR FOSSIL SHARDS (REQ 75K RUN MEAT)';
+              : '🌋 ASCEND FOR FOSSIL SHARDS (REQ 350K RUN MEAT)';
         }
 
         // Tier-2 Meteoric Extinction UI
         setText('extinction-count-badge', `Extinctions: ${state.extinctionsCompleted || 0}`);
-        setText('primordial-cores-display', formatNumber(cores));
-        setText('pending-cores-display', pendingCores > 0 ? `+${pendingCores} Cores` : '+0 Cores');
+        setText('fossil-cores-display', formatNumber(cores));
+        setText('pending-cores-display', pendingCores > 0 ? `+${pendingCores} Core` : '+0 Cores');
         const extBtn = document.getElementById('extinction-btn');
         if (extBtn) {
           extBtn.disabled = pendingCores <= 0;
           extBtn.textContent =
             pendingCores > 0
-              ? `☄️ TRIGGER EXTINCTION (+${pendingCores} PRIMORDIAL CORES)`
-              : `☄️ TRIGGER EXTINCTION EVENT (HOLD 40+ FS • CURRENT ${totalShards})`;
+              ? `☄️ FUSE 30 FS INTO +1 FOSSIL CORE`
+              : `☄️ FUSE EXTINCTION EVENT (30 FS REQ • CURRENT ${totalShards})`;
         }
 
         renderSkillTreeSection();
@@ -6218,7 +6327,7 @@
         const activeEra = getActiveEra();
         const activeWeather = getActiveWeather();
         const pet = getEquippedCompanion();
-        const cores = Math.floor(sanitizeNonNegativeNumber(state.primordialCores, 0));
+        const cores = Math.floor(sanitizeNonNegativeNumber(state.fossilCores, 0));
 
         const now = new Date();
         const clockEl = document.getElementById('clock-display');
@@ -6514,7 +6623,7 @@
         });
 
         document.getElementById('respec-skills-prompt-btn').addEventListener('click', () => {
-          if (getSpentFossilShards() <= 0) {
+          if (getSpentFossilCores() <= 0) {
             showToast('No spent Fossil Shards to refund.');
             return;
           }
