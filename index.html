@@ -4665,8 +4665,6 @@
           completeHuntCycle(true);
         } else {
           state.huntProgress = nextProgress;
-          const pctGain = Math.round(progressGain * 100);
-          spawnFloatingLoot(`+${pctGain}% Rally`, 'text-amber-200');
           playTone(390, 0.05, 'triangle', 0.045);
         }
 
