@@ -1314,8 +1314,8 @@
           baseAttack: 23500,
           baseSpeedMult: 1.15,
           baseLootMult: 7.2,
-          evolveMeatCost: 56000000,
-          evolveAmberCost: 210000,
+          evolveMeatCost: 17500000,
+          evolveAmberCost: 82000,
         },
       ];
 
@@ -1979,8 +1979,10 @@
         return {
           meat: 45,
           totalMeatEarned: 45,
+          lifetimeMeatEarned: 45,
           amber: 10,
           totalAmberEarned: 10,
+          lifetimeAmberEarned: 10,
           fossilShards: 0,
           ascensionsCompleted: 0,
           primordialCores: 0,
@@ -2052,10 +2054,21 @@
           sanitizeNonNegativeNumber(targetState.fossilShards, sanitizeNonNegativeNumber(fb.fossilShards, 0))
         );
 
+        const lifetimeMeatEarned = Math.max(
+          totalMeatEarned,
+          sanitizeNonNegativeNumber(targetState.lifetimeMeatEarned, sanitizeNonNegativeNumber(fb.lifetimeMeatEarned, totalMeatEarned))
+        );
+        const lifetimeAmberEarned = Math.max(
+          totalAmberEarned,
+          sanitizeNonNegativeNumber(targetState.lifetimeAmberEarned, sanitizeNonNegativeNumber(fb.lifetimeAmberEarned, totalAmberEarned))
+        );
+
         targetState.meat = meat;
         targetState.amber = amber;
         targetState.totalMeatEarned = totalMeatEarned;
+        targetState.lifetimeMeatEarned = lifetimeMeatEarned;
         targetState.totalAmberEarned = totalAmberEarned;
+        targetState.lifetimeAmberEarned = lifetimeAmberEarned;
         targetState.fossilShards = fossilShards;
       }
 
@@ -2250,8 +2263,8 @@
       }
 
       function getAchievementMetricValue(category) {
-        if (category === 'meat') return state.totalMeatEarned || 0;
-        if (category === 'amber') return state.totalAmberEarned || 0;
+        if (category === 'meat') return Math.max(state.lifetimeMeatEarned || 0, state.totalMeatEarned || 0);
+        if (category === 'amber') return Math.max(state.lifetimeAmberEarned || 0, state.totalAmberEarned || 0);
         if (category === 'gear') {
           return GEAR_SLOTS.reduce((sum, slot) => sum + (state.gearLevels[slot.id] || 1), 0);
         }
@@ -2462,7 +2475,7 @@
             : DINOSAURS.find((d) => d.tier === targetTier) || null;
         if (!resolvedDino) return null;
 
-        if (resolvedDino.tier > DINOSAURS.length || (resolvedDino.evolveMeatCost == null && resolvedDino.evolveAmberCost == null)) {
+        if (resolvedDino.tier < 1 || resolvedDino.tier > DINOSAURS.length || (resolvedDino.evolveMeatCost == null && resolvedDino.evolveAmberCost == null)) {
           return null;
         }
         const rawMeat = sanitizeNonNegativeNumber(resolvedDino.evolveMeatCost, 0);
@@ -2635,9 +2648,8 @@
       }
 
       function getPendingFossilShards() {
-        const safeTotalMeat = sanitizeNonNegativeNumber(state.totalMeatEarned, sanitizeNonNegativeNumber(state.meat, 0));
-        const eligible = Math.floor(Math.pow(safeTotalMeat / 75000, 0.35));
-        const baseGain = Math.max(0, eligible - sanitizeNonNegativeNumber(state.fossilShards, 0));
+        const safeRunMeat = sanitizeNonNegativeNumber(state.totalMeatEarned, sanitizeNonNegativeNumber(state.meat, 0));
+        const baseGain = Math.floor(Math.pow(safeRunMeat / 75000, 0.35));
         if (baseGain <= 0) return 0;
         const achBonuses = computeAchievementBonuses();
         const relicBonuses = computeRelicBonuses();
@@ -2740,7 +2752,9 @@
           meat: state.meat,
           amber: state.amber,
           totalMeatEarned: state.totalMeatEarned,
+          lifetimeMeatEarned: Math.max(state.lifetimeMeatEarned || 0, state.totalMeatEarned || 0),
           totalAmberEarned: state.totalAmberEarned,
+          lifetimeAmberEarned: Math.max(state.lifetimeAmberEarned || 0, state.totalAmberEarned || 0),
           fossilShards: state.fossilShards,
           pendingShards: getPendingFossilShards(),
           ascensionsCompleted: Math.floor(sanitizeNonNegativeNumber(state.ascensionsCompleted, 0)),
@@ -2936,9 +2950,9 @@
               const offlineMeat = completedOfflineHunts * stats.meatPerHunt;
               const offlineAmber = Math.round(completedOfflineHunts * stats.amberPerHunt * stats.amberChance);
               merged.meat += offlineMeat;
-              merged.totalMeatEarned += offlineMeat;
+              merged.totalMeatEarned += offlineMeat; merged.lifetimeMeatEarned = (merged.lifetimeMeatEarned || 0) + offlineMeat;
               merged.amber += offlineAmber;
-              merged.totalAmberEarned += offlineAmber;
+              merged.totalAmberEarned += offlineAmber; merged.lifetimeAmberEarned = (merged.lifetimeAmberEarned || 0) + offlineAmber;
               merged.totalHunts += completedOfflineHunts;
               merged.zoneHunts[merged.selectedPreyId] =
                 (merged.zoneHunts[merged.selectedPreyId] || 0) + completedOfflineHunts;
@@ -3105,9 +3119,9 @@
         const rewardMeat = Math.max(90, Math.round(stats.meatPerHunt * 14));
         const rewardAmber = Math.max(12, Math.round(stats.amberPerHunt * 9));
         state.meat += rewardMeat;
-        state.totalMeatEarned += rewardMeat;
+        state.totalMeatEarned += rewardMeat; state.lifetimeMeatEarned = (state.lifetimeMeatEarned || 0) + rewardMeat;
         state.amber += rewardAmber;
-        state.totalAmberEarned += rewardAmber;
+        state.totalAmberEarned += rewardAmber; state.lifetimeAmberEarned = (state.lifetimeAmberEarned || 0) + rewardAmber;
 
         let relicNote = '';
         if (zone.relicId) {
@@ -3177,14 +3191,14 @@
           const meatGain = Math.round(stats.meatPerHunt * 12);
           const amberGain = Math.max(6, Math.round(stats.amberPerHunt * 8));
           state.meat += meatGain;
-          state.totalMeatEarned += meatGain;
+          state.totalMeatEarned += meatGain; state.lifetimeMeatEarned = (state.lifetimeMeatEarned || 0) + meatGain;
           state.amber += amberGain;
-          state.totalAmberEarned += amberGain;
+          state.totalAmberEarned += amberGain; state.lifetimeAmberEarned = (state.lifetimeAmberEarned || 0) + amberGain;
           parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
         } else if (exp.rewardType === 'relic_dig') {
           const amberGain = Math.max(12, Math.round(stats.amberPerHunt * 14));
           state.amber += amberGain;
-          state.totalAmberEarned += amberGain;
+          state.totalAmberEarned += amberGain; state.lifetimeAmberEarned = (state.lifetimeAmberEarned || 0) + amberGain;
           parts.push(`+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
           if (unowned.length > 0 && Math.random() < 0.5) {
@@ -3196,9 +3210,9 @@
           const meatGain = Math.round(stats.meatPerHunt * 20);
           const amberGain = Math.max(16, Math.round(stats.amberPerHunt * 14));
           state.meat += meatGain;
-          state.totalMeatEarned += meatGain;
+          state.totalMeatEarned += meatGain; state.lifetimeMeatEarned = (state.lifetimeMeatEarned || 0) + meatGain;
           state.amber += amberGain;
-          state.totalAmberEarned += amberGain;
+          state.totalAmberEarned += amberGain; state.lifetimeAmberEarned = (state.lifetimeAmberEarned || 0) + amberGain;
           parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
           if (unowned.length > 0 && Math.random() < 0.65) {
@@ -3210,9 +3224,9 @@
           const meatGain = Math.round(stats.meatPerHunt * 28);
           const amberGain = Math.max(20, Math.round(stats.amberPerHunt * 20));
           state.meat += meatGain;
-          state.totalMeatEarned += meatGain;
+          state.totalMeatEarned += meatGain; state.lifetimeMeatEarned = (state.lifetimeMeatEarned || 0) + meatGain;
           state.amber += amberGain;
-          state.totalAmberEarned += amberGain;
+          state.totalAmberEarned += amberGain; state.lifetimeAmberEarned = (state.lifetimeAmberEarned || 0) + amberGain;
           parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
           if (unowned.length > 0) {
@@ -3224,9 +3238,9 @@
           const meatGain = Math.round(stats.meatPerHunt * 42);
           const amberGain = Math.max(32, Math.round(stats.amberPerHunt * 30));
           state.meat += meatGain;
-          state.totalMeatEarned += meatGain;
+          state.totalMeatEarned += meatGain; state.lifetimeMeatEarned = (state.lifetimeMeatEarned || 0) + meatGain;
           state.amber += amberGain;
-          state.totalAmberEarned += amberGain;
+          state.totalAmberEarned += amberGain; state.lifetimeAmberEarned = (state.lifetimeAmberEarned || 0) + amberGain;
           parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
           if (unowned.length > 0 && Math.random() < 0.85) {
@@ -3238,9 +3252,9 @@
           const meatGain = Math.round(stats.meatPerHunt * 60);
           const amberGain = Math.max(48, Math.round(stats.amberPerHunt * 44));
           state.meat += meatGain;
-          state.totalMeatEarned += meatGain;
+          state.totalMeatEarned += meatGain; state.lifetimeMeatEarned = (state.lifetimeMeatEarned || 0) + meatGain;
           state.amber += amberGain;
-          state.totalAmberEarned += amberGain;
+          state.totalAmberEarned += amberGain; state.lifetimeAmberEarned = (state.lifetimeAmberEarned || 0) + amberGain;
           parts.push(`+${formatNumber(meatGain)} 🥩`, `+${formatNumber(amberGain)} 🔸`);
           const unowned = RELICS.filter((r) => !(state.ownedRelics || []).includes(r.id));
           if (unowned.length > 0) {
@@ -3290,10 +3304,14 @@
         state.primordialCores = Math.floor(sanitizeNonNegativeNumber(state.primordialCores, 0)) + coreGain;
         state.extinctionsCompleted = Math.floor(sanitizeNonNegativeNumber(state.extinctionsCompleted, 0)) + 1;
 
+        state.lifetimeMeatEarned = Math.max(state.lifetimeMeatEarned || 0, state.totalMeatEarned || 0);
+        state.lifetimeAmberEarned = Math.max(state.lifetimeAmberEarned || 0, state.totalAmberEarned || 0);
         state.fossilShards = 0;
         state.skillRanks = createDefaultSkillRanks();
         state.meat = 45;
+        state.totalMeatEarned = 45;
         state.amber = 10;
+        state.totalAmberEarned = 10;
         state.dinoTier = 1;
         state.trainingLevel = 1;
         state.selectedPreyId = 'sunlit_fern_hollow';
@@ -3327,11 +3345,11 @@
           : 0;
 
         state.meat = sanitizeNonNegativeNumber(state.meat, 0) + meatGain;
-        state.totalMeatEarned = sanitizeNonNegativeNumber(state.totalMeatEarned, 0) + meatGain;
+        state.totalMeatEarned = sanitizeNonNegativeNumber(state.totalMeatEarned, 0) + meatGain; state.lifetimeMeatEarned = sanitizeNonNegativeNumber(state.lifetimeMeatEarned, 0) + meatGain;
 
         if (amberGain > 0) {
           state.amber = sanitizeNonNegativeNumber(state.amber, 0) + amberGain;
-          state.totalAmberEarned = sanitizeNonNegativeNumber(state.totalAmberEarned, 0) + amberGain;
+          state.totalAmberEarned = sanitizeNonNegativeNumber(state.totalAmberEarned, 0) + amberGain; state.lifetimeAmberEarned = sanitizeNonNegativeNumber(state.lifetimeAmberEarned, 0) + amberGain;
         }
 
         if (activeBossFight && activeBossFight.zoneId === prey.id) {
@@ -3350,9 +3368,9 @@
           const bonusMeat = Math.max(50, Math.round(stats.meatPerHunt * 10));
           const bonusAmber = Math.max(8, Math.round(stats.amberPerHunt * 7));
           state.meat += bonusMeat;
-          state.totalMeatEarned += bonusMeat;
+          state.totalMeatEarned += bonusMeat; state.lifetimeMeatEarned = (state.lifetimeMeatEarned || 0) + bonusMeat;
           state.amber += bonusAmber;
-          state.totalAmberEarned += bonusAmber;
+          state.totalAmberEarned += bonusAmber; state.lifetimeAmberEarned = (state.lifetimeAmberEarned || 0) + bonusAmber;
           milestoneBonusText = ` • ${ZONE_MILESTONE_STEP}-Hunt Mastery #${milestoneNum}: +${formatNumber(bonusMeat)} 🥩 +${formatNumber(bonusAmber)} 🔸 (+10% Zone Yield!)`;
           pushLog(`${prey.name}: Reached ${nextZoneCount} hunts! Alpha Boss unlocked + ${formatNumber(bonusMeat)} Meat & ${formatNumber(bonusAmber)} Amber.`);
           showToast(`🏅 ${nextZoneCount} Hunts in ${prey.name}! Boss Unlocked + ${formatNumber(bonusMeat)} 🥩 & ${formatNumber(bonusAmber)} 🔸`);
@@ -3591,8 +3609,12 @@
         state.fossilShards = Math.floor(sanitizeNonNegativeNumber(state.fossilShards, 0)) + gain;
         state.ascensionsCompleted = Math.floor(sanitizeNonNegativeNumber(state.ascensionsCompleted, 0)) + 1;
 
+        state.lifetimeMeatEarned = Math.max(state.lifetimeMeatEarned || 0, state.totalMeatEarned || 0);
+        state.lifetimeAmberEarned = Math.max(state.lifetimeAmberEarned || 0, state.totalAmberEarned || 0);
         state.meat = 45;
+        state.totalMeatEarned = 45;
         state.amber = 10;
+        state.totalAmberEarned = 10;
         state.dinoTier = 1;
         state.trainingLevel = 1;
         state.selectedPreyId = 'sunlit_fern_hollow';
@@ -4698,7 +4720,8 @@
         const spentShards = getSpentFossilShards();
         const availableShards = getAvailableFossilShards();
         const safeTotalMeat = sanitizeNonNegativeNumber(state.totalMeatEarned, sanitizeNonNegativeNumber(state.meat, 0));
-        const nextThreshold = Math.ceil(75000 * Math.pow(Math.max(1, totalShards + 1), 1 / 0.35));
+        const currentRunBaseShards = Math.floor(Math.pow(safeTotalMeat / 75000, 0.35));
+        const nextThreshold = Math.ceil(75000 * Math.pow(Math.max(1, currentRunBaseShards + 1), 1 / 0.35));
 
         const setText = (id, val) => {
           const el = document.getElementById(id);
