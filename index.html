@@ -1641,7 +1641,6 @@
           name: 'Sunlit Fern Hollow',
           emoji: '🌿',
           subtitle: 'Fern swarms, beetles & sunlit undergrowth',
-          reqAttack: 0,
           baseDuration: 11.0,
           baseMeat: 17,
           amberChance: 0.16,
@@ -1659,7 +1658,6 @@
           name: 'Amber River Flats',
           emoji: '🌊',
           subtitle: 'Resin-rich riverbanks & swift shoreline prey',
-          reqAttack: 24,
           baseDuration: 12.8,
           baseMeat: 37,
           amberChance: 0.20,
@@ -1677,7 +1675,6 @@
           name: 'Tar Basin Rim',
           emoji: '🕳️',
           subtitle: 'Heavy-footed beasts trapped along sticky edges',
-          reqAttack: 60,
           baseDuration: 14.5,
           baseMeat: 89,
           amberChance: 0.24,
@@ -1695,7 +1692,6 @@
           name: 'Basalt Ridge',
           emoji: '🪨',
           subtitle: 'Steep volcanic rock shelves & agile climbers',
-          reqAttack: 145,
           baseDuration: 16.5,
           baseMeat: 213,
           amberChance: 0.28,
@@ -1713,7 +1709,6 @@
           name: 'Scorched Canyon',
           emoji: '🏜️',
           subtitle: 'Sun-baked gorges & aggressive pack hunters',
-          reqAttack: 360,
           baseDuration: 18.0,
           baseMeat: 518,
           amberChance: 0.33,
@@ -1731,7 +1726,6 @@
           name: 'Obsidian Badlands',
           emoji: '🖤',
           subtitle: 'Glass-shard plains & armored bruisers',
-          reqAttack: 900,
           baseDuration: 6.8,
           baseMeat: 1332,
           amberChance: 0.38,
@@ -1749,7 +1743,6 @@
           name: 'Volcanic Caldera',
           emoji: '🌋',
           subtitle: 'Ember vents & colossal horned/plated titans',
-          reqAttack: 2200,
           baseDuration: 22.0,
           baseMeat: 3330,
           amberChance: 0.44,
@@ -1767,7 +1760,6 @@
           name: 'Apex Pangaea Crown',
           emoji: '👑',
           subtitle: 'Every herd, apex rival & giant across the continent',
-          reqAttack: 4800,
           baseDuration: 24.0,
           baseMeat: 8325,
           amberChance: 0.52,
@@ -1785,7 +1777,6 @@
           name: 'Abyssal Trench Rift',
           emoji: '🔱',
           subtitle: 'Bioluminescent sea-caverns & leviathan predators',
-          reqAttack: 10500,
           baseDuration: 26.0,
           baseMeat: 21275,
           amberChance: 0.60,
@@ -1803,7 +1794,6 @@
           name: 'Meteor Crater Sanctum',
           emoji: '☄️',
           subtitle: 'Star-metal impact basin & cosmic mega-fauna',
-          reqAttack: 22000,
           baseDuration: 28.0,
           baseMeat: 55500,
           amberChance: 0.68,
@@ -1821,7 +1811,6 @@
           name: 'Glacial Mammoth Steppe',
           emoji: '🦣',
           subtitle: 'Permafrost tundra & wool-armored colossi',
-          reqAttack: 48000,
           baseDuration: 10.4,
           baseMeat: 151700,
           amberChance: 0.72,
@@ -1839,7 +1828,6 @@
           name: 'Crystal Geode Cavern',
           emoji: '🔮',
           subtitle: 'Subterranean prism vaults & quartz-plated wyrms',
-          reqAttack: 110000,
           baseDuration: 32.0,
           baseMeat: 425500,
           amberChance: 0.76,
@@ -1857,7 +1845,6 @@
           name: 'Aether Sky Archipelago',
           emoji: '☁️',
           subtitle: 'Floating magnetic monoliths & storm wyverns',
-          reqAttack: 260000,
           baseDuration: 34.0,
           baseMeat: 1258000,
           amberChance: 0.80,
@@ -1875,7 +1862,6 @@
           name: 'Genesis Core Nexus',
           emoji: '🌞',
           subtitle: 'Molten planetary heart & fossil world-titans',
-          reqAttack: 620000,
           baseDuration: 36.0,
           baseMeat: 3885000,
           amberChance: 0.85,
@@ -2881,11 +2867,6 @@
         return PREY_GROUNDS.find((p) => p.id === state.selectedPreyId) || PREY_GROUNDS[0];
       }
 
-      function getMaxDinoTierForZone(prey) {
-        const zTier = prey ? Math.max(1, Math.floor(sanitizeNonNegativeNumber(prey.tier, 1))) : 1;
-        return Math.min(DINOSAURS.length, zTier);
-      }
-
       function getTotalGearLevels() {
         return GEAR_SLOTS.reduce((sum, slot) => sum + Math.max(1, Math.floor(sanitizeNonNegativeNumber((state.gearLevels || {})[slot.id], 1))), 0);
       }
@@ -2896,13 +2877,7 @@
         return zTier * 4 + gearBonusRanks;
       }
 
-      function getDinoZoneLockReason(nextDino, prey) {
-        if (!nextDino) return '';
-        const maxTier = getMaxDinoTierForZone(prey);
-        if (nextDino.tier > maxTier) {
-          const requiredZone = PREY_GROUNDS.find((z) => z.tier >= nextDino.tier) || PREY_GROUNDS[PREY_GROUNDS.length - 1];
-          return `🔒 Reach ${requiredZone.emoji} ${requiredZone.name} (Zone ${requiredZone.tier}) to evolve to TI ${nextDino.tier}! Buy gear to defeat bosses & advance zones.`;
-        }
+      function getDinoZoneLockReason() {
         return '';
       }
 
@@ -2917,15 +2892,77 @@
         return getZoneHuntCount(zone.id) >= BOSS_REQUIRED_ZONE_HUNTS;
       }
 
+      function getZoneGearRequirement(zone) {
+        if (!zone) return null;
+        if (zone.tier === 3) {
+          return {
+            label: '4 Uncommon Gear (Lv.3+)',
+            checks: [{ minLevel: 3, requiredCount: 4, tierName: 'Uncommon' }],
+          };
+        }
+        if (zone.tier === 6) {
+          return {
+            label: '4 Uncommon (Lv.3+) & 2 Rare Gear (Lv.6+)',
+            checks: [
+              { minLevel: 3, requiredCount: 4, tierName: 'Uncommon' },
+              { minLevel: 6, requiredCount: 2, tierName: 'Rare' },
+            ],
+          };
+        }
+        if (zone.tier === 9) {
+          return {
+            label: '6 Rare (Lv.6+) & 1 Mythic Gear (Lv.10+)',
+            checks: [
+              { minLevel: 6, requiredCount: 6, tierName: 'Rare' },
+              { minLevel: 10, requiredCount: 1, tierName: 'Mythic' },
+            ],
+          };
+        }
+        if (zone.tier === 14) {
+          return {
+            label: 'All 10 Apex Gear (Lv.15+)',
+            checks: [{ minLevel: 15, requiredCount: GEAR_SLOTS.length, tierName: 'Apex' }],
+          };
+        }
+        return null;
+      }
+
+      function getGearThresholdStatus(zone) {
+        const req = getZoneGearRequirement(zone);
+        if (!req) {
+          return { met: true, label: '', missingParts: [] };
+        }
+        const levels = GEAR_SLOTS.map((slot) =>
+          Math.max(1, Math.floor(sanitizeNonNegativeNumber((state.gearLevels || {})[slot.id], 1)))
+        );
+        const missingParts = [];
+        req.checks.forEach((chk) => {
+          const countAtLevel = levels.filter((lvl) => lvl >= chk.minLevel).length;
+          if (countAtLevel < chk.requiredCount) {
+            missingParts.push(
+              `${countAtLevel}/${chk.requiredCount} ${chk.tierName} (Lv.${chk.minLevel}+)`
+            );
+          }
+        });
+        const met = missingParts.length === 0;
+        return {
+          met,
+          label: met ? '' : `🔒 Requires ${req.label} (${missingParts.join(', ')})`,
+          missingParts,
+        };
+      }
+
       function isZoneUnlocked(zone) {
         if (!zone) return false;
         if (zone.tier <= 1) return true;
-        const zoneReqAtk = getZoneRequirementAttackPower();
-        if (zoneReqAtk < zone.reqAttack) return false;
         const prevZone = PREY_GROUNDS.find((p) => p.tier === zone.tier - 1);
-        if (!prevZone) return true;
-        const defeatedSet = new Set(state.defeatedBossZones || []);
-        return defeatedSet.has(prevZone.id);
+        if (prevZone) {
+          const defeatedSet = new Set(state.defeatedBossZones || []);
+          if (!defeatedSet.has(prevZone.id)) return false;
+        }
+        const gearStatus = getGearThresholdStatus(zone);
+        if (!gearStatus.met) return false;
+        return true;
       }
 
       function getZoneLockReason(zone) {
@@ -2935,9 +2972,9 @@
         if (prevZone && !defeatedSet.has(prevZone.id)) {
           return `🔒 Defeat ${prevZone.bossName} (${prevZone.name}) before unlocking this zone`;
         }
-        const zoneReqAtk = getZoneRequirementAttackPower();
-        if (zoneReqAtk < zone.reqAttack) {
-          return `🔒 Requires ${formatNumber(zone.reqAttack)} Attack Power to unlock`;
+        const gearStatus = getGearThresholdStatus(zone);
+        if (!gearStatus.met) {
+          return gearStatus.label;
         }
         return '';
       }
@@ -3581,10 +3618,6 @@
           zoneCompletedHunts,
           zoneMasteryRank,
         };
-      }
-
-      function getZoneRequirementAttackPower() {
-        return computeHuntStats({ excludeLineageBoost: true }).attackPower;
       }
 
       function getPendingFossilShards() {
@@ -4412,7 +4445,10 @@
             unlockNote = ` • Unlocked ${nextZone.emoji} ${nextZone.name}!`;
             pushLog(`Unlocked new hunting ground: ${nextZone.emoji} ${nextZone.name}!`);
           } else {
-            unlockNote = ` • ${nextZone.name} boss gate cleared (${formatNumber(nextZone.reqAttack)} ATK needed)`;
+            const nextGearStatus = getGearThresholdStatus(nextZone);
+            unlockNote = !nextGearStatus.met
+              ? ` • ${nextZone.name} boss gate cleared (${nextGearStatus.label.replace(/^🔒\s*/, '')})`
+              : ` • ${nextZone.name} boss gate cleared`;
           }
         }
 
@@ -4821,10 +4857,13 @@
         if (!isZoneUnlocked(prey)) {
           const prevZone = PREY_GROUNDS.find((p) => p.tier === prey.tier - 1);
           const defeatedSet = new Set(state.defeatedBossZones || []);
+          const gearStatus = getGearThresholdStatus(prey);
           if (prevZone && !defeatedSet.has(prevZone.id)) {
             showToast(`🔒 You need to kill ${prevZone.bossName} in ${prevZone.name} before unlocking ${prey.name}!`);
+          } else if (!gearStatus.met) {
+            showToast(`${gearStatus.label} to unlock ${prey.name}`);
           } else {
-            showToast(`🔒 Attack Power required to unlock ${prey.name}: ${formatNumber(prey.reqAttack)} ATK`);
+            showToast(`🔒 ${prey.name} is still locked.`);
           }
           return;
         }
@@ -4971,7 +5010,6 @@
         const nextDino = getNextDino();
         const prey = getSelectedPrey();
         const nextZone = PREY_GROUNDS.find((p) => p.tier === prey.tier + 1);
-        const zoneReqAtk = getZoneRequirementAttackPower();
 
         if (nextDino) {
           const evoCost = getEvolutionCost(nextDino);
@@ -4990,11 +5028,12 @@
         if (nextZone) {
           const prevZone = PREY_GROUNDS.find((p) => p.tier === nextZone.tier - 1);
           const bossCleared = prevZone ? (state.defeatedBossZones || []).includes(prevZone.id) : true;
+          const gearStatus = getGearThresholdStatus(nextZone);
           if (!bossCleared && prevZone) {
             return `👑 <strong>Next Zone (${nextZone.name}):</strong> Kill <strong>${prevZone.bossName}</strong> in ${prevZone.name} before unlocking this zone!`;
           }
-          if (zoneReqAtk < nextZone.reqAttack) {
-            return `🗺️ <strong>Next Zone (${nextZone.name}):</strong> Requires ${formatNumber(nextZone.reqAttack)} Attack Power to unlock.`;
+          if (!gearStatus.met) {
+            return `⚔️ <strong>Next Zone (${nextZone.name}):</strong> ${gearStatus.label.replace(/^🔒\s*/, '')}.`;
           }
         }
 
@@ -5565,9 +5604,8 @@
             .join('');
         }
 
-        // Hunting Grounds Selector (14 Zones) gated by previous zone boss defeat + ATK
+        // Hunting Grounds Selector (14 Zones) gated by previous zone boss defeat + gear checks
         setText('total-hunts-badge', `${formatNumber(state.totalHunts)} Hunts`);
-        const zoneReqAtk = getZoneRequirementAttackPower();
 
         const groundsList = document.getElementById('prey-grounds-list');
         groundsList.innerHTML = PREY_GROUNDS.map((zone) => {
@@ -5637,9 +5675,9 @@
                   </div>
                 </div>
                 <span class="text-[10px] font-mono px-2 py-1 rounded-lg ${
-                  unlocked ? 'bg-stone-800 text-amber-300' : blockedByBoss ? 'bg-rose-950/80 text-rose-300 border border-rose-500/30' : 'bg-stone-900 text-stone-500'
+                  unlocked ? 'bg-stone-800 text-amber-300' : blockedByBoss ? 'bg-rose-950/80 text-rose-300 border border-rose-500/30' : 'bg-stone-900 text-amber-300/80 border border-amber-500/20'
                 } shrink-0">
-                  ${unlocked ? (isSelected ? 'Hunting' : 'Select') : blockedByBoss ? '👑 BOSS LOCKED' : `${formatNumber(zone.reqAttack)} ATK`}
+                  ${unlocked ? (isSelected ? 'Hunting' : 'Select') : blockedByBoss ? '👑 BOSS LOCKED' : '⚔️ GEAR REQ'}
                 </span>
               </div>
               ${
@@ -5802,7 +5840,6 @@
             meatCost: nextDino.evolveMeatCost,
             amberCost: nextDino.evolveAmberCost,
           };
-          const evoZoneLock = getDinoZoneLockReason(nextDino, prey);
           setText('next-evo-title', `Next: ${nextDino.emoji} ${nextDino.name}`);
           const costEl = document.getElementById('next-evo-cost');
           const hasMeat = state.meat >= evoCost.meatCost;
@@ -5818,13 +5855,8 @@
             `;
           }
           if (evolveBtn) {
-            if (evoZoneLock) {
-              evolveBtn.disabled = true;
-              evolveBtn.textContent = `🔒 ZONE LOCKED (GEAR UP & BEAT BOSS FOR NEXT ZONE)`;
-            } else {
-              evolveBtn.disabled = !(hasMeat && hasAmber);
-              evolveBtn.textContent = `🦕 EVOLVE TO TI ${nextDino.tier} (${nextDino.name})`;
-            }
+            evolveBtn.disabled = !(hasMeat && hasAmber);
+            evolveBtn.textContent = `🦕 EVOLVE TO TI ${nextDino.tier} (${nextDino.name})`;
           }
           if (evoBox) evoBox.classList.remove('hidden');
         }
