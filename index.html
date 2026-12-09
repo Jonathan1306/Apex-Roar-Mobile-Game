@@ -132,14 +132,23 @@ body.rm *{animation:none!important;transition:none!important}
 .dino-row.past{opacity:.5}
 .dino-row.locked{opacity:.3;cursor:not-allowed}
 .dino-row.trans{border-color:rgba(168,85,247,.4)}
-.dino-row.endgame{border-color:rgba(168,85,247,.35);background:linear-gradient(135deg,rgba(168,85,247,.06),transparent);opacity:1;cursor:default}
-.dino-row.endgame .dino-row-emoji{filter:grayscale(.4) brightness(.7)}
+.dino-row.endgame{border-color:rgba(168,85,247,.35);background:linear-gradient(135deg,rgba(168,85,247,.07),rgba(168,85,247,.01));opacity:1;cursor:default;transition:all .15s}
+.dino-row.endgame.can-unlock{border-color:var(--purple);background:linear-gradient(135deg,rgba(168,85,247,.14),rgba(168,85,247,.04));cursor:pointer;box-shadow:0 0 12px rgba(168,85,247,.15)}
+.dino-row.endgame.can-unlock:hover{background:linear-gradient(135deg,rgba(168,85,247,.2),rgba(168,85,247,.07))}
+.dino-row.endgame.locked-tier{opacity:.65;cursor:not-allowed}
+.dino-row.endgame .dino-row-emoji{filter:grayscale(.35) brightness(.8)}
+.dino-row.endgame.can-unlock .dino-row-emoji{filter:none}
 .dino-row.endgame .dino-row-name{color:var(--purple)}
-.dino-row.endgame .dino-row-stats{color:rgba(168,85,247,.6)}
-.dino-row.endgame .dino-row-lock{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.dino-row.endgame .dino-row-stats{color:rgba(168,85,247,.72)}
+.dino-row.endgame .dino-row-lock{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;text-align:right;white-space:nowrap}
 .dino-row.endgame .lock-label{font-size:8px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
-.dino-row.endgame .lock-req{font-size:11px;font-weight:800;color:var(--purple)}
+.dino-row.endgame.can-unlock .lock-label{color:var(--green)}
+.dino-row.endgame .lock-req{font-size:11px;font-weight:800;color:var(--purple);background:rgba(168,85,247,.14);border:1px solid rgba(168,85,247,.35);border-radius:6px;padding:3px 7px}
+.dino-row.endgame.can-unlock .lock-req{background:rgba(168,85,247,.26);border-color:var(--purple);color:#fff}
+.dino-row.endgame .lock-meat{font-size:9px;color:var(--meat);font-weight:700}
 .dino-row.endgame .endgame-badge{display:inline-block;font-size:8px;font-weight:800;letter-spacing:.8px;color:var(--purple);background:rgba(168,85,247,.15);border:1px solid rgba(168,85,247,.3);border-radius:4px;padding:1px 5px;margin-left:5px;vertical-align:middle}
+.dino-divider{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:9px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--purple)}
+.dino-divider::before,.dino-divider::after{content:"";flex:1;height:1px;background:rgba(168,85,247,.3)}
 .dino-row-emoji{font-size:24px}
 .dino-row-info{flex:1}
 .dino-row-name{font-size:12px;font-weight:700}
@@ -208,7 +217,7 @@ body.rm *{animation:none!important;transition:none!important}
 .page.active{display:block}
 .rally-dock{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);width:100%;max-width:520px;z-index:150;padding:8px 14px 10px;background:var(--bg);border-top:1px solid var(--border);box-shadow:0 -6px 22px rgba(0,0,0,.4)}
 .rally-dock .heat-wrap{margin:0 0 6px}
-.rally-dock .hunt-now{margin:0}
+.rally-dock .hunt-now{margin:0;width:100%}
 .rally-dock .dock-boss-section{display:none;flex-direction:column;gap:6px}
 .rally-dock.boss .dock-normal-section{display:none}
 .rally-dock.boss .dock-boss-section{display:flex}
@@ -494,32 +503,31 @@ const GEAR_SLOTS = [
   { id:2, name:"Swift Legs",   icon:"👢", desc:"Rally shave",   stat:"rally", perLevel:0.1,  maxLvl:10, baseCost:60 },
   { id:3, name:"Razor Fangs",  icon:"🦷", desc:"Meat bonus",    stat:"meat",  perLevel:0.15, maxLvl:10, baseCost:90 },
   { id:4, name:"Eagle Visor",  icon:"👁️", desc:"Crit chance",   stat:"crit",  perLevel:0.03, maxLvl:10, baseCost:120 },
+  { id:5, name:"Bone Charm",   icon:"🦴", desc:"Extra bones",   stat:"bones", perLevel:0.04, maxLvl:10, baseCost:150 },
 ];
 
 // ── Bone tiers (10:1 crafting ladder) ──
 const BONE_TIERS = [
-  { key:"chips",   name:"Bone Chip",      emoji:"🦴", source:"Hunt drops" },
-  { key:"shards",  name:"Bone Shard",     emoji:"🦴", source:"10 Chips" },
-  { key:"bones",   name:"Bone",           emoji:"🦴", source:"10 Shards" },
+  { key:"bones",   name:"Bone",           emoji:"🦴", source:"Hunt drops" },
   { key:"ancient", name:"Ancient Bone",   emoji:"⚱️", source:"10 Bones" },
   { key:"mythic",  name:"Mythic Bone",    emoji:"🌌", source:"10 Ancient" },
 ];
 
 // ── Expeditions: timed bonus-zone runs (Hunt tab) ──
 const EXPEDITION_ZONES = [
-  { id:0, name:"Bone Flats",     icon:"🦴", durMin:5,  meatMult:3,  chipReward:2 },
-  { id:1, name:"Fang Marshes",   icon:"🌫️", durMin:8,  meatMult:6,  chipReward:4 },
-  { id:2, name:"Shatter Peaks",  icon:"⛰️", durMin:12, meatMult:12, chipReward:8 },
-  { id:3, name:"Leviathan Bay",  icon:"🌊", durMin:15, meatMult:25, chipReward:15 },
-  { id:4, name:"The Old World",  icon:"🏛️", durMin:15, meatMult:60, chipReward:40 },
+  { id:0, name:"Bone Flats",     icon:"🦴", durMin:5,  meatMult:3,  boneReward:1 },
+  { id:1, name:"Fang Marshes",   icon:"🌫️", durMin:8,  meatMult:6,  boneReward:2 },
+  { id:2, name:"Shatter Peaks",  icon:"⛰️", durMin:12, meatMult:12, boneReward:4 },
+  { id:3, name:"Leviathan Bay",  icon:"🌊", durMin:15, meatMult:25, boneReward:8 },
+  { id:4, name:"The Old World",  icon:"🏛️", durMin:15, meatMult:60, boneReward:20 },
 ];
 
 // ── Hatchery egg types (Apex tab) ──
 const EGGS = [
-  { id:0, name:"Speckled Egg",    emoji:"🥚", durMin:60,  cost:{k:"chips", n:20},  reward:"gear"   },
-  { id:1, name:"Mottled Egg",     emoji:"🥚", durMin:120, cost:{k:"chips", n:60},  reward:"shards" },
-  { id:2, name:"Runic Egg",       emoji:"🥚", durMin:240, cost:{k:"shards", n:10}, reward:"bones"  },
-  { id:3, name:"Primordial Egg",  emoji:"🥚", durMin:360, cost:{k:"bones", n:8},   reward:"ancient"},
+  { id:0, name:"Speckled Egg",    emoji:"🥚", durMin:60,  cost:{k:"bones", n:2},   reward:"gear"   },
+  { id:1, name:"Mottled Egg",     emoji:"🥚", durMin:120, cost:{k:"bones", n:6},   reward:"bones"  },
+  { id:2, name:"Runic Egg",       emoji:"🥚", durMin:240, cost:{k:"bones", n:12},  reward:"ancient"},
+  { id:3, name:"Primordial Egg",  emoji:"🥚", durMin:360, cost:{k:"ancient", n:2}, reward:"ancient"},
 ];
 
 // ── Dino Abilities: signature active per dino (own cooldown) ──
@@ -541,11 +549,11 @@ const ABILITIES = [
 
 // ── Companions: small capped passive helpers ──
 const COMPANIONS = [
-  { id:0, name:"Pterosaur Scout",  emoji:"🦅", cost:{k:"shards", n:8},  fx:"+3% meat",              kind:"meat",   v:0.03 },
-  { id:1, name:"Herd Raptor",      emoji:"🦖", cost:{k:"shards", n:12}, fx:"+2% crit",              kind:"crit",   v:0.02 },
-  { id:2, name:"Bone Lizard",      emoji:"🦎", cost:{k:"bones",  n:6},  fx:"+15% chip drops",       kind:"chips",  v:0.15 },
-  { id:3, name:"Tide Shark",       emoji:"🦈", cost:{k:"bones",  n:10}, fx:"+10% expedition reward",kind:"exped",  v:0.10 },
-  { id:4, name:"Elder Mammoth",    emoji:"🦣", cost:{k:"ancient",n:2},  fx:"+4% meat & +10% chips", kind:"both",   v:0.04 },
+  { id:0, name:"Pterosaur Scout",  emoji:"🦅", cost:{k:"gilded", n:1},  fx:"+3% meat",              kind:"meat",   v:0.03 },
+  { id:1, name:"Herd Raptor",      emoji:"🦖", cost:{k:"gilded", n:2},  fx:"+2% crit",              kind:"crit",   v:0.02 },
+  { id:2, name:"Bone Lizard",      emoji:"🦎", cost:{k:"gilded", n:3},  fx:"+15% bone drops",       kind:"bones",  v:0.15 },
+  { id:3, name:"Tide Shark",       emoji:"🦈", cost:{k:"gilded", n:4},  fx:"+10% expedition reward",kind:"exped",  v:0.10 },
+  { id:4, name:"Elder Mammoth",    emoji:"🦣", cost:{k:"gilded", n:6},  fx:"+4% meat & +10% bones", kind:"both",   v:0.04 },
 ];
 
 // ── Titles (pure flair) ──
@@ -567,9 +575,9 @@ const SEASONS = [
   { name:"Sunny Skies",     emoji:"☀️", fx:"+10% meat",          fxMeat:0.10, fxCrit:0,     fxDur:0,     fxChips:0 },
   { name:"Blood Moon",      emoji:"🌑", fx:"+50% crit",          fxMeat:0,    fxCrit:0.50,  fxDur:0,     fxChips:0 },
   { name:"Monsoon Gales",   emoji:"🌧️", fx:"+30% hunt speed",    fxMeat:0,    fxCrit:0,     fxDur:-0.30, fxChips:0 },
-  { name:"Bone Storm",      emoji:"🌪️", fx:"+100% chip drops",   fxMeat:0,    fxCrit:0,     fxDur:0,     fxChips:1.0 },
-  { name:"Golden Age",      emoji:"🌅", fx:"+15% meat & +10% crit",fxMeat:0.15,fxCrit:0.10, fxDur:0,     fxChips:0 },
-  { name:"Frost Silence",   emoji:"❄️", fx:"+20% chip drops",    fxMeat:0,    fxCrit:0,     fxDur:0,     fxChips:0.2 },
+  { name:"Bone Storm",      emoji:"🌪️", fx:"+100% bone drops",   fxMeat:0,    fxCrit:0,     fxDur:0,     fxBones:1.0 },
+  { name:"Golden Age",      emoji:"🌅", fx:"+15% meat & +10% crit",fxMeat:0.15,fxCrit:0.10, fxDur:0,     fxBones:0 },
+  { name:"Frost Silence",   emoji:"❄️", fx:"+20% bone drops",    fxMeat:0,    fxCrit:0,     fxDur:0,     fxBones:0.2 },
   { name:"Aurora Hunt",     emoji:"🌠", fx:"+25% meat & +20% speed",fxMeat:0.25,fxCrit:0,   fxDur:-0.20, fxChips:0 },
   { name:"Eclipse Famine",  emoji:"🌘", fx:"+75% meat (short)",  fxMeat:0.75, fxCrit:0,     fxDur:0,     fxChips:0 },
 ];
@@ -593,17 +601,17 @@ const GEAR_SETS = [
   { min:2,  label:"Tier II Set",   fx:"+3% meat",        meat:0.03 },
   { min:4,  label:"Tier IV Set",   fx:"+2% crit",        crit:0.02 },
   { min:6,  label:"Tier VI Set",   fx:"+5% expedition",  exped:0.05 },
-  { min:8,  label:"Tier VIII Set", fx:"+4% chip drops",  chips:0.04 },
+  { min:8,  label:"Tier VIII Set", fx:"+4% bone drops",  bones:0.04 },
   { min:10, label:"Tenth Set",     fx:"+8% all",         all:0.08 },
 ];
 function gearSetBonuses() {
   const t = gearTier();
-  const out = { meat:0, crit:0, exped:0, chips:0, all:0 };
+  const out = { meat:0, crit:0, exped:0, bones:0, all:0 };
   for (const s of GEAR_SETS) if (t >= s.min) {
     if (s.meat) out.meat += s.meat;
     if (s.crit) out.crit += s.crit;
     if (s.exped) out.exped += s.exped;
-    if (s.chips) out.chips += s.chips;
+    if (s.bones) out.bones += s.bones;
     if (s.all) out.all += s.all;
   }
   return out;
@@ -620,7 +628,7 @@ const ACHIEVEMENTS = [
   { id:6,  name:"Halfway There",    icon:"🦕", desc:"Reach Dino 5",              check: s => s.dinoLevel >= 4 },
   { id:7,  name:"Apex Form",        icon:"🌌", desc:"Reach Dino 10",             check: s => s.dinoLevel >= 9 },
   { id:8,  name:"Gear Up",          icon:"⚙️", desc:"Buy your first gear",       check: s => Object.values(s.gear).some(l => l > 0) },
-  { id:9,  name:"Fully Gearing",    icon:"🛡️", desc:"All 5 gear slots at Lv1",   check: s => GEAR_SLOTS.every(g => (s.gear[g.id]||0) >= 1) },
+  { id:9,  name:"Fully Gearing",    icon:"🛡️", desc:"All 6 gear slots at Lv1",   check: s => GEAR_SLOTS.every(g => (s.gear[g.id]||0) >= 1) },
   { id:10, name:"Gear Master",      icon:"🔧", desc:"All gear at Lv5",           check: s => GEAR_SLOTS.every(g => (s.gear[g.id]||0) >= 5) },
   { id:11, name:"Gear God",         icon:"👑", desc:"All gear at Lv10",          check: s => GEAR_SLOTS.every(g => (s.gear[g.id]||0) >= 10) },
   { id:12, name:"Meat Hoarder",     icon:"🥩", desc:"Hold 10K meat",             check: s => s.meat >= 1e4 },
@@ -642,7 +650,7 @@ const ACHIEVEMENTS = [
   { id:28, name:"Demolisher",       icon:"💥", desc:"Land 50 smash hits",        check: s => s.bossSmashes >= 50 },
   { id:29, name:"World-Eater's End",icon:"🌌", desc:"Slay Ymir (Zone 10 boss)",  check: s => s.bossesDefeated && (s.bossesDefeated[9] || 0) >= 1 },
   // ── v2 achievements ──
-  { id:30, name:"Chip Pile",        icon:"🦴", desc:"Earn 500 total chips",      check: s => s.totalChips >= 500 },
+  { id:30, name:"Bone Pile",        icon:"🦴", desc:"Earn 250 total bones",      check: s => s.totalBones >= 250 },
   { id:31, name:"Bone Smith",       icon:"⚒️", desc:"Craft 10 Bones",            check: s => s.craftedBones >= 10 },
   { id:32, name:"Ancient Keeper",   icon:"⚱️", desc:"Craft 5 Ancient Bones",     check: s => s.craftedAncient >= 5 },
   { id:33, name:"Mythic Forger",    icon:"🌌", desc:"Craft 1 Mythic Bone",       check: s => s.craftedMythic >= 1 },
@@ -685,7 +693,7 @@ function defaultState() {
   return {
     // ── v1 core ──
     meat: 0, totalMeat: 0, dinoLevel: 0,
-    gear: { 0:0, 1:0, 2:0, 3:0, 4:0 },
+    gear: { 0:0, 1:0, 2:0, 3:0, 4:0, 5:0 },
     selectedZone: 0, unlockedZones: 1,
     totalHunts: 0, totalRoars: 0, totalCrits: 0, fastestHunt: 9999,
     achievements: [], apexPoints: 0, apexResets: 0,
@@ -694,10 +702,10 @@ function defaultState() {
     roarCooldown: 0, roarActiveUntil: 0,
     zoneHunts: {}, heat: 0, heatPeak: 0, sfxMuted: false,
     // ── Bone currency (tier ladder) ──
-    chips: 0, shards: 0, bones: 0, ancient: 0, mythic: 0, gilded: 0,
-    totalChips: 0, totalBones: 0, totalGilded: 0,
+    bones: 0, ancient: 0, mythic: 0, gilded: 0,
+    totalBones: 0, totalGilded: 0,
     craftedBones: 0, craftedAncient: 0, craftedMythic: 0,
-    chipHuntCounter: 0, // hunts since last guaranteed chip
+    boneHuntCounter: 0, // hunts since last guaranteed bone
     // ── Bone Forge (bone sink) ──
     forge: { 0:0, 1:0, 2:0, 3:0, 4:0 },
     // ── Boss (active fight) lifetime counters ──
@@ -720,13 +728,13 @@ function defaultState() {
     // ── v2: companions / titles / codex ──
     companions: {}, titles: [], activeTitle: null, codexUnlocked: [],
     // ── v2: market ──
-    market: { price: 100, lastTs: 0, trend: 0, offer: null, lastOfferTs: 0 },
+    market: { price: 1000, lastTs: 0, trend: 0, offer: null, lastOfferTs: 0 },
     tradesMade: 0,
     // ── v2: settings ──
     settings: { textSize: "normal", reduceMotion: false },
     // ── v2: bookkeeping ──
     lastSeenTs: Date.now(),
-    offlineSummary: null, // {meat, chips, expReady, eggsReady, bossReady, awayMs}
+    offlineSummary: null, // {meat, bones, expReady, eggsReady, bossReady, awayMs}
   };
 }
 let state = defaultState();
@@ -739,7 +747,15 @@ let offlineModalShown = false;
 //  SAVE / LOAD
 // ═══════════════════════════════════════════════
 let lastSaveTime = Date.now();
+function clampCurrencies() {
+  state.meat = Math.max(0, Number.isFinite(state.meat) ? state.meat : 0);
+  state.bones = Math.max(0, Number.isFinite(state.bones) ? state.bones : 0);
+  state.ancient = Math.max(0, Number.isFinite(state.ancient) ? state.ancient : 0);
+  state.mythic = Math.max(0, Number.isFinite(state.mythic) ? state.mythic : 0);
+  state.gilded = Math.max(0, Number.isFinite(state.gilded) ? state.gilded : 0);
+}
 function save() {
+  clampCurrencies();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); lastSaveTime = Date.now(); } catch(e) {}
 }
 function load() {
@@ -751,7 +767,8 @@ function load() {
     // ── backfill every key so old saves upgrade cleanly ──
     const d = defaultState();
     for (const k of Object.keys(d)) if (state[k] === undefined) state[k] = JSON.parse(JSON.stringify(d[k]));
-    if (!state.gear) state.gear = {0:0,1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0,10:0,11:0,12:0};
+    if (!state.gear) state.gear = {0:0,1:0,2:0,3:0,4:0,5:0};
+    for (let i=0;i<GEAR_SLOTS.length;i++) if (state.gear[i]===undefined) state.gear[i]=0;
     if (!state.skills) state.skills = {0:0,1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0,10:0};
     for (let i=0;i<11;i++) if (state.skills[i]===undefined) state.skills[i]=0;
     if (!state.forge) state.forge = {0:0,1:0,2:0,3:0,4:0};
@@ -762,11 +779,13 @@ function load() {
     if (!state.companions) state.companions = {};
     if (!state.titles) state.titles = [];
     if (!state.codexUnlocked) state.codexUnlocked = [];
-    if (!state.market) state.market = { price:100, lastTs:0, trend:0, offer:null, lastOfferTs:0 };
+    if (!state.market) state.market = { price:1000, lastTs:0, trend:0, offer:null, lastOfferTs:0 };
     if (!state.settings) state.settings = { textSize:"normal", reduceMotion:false };
     if (!state.expeditions) state.expeditions = [];
+    state.expeditionSlots = Math.max(1, Math.min(4, Math.floor(Number(state.expeditionSlots) || 1)));
     if (!state.eggs) state.eggs = [];
     if (state.dinoLevel > MAX_DINO) state.dinoLevel = MAX_DINO;
+    clampCurrencies();
     computeOffline();
   } catch(e) { computeOffline(); }
 }
@@ -775,7 +794,7 @@ function load() {
 function computeOffline() {
   const now = Date.now();
   const away = Math.max(0, now - (state.lastSeenTs || now));
-  const summary = { meat:0, chips:0, expReady:0, eggsReady:0, bossReady:0, awayMs:away, streak:0 };
+  const summary = { meat:0, bones:0, expReady:0, eggsReady:0, bossReady:0, awayMs:away, streak:0 };
   if (away > 30*1000) {
     // Territory passive (capped)
     const mps = currentMeatPerSecSafe();
@@ -793,9 +812,10 @@ function computeOffline() {
     state.streak = (sinceLogin < DAY_MS*2) ? (state.streak + 1) : 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
     const bonusMeat = currentMeatPerHuntSafe() * (2 + state.streak);
-    const bonusChips = 2 + Math.floor(state.streak * 1.5);
+    const bonusBones = Math.max(1, Math.round((1 + Math.floor(state.streak * 0.5)) * getBoneBonus()));
     state.meat += bonusMeat; state.totalMeat += bonusMeat;
-    state.chips += bonusChips; state.totalChips += bonusChips;
+    state.bones += bonusBones; state.totalBones += bonusBones;
+    summary.bones = bonusBones;
     state.lastDailyClaim = now;
     summary.streak = state.streak;
   }
@@ -811,7 +831,7 @@ function currentMeatPerSecSafe(){ try{ return currentMeatPerHuntSafe()/Math.max(
 //  COMPUTED STATS
 // ═══════════════════════════════════════════════
 function skillLevel(id) { return state.skills[id] || 0; }
-function compOwned(kind) { let s=0; for (const c of COMPANIONS) if ((state.companions[c.id]||0)>0 && (c.kind===kind || (kind==="meat"&&c.kind==="both")||(kind==="chips"&&c.kind==="both"))) s+=c.v; return s; }
+function compOwned(kind) { let s=0; for (const c of COMPANIONS) if ((state.companions[c.id]||0)>0 && (c.kind===kind || (kind==="meat"&&c.kind==="both")||(kind==="bones"&&c.kind==="both"))) s+=c.v; return s; }
 
 function getMeatBonus() {
   let bonus = 1;
@@ -899,19 +919,18 @@ function canResetForApex() { return state.dinoLevel >= 9 && (state.zoneHunts[9]|
 function getForgeBonus(id) { return state.forge[id] || 0; }
 function forgeCost(lvl) { return 5 + lvl*3; }
 function canAffordBone(costObj) { return (state[costObj.k]||0) >= costObj.n; }
-function spendBone(costObj) { state[costObj.k] -= costObj.n; }
+function spendBone(costObj) { state[costObj.k] = Math.max(0, (state[costObj.k] || 0) - costObj.n); }
 
 // ── Bone tier crafting (10:1) ──
-const TIER_KEYS = ["chips","shards","bones","ancient","mythic"];
+const TIER_KEYS = ["bones","ancient","mythic"];
 function craftNext(fromIdx) {
   if (fromIdx >= TIER_KEYS.length-1) return false;
   const from = TIER_KEYS[fromIdx], to = TIER_KEYS[fromIdx+1];
-  if ((state[from]||0) < 10) return false;
-  state[from] -= 10; state[to] += 1;
-  if (to==="bones") state.craftedBones++;
-  if (to==="ancient") state.craftedAncient++;
-  if (to==="mythic") state.craftedMythic++;
-  state.totalBones += 1;
+  const count = Math.floor((state[from]||0) / 10);
+  if (count < 1) return false;
+  state[from] -= count * 10; state[to] += count;
+  if (to==="ancient") state.craftedAncient += count;
+  if (to==="mythic") state.craftedMythic += count;
   Sound.buy();
   unlockCodexBone(fromIdx+1);
   checkAchievements();
@@ -923,7 +942,7 @@ function currentSeason() { const base = Date.now()+(state.seasonOffset||0); cons
 function seasonMeat()  { const s=currentSeason().s; return s.fxMeat || 0; }
 function seasonCrit()  { const s=currentSeason().s; return s.fxCrit || 0; }
 function seasonSpeed() { const s=currentSeason().s; return -s.fxDur || 0; } // fxDur negative = faster
-function seasonChips() { const s=currentSeason().s; return s.fxChips || 0; }
+function seasonBones() { const s=currentSeason().s; return s.fxBones || 0; }
 function seasonTimeLeft() { const base = Date.now()+(state.seasonOffset||0); const i=Math.floor(base/SEASON_MS); return (i+1)*SEASON_MS - base; }
 
 // ── Streak bonus ──
@@ -934,31 +953,39 @@ function masteryMeat(zoneId) {
   const lvl = masteryLvl(zoneId) + (state.masteryEnhance[zoneId]||0);
   return lvl * 0.02; // +2% meat per mastery level in that zone
 }
-function masteryChipMult(zoneId) {
+function masteryBoneMult(zoneId) {
   const lvl = masteryLvl(zoneId) + (state.masteryEnhance[zoneId]||0);
-  return 1 + lvl*0.05; // +5% chip drop per level
+  return 1 + lvl*0.05; // +5% bone drop per level
 }
 
-// ── Chip drop ──
-function chipDropRate(zoneId) {
+// ── Bone bonus from Evo & Gear (Bone Charm) ──
+function getBoneBonus() {
+  let bonus = 1;
+  for (const g of GEAR_SLOTS) if (g.stat === "bones") bonus *= (1 + g.perLevel * (state.gear[g.id]||0) * gearEff());
+  return bonus;
+}
+
+// ── Bone drop ──
+function boneDropRate(zoneId) {
   let base = 0.25 + zoneId*0.03; // zone-scaled
-  base += seasonChips();          // Bone Storm etc
-  base += gearSetBonuses().chips + gearSetBonuses().all;
-  base += compOwned("chips");
-  base *= masteryChipMult(zoneId);
+  base += seasonBones();          // Bone Storm etc
+  base += gearSetBonuses().bones + gearSetBonuses().all;
+  base += compOwned("bones");
+  base *= masteryBoneMult(zoneId);
   return Math.min(base, 0.95);
 }
-function rollChipDrop(zoneId) {
-  // returns {chips, gilded}
-  let out = { chips:0, gilded:false };
+function rollBoneDrop(zoneId) {
+  // returns {bones, gilded}
+  let out = { bones:0, gilded:false };
   const zone = ZONES[zoneId];
-  if (Math.random() < chipDropRate(zoneId)) {
+  if (Math.random() < boneDropRate(zoneId)) {
     const amt = 1 + Math.floor(zoneId/3) + (Math.random()<0.3?1:0);
-    out.chips = amt;
+    out.bones = amt;
   }
-  // Guaranteed floor: every 4 hunts a chip is guaranteed
-  state.chipHuntCounter++;
-  if (state.chipHuntCounter >= 4) { state.chipHuntCounter = 0; out.chips = Math.max(out.chips, 1); }
+  // Guaranteed floor: every 4 hunts a bone is guaranteed
+  state.boneHuntCounter++;
+  if (state.boneHuntCounter >= 4) { state.boneHuntCounter = 0; out.bones = Math.max(out.bones, 1); }
+  if (out.bones > 0) out.bones = Math.max(1, Math.round(out.bones * getBoneBonus()));
   // Gilded jackpot
   if (Math.random() < (0.004 + zoneId*0.001)) out.gilded = true;
   return out;
@@ -975,16 +1002,15 @@ function bossAtkDamage(z){ return 10 + z*2; }
 function bossWindupMs(){ return 1100 + 150*getForgeBonus(3); }
 function smashMultiplier(){ return BOSS_SMASH_MULT * (1+0.15*getForgeBonus(2)); }
 function bossMeatReward(z){ return zoneBaseMeat(ZONES[z]) * getMeatBonus() * BOSS_MEAT_REWARD; }
-function bossBoneReward(z){ return 1 + z; }
-function bossChipReward(z){ return 3 + z*2; }
+function bossBoneReward(z){ return Math.max(1, Math.round((2 + z * 2) * getBoneBonus())); }
 function bossUnlocked(z){ return isZoneUnlocked(ZONES[z]) && (state.zoneHunts[z]||0) >= BOSS_UNLOCK_HUNTS; }
-function bossRewardText(z){ return `🥩 ${fmt(bossMeatReward(z))} · 🦴 +${bossBoneReward(z)} · 🦴 +${bossChipReward(z)}chips`; }
+function bossRewardText(z){ return `🥩 ${fmt(bossMeatReward(z))} · 🦴 +${bossBoneReward(z)}`; }
 
 // ── Dino abilities ──
 function abilityFor(dinoId){ return ABILITIES.find(a=>a.dino===dinoId); }
 function abilityLvl(dinoId){ return state.abilities[dinoId] || 0; }
 function abilityUnlocked(dinoId){ return abilityLvl(dinoId) >= 1; }
-function abilityUnlockCost(dinoId){ return { k:"shards", n:3 + dinoId }; }
+function abilityUnlockCost(dinoId){ return { k:"bones", n:1 + Math.floor(dinoId / 2) }; }
 function abilityUpgradeCost(dinoId){ return { k:"bones", n:2 + abilityLvl(dinoId) }; }
 function abilityEffect(a, lvl) {
   // returns scaled mult/dur for the level
@@ -1020,15 +1046,14 @@ function expeditionReward(exp) {
   const ez = EXPEDITION_ZONES[exp.z];
   const base = currentMeatPerHunt() * ez.meatMult;
   const expedBonus = 1 + gearSetBonuses().exped + compOwned("exped");
-  return { meat: Math.round(base*expedBonus), chips: ez.chipReward };
+  return { meat: Math.round(base*expedBonus), bones: Math.max(1, Math.round(ez.boneReward * getBoneBonus())) };
 }
 function eggReward(egg) {
   const e = EGGS[egg.t];
   switch(e.reward){
     case "gear":   return { text:"Random gear +1", apply:()=>{ const slot=Math.floor(Math.random()*5); if((state.gear[slot]||0)<GEAR_SLOTS[slot].maxLvl) state.gear[slot]=(state.gear[slot]||0)+1; } };
-    case "shards": return { text:"+8 shards", apply:()=>{ state.shards+=8; } };
-    case "bones":  return { text:"+3 bones",  apply:()=>{ state.bones+=3; state.totalBones+=3; } };
-    case "ancient":return { text:"+1 Ancient",apply:()=>{ state.ancient+=1; } };
+    case "bones":  return { text:"+4 bones",  apply:()=>{ state.bones+=4; state.totalBones+=4; } };
+    case "ancient":return { text:"+1 Ancient",apply:()=>{ state.ancient+=1; state.craftedAncient+=1; } };
   }
   return { text:"—", apply:()=>{} };
 }
@@ -1162,14 +1187,14 @@ function completeHunt() {
   const actualTime = state.huntDuration / 1000;
   if (actualTime < state.fastestHunt) state.fastestHunt = actualTime;
   state.huntActive = false;
-  // ── v2: chip drop + gilded + codex ──
-  const drop = rollChipDrop(zone.id);
+  // ── v2: bone drop + gilded + codex ──
+  const drop = rollBoneDrop(zone.id);
   let gildedMsg = "";
-  if (drop.chips) { state.chips += drop.chips; state.totalChips += drop.chips; }
+  if (drop.bones) { state.bones += drop.bones; state.totalBones += drop.bones; }
   if (drop.gilded) { state.gilded++; state.totalGilded++; Sound.gilded(); gildedMsg = "  ✨ GILDED BONE!"; }
   unlockCodex(zone.id, state.dinoLevel);
   checkZoneUnlocks(); checkAchievements();
-  spawnParticles(fmt(meat) + (drop.chips?`  +${drop.chips}🦴`:""), crit, heatMeatBonus>0?Math.round(heatMeatBonus*100):0);
+  spawnParticles({ meat: fmt(meat), bones: drop.bones || 0, gilded: drop.gilded }, crit, heatMeatBonus>0?Math.round(heatMeatBonus*100):0);
   updateDynamic();
   if (gildedMsg) showToast("✨ GILDED BONE JACKPOT! +1 Gilded");
   setTimeout(() => { if (!state.huntActive && !boss) startHunt(); }, 300);
@@ -1200,7 +1225,7 @@ function evolveDino() {
   const next = DINOS[state.dinoLevel + 1];
   if (next.trans && !transcendentUnlocked(next.id)) { Sound.error(); return; }
   if (state.meat < next.cost) { Sound.error(); return; }
-  state.meat -= next.cost;
+  state.meat = Math.max(0, state.meat - next.cost);
   state.dinoLevel++;
   checkZoneUnlocks(); checkAchievements();
   Sound.evolve(); showToast(`🧬 Evolved into ${next.name}!`);
@@ -1213,7 +1238,7 @@ function buyGear(slotId) {
   if (lvl >= slot.maxLvl) return;
   const cost = Math.floor(slot.baseCost * Math.pow(1.6, lvl));
   if (state.meat < cost) { Sound.error(); return; }
-  state.meat -= cost; state.gear[slotId] = lvl + 1;
+  state.meat = Math.max(0, state.meat - cost); state.gear[slotId] = lvl + 1;
   checkZoneUnlocks(); checkAchievements(); Sound.buy();
   showToast(`⚙️ ${slot.name} → Lv${lvl + 1}`);
   updateDynamic(); renderPage();
@@ -1256,7 +1281,7 @@ function buyForge(id) {
   if (lvl >= FORGE_MAX) return;
   const cost = forgeCost(lvl);
   if (state.bones < cost) { Sound.error(); return; }
-  state.bones -= cost; state.forge[id] = lvl + 1;
+  state.bones = Math.max(0, state.bones - cost); state.forge[id] = lvl + 1;
   checkAchievements(); save(); Sound.craft();
   showToast(`⚒️ ${f.name} → Lv${lvl + 1}`);
   updateDynamic(); renderPage();
@@ -1286,18 +1311,31 @@ function claimExpedition(id) {
   const rw = expeditionReward(e);
   e.claimed = true;
   state.meat += rw.meat; state.totalMeat += rw.meat;
-  state.chips += rw.chips; state.totalChips += rw.chips;
+  state.bones += rw.bones; state.totalBones += rw.bones;
   state.expeditionsClaimed++;
-  Sound.claim(); showToast(`⛺ Expedition complete! +${fmt(rw.meat)} 🥩 +${rw.chips} 🦴`);
+  Sound.claim(); showToast(`⛺ Expedition complete! +${fmt(rw.meat)} 🥩 +${rw.bones} 🦴`);
   checkAchievements(); save(); renderPage();
 }
 function buyExpeditionSlot() {
-  const cost = state.expeditionSlots * 12; // bones, increasing
-  if (state.expeditionSlots >= 4) { Sound.error(); return; }
-  if (state.bones < cost) { Sound.error(); return; }
-  state.bones -= cost; state.expeditionSlots++;
-  Sound.craft(); showToast(`⛺ Expedition slot unlocked (${state.expeditionSlots} total)`);
-  save(); renderPage();
+  const slots = Math.max(1, Math.floor(Number(state.expeditionSlots) || 1));
+  if (slots >= 4) {
+    Sound.error();
+    showToast("All 4 expedition slots already unlocked");
+    return;
+  }
+  const cost = slots * 12;
+  const bones = Number(state.bones) || 0;
+  if (bones < cost) {
+    Sound.error();
+    showToast(`Need ${cost} 🦴 Bones (have ${fmt(bones)})`);
+    return;
+  }
+  state.bones = Math.max(0, bones - cost);
+  state.expeditionSlots = slots + 1;
+  Sound.craft();
+  showToast(`⛺ Expedition slot unlocked (${state.expeditionSlots}/4 total)`);
+  save();
+  renderPage();
 }
 
 // ── Territory / Nest ──
@@ -1343,7 +1381,7 @@ function dispatchApexBoss() {
   const z = state.selectedZone;
   const durMin = 30 + z*12; // 30–150 min
   state.apexBoss = { active:true, zone:z, startTs:Date.now(), endTs:Date.now()+durMin*60000, claimed:false,
-    win:true, rewardMeat: Math.round(currentMeatPerHunt()*(10+z*4)), rewardBone: 2+z, rewardChip: 6+z*3 };
+    win:true, rewardMeat: Math.round(currentMeatPerHunt()*(10+z*4)), rewardBone: Math.max(1, Math.round((4+z*2) * getBoneBonus())) };
   Sound.bossRoar(); showToast(`👑 Apex Boss dispatched to ${ZONES[z].name}!`);
   renderPage(); save();
 }
@@ -1353,11 +1391,10 @@ function claimApexBoss() {
   ab.claimed = true; ab.active = false;
   state.meat += ab.rewardMeat; state.totalMeat += ab.rewardMeat;
   state.bones += ab.rewardBone; state.totalBones += ab.rewardBone;
-  state.chips += ab.rewardChip; state.totalChips += ab.rewardChip;
   state.apexBossWins++;
   state.bossesDefeated[ab.zone] = (state.bossesDefeated[ab.zone]||0) + 1;
   Sound.bossWin();
-  showToast(`👑 Apex Boss slain! +${fmt(ab.rewardMeat)} 🥩 +${ab.rewardBone} 🦴 +${ab.rewardChip} chips`);
+  showToast(`👑 Apex Boss slain! +${fmt(ab.rewardMeat)} 🥩 +${ab.rewardBone} 🦴`);
   checkAchievements(); save(); renderPage();
 }
 
@@ -1440,7 +1477,7 @@ function unlockTranscendent(id) {
   const d = DINOS[id];
   if (!d.trans || transcendentUnlocked(id)) return;
   if ((state[d.unlockBone]||0) < d.unlockCost) { Sound.error(); return; }
-  state[d.unlockBone] -= d.unlockCost;
+  state[d.unlockBone] = Math.max(0, (state[d.unlockBone]||0) - d.unlockCost);
   state.transcendentUnlocked[id] = true;
   Sound.evolve(); showToast(`⏳ ${d.name} transcended — now evolvable!`);
   checkAchievements(); save(); renderPage();
@@ -1450,30 +1487,51 @@ function unlockTranscendent(id) {
 function marketPrice() { return state.market.price; }
 function marketTrend() { return state.market.trend; }
 function offerActive() { const o=state.market.offer; return o && o.expires > Date.now() ? o : null; }
+function marketSellBoneRate(basePrice) {
+  // Always strictly less than the meat-to-bone buy rate (60% return) to prevent arbitrage loops
+  return Math.max(1, Math.floor((basePrice || state.market.price) * 0.6));
+}
 function marketSell(meat) {
   const o = offerActive();
   const price = o ? Math.round(state.market.price * o.rate) : state.market.price;
-  const chips = Math.floor(meat / price);
-  if (chips < 1) { Sound.error(); return; }
-  state.meat -= chips*price; state.chips += chips; state.totalChips += chips;
-  state.tradesMade++;
+  const availableMeat = Math.max(0, state.meat || 0);
+  const maxAffordableBones = Math.floor(availableMeat / price);
+  const requestedBones = Math.floor(meat / price);
+  const bones = Math.min(maxAffordableBones, requestedBones);
+  if (bones < 1 || availableMeat < bones * price) {
+    Sound.error();
+    showToast(`Not enough meat to sell for bones (need ${fmt(price)} 🥩 per 🦴)`);
+    return;
+  }
+  state.meat = Math.max(0, state.meat - bones * price);
+  state.bones = Math.max(0, (state.bones || 0) + bones);
+  state.totalBones = (state.totalBones || 0) + bones;
+  state.tradesMade = (state.tradesMade || 0) + 1;
   if (o) state.market.offer = null;
-  Sound.claim(); showToast(`📈 Sold ${fmt(chips*price)} 🥩 → +${chips} 🦴`);
+  Sound.claim(); showToast(`📈 Sold ${fmt(bones * price)} 🥩 → +${bones} 🦴`);
   checkAchievements(); save(); renderPage();
 }
-function marketBuy(chips) {
-  if (chips < 1) { Sound.error(); return; }
-  const price = Math.round(state.market.price * 1.5);
-  state.chips -= chips; state.meat += chips*price; state.totalMeat += chips*price;
-  state.tradesMade++;
-  Sound.buy(); showToast(`📉 Bought ${chips} 🦴 → +${fmt(chips*price)} 🥩`);
+function marketBuy(bones) {
+  const availableBones = Math.max(0, state.bones || 0);
+  const qty = Math.min(Math.floor(bones), Math.floor(availableBones));
+  if (qty < 1 || availableBones < qty) {
+    Sound.error();
+    showToast("Not enough bones to sell for meat");
+    return;
+  }
+  const price = marketSellBoneRate(state.market.price);
+  state.bones = Math.max(0, availableBones - qty);
+  state.meat = Math.max(0, (state.meat || 0) + qty * price);
+  state.totalMeat = (state.totalMeat || 0) + qty * price;
+  state.tradesMade = (state.tradesMade || 0) + 1;
+  Sound.buy(); showToast(`📉 Sold ${qty} 🦴 → +${fmt(qty * price)} 🥩`);
   checkAchievements(); save(); renderPage();
 }
 function tickMarket(now) {
   const m = state.market;
   if (now - m.lastTs > 30000) {
     const old = m.price;
-    m.price = Math.max(70, Math.min(150, Math.round(m.price * (1 + (Math.random()-0.5)*0.12))));
+    m.price = Math.max(700, Math.min(1500, Math.round(m.price * (1 + (Math.random()-0.5)*0.12))));
     m.trend = m.price > old ? 1 : (m.price < old ? -1 : m.trend);
     m.lastTs = now;
   }
@@ -1486,7 +1544,7 @@ function tickMarket(now) {
 // ── Season shift (spend 1 Mythic to advance) ──
 function shiftSeason() {
   if (state.mythic < 1) { Sound.error(); return; }
-  state.mythic -= 1;
+  state.mythic = Math.max(0, (state.mythic || 0) - 1);
   state.seasonOffset = (state.seasonOffset||0) + SEASON_MS;
   Sound.season(); showToast(`🌗 Season shifted!`);
   save(); renderPage();
@@ -1533,14 +1591,13 @@ function bossSmash() {
 function endBossFight(win) {
   const z = boss.zoneId;
   if (win) {
-    const meat = bossMeatReward(z), bone = bossBoneReward(z), chip = bossChipReward(z);
+    const meat = bossMeatReward(z), bone = bossBoneReward(z);
     state.meat += meat; state.totalMeat += meat;
     state.bones += bone; state.totalBones += bone;
-    state.chips += chip; state.totalChips += chip;
     state.bossesDefeated[z] = (state.bossesDefeated[z]||0)+1;
     if (boss.hitsTaken === 0) state.bossPerfects++;
     Sound.bossWin();
-    showToast(`⚔️ ${BOSSES[z].name} slain! +${fmt(meat)} 🥩 +${bone} 🦴 +${chip} chips${boss.hitsTaken===0?" · UNSCATHED":""}`);
+    showToast(`⚔️ ${BOSSES[z].name} slain! +${fmt(meat)} 🥩 +${bone} 🦴${boss.hitsTaken===0?" · UNSCATHED":""}`);
   } else {
     const meat = bossMeatReward(z) * BOSS_CONSOLATION;
     state.meat += meat; state.totalMeat += meat;
@@ -1639,7 +1696,7 @@ function checkAchievements() {
     totalBones: state.totalBones||0, bossesDefeated: state.bossesDefeated||{},
     bossPerfects: state.bossPerfects||0, bossSmashes: state.bossSmashes||0,
     bossDodges: state.bossDodges||0, bossHitsTaken: state.bossHitsTaken||0, bossFights: state.bossFights||0,
-    totalChips: state.totalChips||0, craftedBones: state.craftedBones||0,
+    craftedBones: state.craftedBones||0,
     craftedAncient: state.craftedAncient||0, craftedMythic: state.craftedMythic||0,
     totalGilded: state.totalGilded||0, expeditionsClaimed: state.expeditionsClaimed||0,
     territoryClaims: state.territoryClaims||0, eggsHatched: state.eggsHatched||0,
@@ -1719,7 +1776,7 @@ function boneHUDHTML() {
         <div class="bone-chip-label">${t.name}</div>
         <div class="bone-chip-val">${fmt(state[t.key]||0)}</div>
       </div>
-      ${i<BONE_TIERS.length-1?`<button class="craft-btn" onclick="doCraft(${i})" ${canCraft?'':'disabled'}>10→1</button>`:''}
+      ${i<BONE_TIERS.length-1?`<button class="craft-btn" onclick="doCraft(${i})" ${canCraft?'':'disabled'}>${canCraft ? `All → +${fmt(Math.floor((state[t.key]||0)/10))}` : '10→1'}</button>`:''}
     </div>`;
   }
   h += `<div class="bone-chip gilded">
@@ -1741,9 +1798,9 @@ function boneForgeHTML() {
     if ((state[BONE_TIERS[i].key]||0) >= 10) { goalTier = i; break; }
   }
   if (goalTier===null) {
-    const c = state.chips||0;
+    const c = state.bones||0;
     goalHTML = `<div class="tier-goal"><div class="tier-goal-fill" style="width:${Math.min(100,c*10)}%"></div></div>
-      <div style="font-size:10px;color:var(--dim);margin-top:4px">Collect ${10-c} more chips to craft your first Shard (${c}/10)</div>`;
+      <div style="font-size:10px;color:var(--dim);margin-top:4px">Collect ${10-c} more Bones to craft your first Ancient Bone (${c}/10)</div>`;
   } else {
     const from = BONE_TIERS[goalTier], to = BONE_TIERS[goalTier+1];
     const c = state[from.key]||0;
@@ -1779,34 +1836,45 @@ function boneForgeHTML() {
 function marketCardHTML() {
   const price = marketPrice(), trend = marketTrend();
   const offer = offerActive();
+  const sellBoneRate = marketSellBoneRate(price);
+  const availMeat = Math.max(0, Math.floor(state.meat || 0));
+  const availBones = Math.max(0, Math.floor(state.bones || 0));
   let offerHTML = "";
   if (offer) {
     const oPrice = Math.round(price * offer.rate);
     offerHTML = `<div class="offer-banner">
-      <div class="offer-info"><div class="offer-name">🔥 HOT OFFER — sell at ${oPrice} 🥩/chip</div>
-      <div class="offer-sub">better rate than usual</div></div>
+      <div class="offer-info"><div class="offer-name">🔥 HOT OFFER — sell meat at ${oPrice} 🥩/bone</div>
+      <div class="offer-sub">better meat-to-bone rate than usual</div></div>
       <div class="offer-timer" id="offerTime">${fmtTime(offer.expires-Date.now())}</div>
     </div>`;
   }
+  const canSell1K = availMeat >= price && Math.floor(1000 / price) >= 1;
+  const canSell10K = availMeat >= price && Math.floor(10000 / price) >= 1;
+  const canSell100K = availMeat >= price && Math.floor(100000 / price) >= 1;
+  const canBone1 = availBones >= 1;
+  const canBone10 = availBones >= 10;
   return `<div class="card">
     <div class="card-title-blue">📈 Market — trade meat ↔ bones</div>
+    <div class="card-sub">You have <b>${fmt(availMeat)} 🥩</b> and <b>${fmt(availBones)} 🦴</b>. Selling bones gives you <b>Meat (🥩)</b>; selling meat gives you <b>Bones (🦴)</b>.</div>
     ${offerHTML}
     <div class="market-row">
-      <div><div style="font-size:12px;font-weight:700">Sell meat → chips</div>
-      <div style="font-size:10px;color:var(--dim)">base rate (chips per 100 🥩)</div></div>
-      <div style="text-align:right"><div class="market-price">${(100/price).toFixed(2)} 🦴</div>
-      <div class="market-trend ${trend>=0?"up":"down"}">${trend>=0?"▲":"▼"} ${price} 🥩/chip</div></div>
+      <div><div style="font-size:12px;font-weight:700">Sell Bones → Get Meat (🥩)</div>
+      <div style="font-size:10px;color:var(--dim)">Spend 🦴 bones to receive +${fmt(sellBoneRate)} 🥩 per bone</div></div>
+      <div style="text-align:right"><div class="market-price">+${fmt(sellBoneRate)} 🥩 / 🦴</div>
+      <div style="font-size:10px;color:var(--green);font-weight:700">Gives Meat</div></div>
     </div>
     <div class="market-row">
-      <div><div style="font-size:12px;font-weight:700">Buy chips → meat</div><div style="font-size:10px;color:var(--dim)">1.5× penalty (spend chips)</div></div>
-      <div style="text-align:right"><div class="market-price">${Math.round(price*1.5)} 🥩/chip</div></div>
+      <div><div style="font-size:12px;font-weight:700">Sell Meat → Get Bones (🦴)</div>
+      <div style="font-size:10px;color:var(--dim)">Spend 🥩 meat to receive bones (${(1000/price).toFixed(2)} 🦴 per 1,000 🥩)</div></div>
+      <div style="text-align:right"><div class="market-price">${(1000/price).toFixed(2)} 🦴 / 1K 🥩</div>
+      <div class="market-trend ${trend>=0?"up":"down"}">${trend>=0?"▲":"▼"} ${price} 🥩/bone</div></div>
     </div>
     <div class="timer-actions" style="margin-top:8px">
-      <button class="tbtn" onclick="marketSell(1000)">Sell 1K 🥩</button>
-      <button class="tbtn" onclick="marketSell(10000)">Sell 10K 🥩</button>
-      <button class="tbtn" onclick="marketSell(100000)">Sell 100K 🥩</button>
-      <button class="tbtn" onclick="marketBuy(1)">Buy 1 🦴</button>
-      <button class="tbtn" onclick="marketBuy(10)">Buy 10 🦴</button>
+      <button class="tbtn" onclick="marketSell(1000)" ${canSell1K?"":"disabled"}>Sell 1K 🥩 → 🦴</button>
+      <button class="tbtn" onclick="marketSell(10000)" ${canSell10K?"":"disabled"}>Sell 10K 🥩 → 🦴</button>
+      <button class="tbtn" onclick="marketSell(100000)" ${canSell100K?"":"disabled"}>Sell 100K 🥩 → 🦴</button>
+      <button class="tbtn primary" onclick="marketBuy(1)" ${canBone1?"":"disabled"}>Sell 1 🦴 → +${fmt(sellBoneRate)} 🥩</button>
+      <button class="tbtn primary" onclick="marketBuy(10)" ${canBone10?"":"disabled"}>Sell 10 🦴 → +${fmt(sellBoneRate * 10)} 🥩</button>
     </div>
   </div>`;
 }
@@ -1815,8 +1883,8 @@ function marketCardHTML() {
 function getBonesHTML() {
   return `
     <div class="card">
-      <div class="card-title"><span>🦴 Bone Tiers</span><span style="font-size:10px;color:var(--dim)">the deep currency · craft 10 → 1</span></div>
-      <div style="font-size:11px;color:var(--dim);line-height:1.6;margin-bottom:10px">Hunts drop <b style="color:var(--bone)">chips</b>. Craft up the ladder (10 → 1) to earn rarer bones. Spend <b>Bones</b> in the Forge, and trade meat ↔ chips at the Market. Rare <b style="color:var(--gold)">Gilded</b> bones are a jackpot bonus.</div>
+      <div class="card-title"><span>🦴 Bone Tiers</span><span style="font-size:10px;color:var(--dim)">the deep currency · bulk convert 10:1</span></div>
+      <div style="font-size:11px;color:var(--dim);line-height:1.6;margin-bottom:10px">Hunts drop <b style="color:var(--bone)">Bones</b>. Convert all available stacks up the ladder (10:1) to earn rarer bones. Spend <b>Bones</b> in the Forge, or sell <b>Bones</b> at the Market to get <b>Meat (🥩)</b> (and trade meat for bones). Rare <b style="color:var(--gold)">Gilded</b> bones are a jackpot bonus.</div>
     </div>
     <div class="bone-hud-grid">
       ${BONE_TIERS.map((t,i)=>{
@@ -1824,7 +1892,7 @@ function getBonesHTML() {
         return `<div class="bone-chip">
           <div class="bone-chip-emoji">${t.emoji}</div>
           <div class="bone-chip-body"><div class="bone-chip-label">${t.name}</div><div class="bone-chip-val">${fmt(state[t.key]||0)}</div></div>
-          ${i<BONE_TIERS.length-1?`<button class="craft-btn" onclick="doCraft(${i})" ${canCraft?'':'disabled'}>10→1</button>`:''}
+          ${i<BONE_TIERS.length-1?`<button class="craft-btn" onclick="doCraft(${i})" ${canCraft?'':'disabled'}>${canCraft ? `All → +${fmt(Math.floor((state[t.key]||0)/10))}` : '10→1'}</button>`:''}
         </div>`;
       }).join("")}
       <div class="bone-chip gilded">
@@ -1900,7 +1968,8 @@ function getHuntHTML() {
   // expedition slots
   let expHTML = "";
   const usedExp = activeExpeditions();
-  const slots = state.expeditionSlots;
+  const slots = Math.max(1, Math.min(4, Math.floor(Number(state.expeditionSlots) || 1)));
+  state.expeditionSlots = slots;
   let slotsPills = "";
   for (let i=0;i<slots;i++) slotsPills += `<span class="slot-pill ${i<usedExp.length?"used":"free"}">${i<usedExp.length?"⛺ Active":"🕳️ Free"}</span>`;
   let expList = "";
@@ -1913,7 +1982,7 @@ function getHuntHTML() {
         <div class="timer-name">${ez.icon} ${ez.name}</div>
         <div class="timer-time ${done?"ready":""}" id="expTime_${e.id}">${done?"READY":fmtTime(e.endTs-Date.now())}</div>
       </div>
-      <div class="timer-reward">→ ${fmt(rw.meat)} 🥩 · +${rw.chips} 🦴</div>
+      <div class="timer-reward">→ ${fmt(rw.meat)} 🥩 · +${rw.bones} 🦴</div>
       <div class="timer-bar"><div class="timer-bar-fill ${done?"done":""}" id="expBar_${e.id}" style="width:${done?100:Math.min(100,((Date.now()-e.startTs)/(e.endTs-e.startTs))*100)}%"></div></div>
       <div class="timer-actions">
         ${done?`<button class="tbtn gold" onclick="claimExpedition('${e.id}')">🎁 CLAIM</button>`:"<span style='font-size:11px;color:var(--dim)'>Hunting…</span>"}
@@ -1926,7 +1995,7 @@ function getHuntHTML() {
     <div class="slot-row">${slotsPills}</div>
     ${expList}
     <div class="timer-actions" style="margin-top:4px">${startOptions}</div>
-    ${slots<4?`<div class="timer-actions" style="margin-top:6px"><button class="tbtn" onclick="buyExpeditionSlot()">➕ Buy slot (${slots*12} 🦴)</button></div>`:'<div style="font-size:10px;color:var(--green);margin-top:6px">All expedition slots unlocked ✓</div>'}
+    ${slots<4?`<div class="timer-actions" style="margin-top:6px"><button type="button" class="tbtn ${(Number(state.bones)||0)>=slots*12?'primary':''}" onclick="buyExpeditionSlot()" ${(Number(state.bones)||0)>=slots*12?'':'style="opacity:.6"'}>➕ Buy slot (${slots+1}/4) · ${slots*12} 🦴</button></div>`:'<div style="font-size:10px;color:var(--green);margin-top:6px">All expedition slots unlocked (4/4) ✓</div>'}
   </div>`;
 
   // Apex Boss (timed dispatch)
@@ -1938,13 +2007,13 @@ function getHuntHTML() {
       <div class="card-title"><span>👑 Apex Boss — ${BOSSES[ab.zone].name}</span><span class="timer-time ${done?"ready":""}" id="abTime">${done?"READY":fmtTime(ab.endTs-Date.now())}</span></div>
       <div class="timer-reward">Dispatched to ${ZONES[ab.zone].name} · ${BOSSES[ab.zone].title}</div>
       <div class="timer-bar"><div class="timer-bar-fill ${done?"done":""}" id="abBar" style="width:${done?100:Math.min(100,((Date.now()-ab.startTs)/(ab.endTs-ab.startTs))*100)}%"></div></div>
-      ${done?`<div class="timer-actions"><button class="tbtn gold" onclick="claimApexBoss()">🎁 CLAIM · +${fmt(ab.rewardMeat)} 🥩 +${ab.rewardBone} 🦴 +${ab.rewardChip} chips</button></div>`
+      ${done?`<div class="timer-actions"><button class="tbtn gold" onclick="claimApexBoss()">🎁 CLAIM · +${fmt(ab.rewardMeat)} 🥩 +${ab.rewardBone} 🦴</button></div>`
            :`<div style="font-size:11px;color:var(--dim)">Your dino is fighting the Apex Boss…</div>`}
     </div>`;
   } else {
     abHTML = `<div class="card">
       <div class="card-title"><span>👑 Apex Boss</span><span style="font-size:10px;color:var(--dim)">timed dispatch · big bone payout</span></div>
-      <div style="font-size:11px;color:var(--dim);margin-bottom:8px">Send your dino to fight a scaled Apex Boss in ${ZONES[state.selectedZone].name}. Takes ~${30+state.selectedZone*12} min, then claim a large meat + bone + chip reward.</div>
+      <div style="font-size:11px;color:var(--dim);margin-bottom:8px">Send your dino to fight a scaled Apex Boss in ${ZONES[state.selectedZone].name}. Takes ~${30+state.selectedZone*12} min, then claim a large meat + bone reward.</div>
       <div class="timer-actions"><button class="tbtn primary" onclick="dispatchApexBoss()">👑 DISPATCH APEX BOSS</button></div>
     </div>`;
   }
@@ -1977,7 +2046,7 @@ function getHuntHTML() {
       <div class="currency-card"><div class="currency-icon">🦴</div>
         <div class="currency-info"><div class="currency-label">BONES</div>
         <div class="currency-val" id="hudBones">${fmt(state.bones)}</div>
-        <div class="currency-rate">${fmt(state.chips)} chips</div></div></div>
+        <div class="currency-rate">${fmt(state.ancient)} ancient</div></div></div>
       <div class="currency-card"><div class="currency-icon">⭐</div>
         <div class="currency-info"><div class="currency-label">ACH</div>
         <div class="currency-val" id="hudAch">${state.achievements.length}/${ACHIEVEMENTS.length}</div></div></div>
@@ -2064,31 +2133,46 @@ function getEvoHTML() {
   // ── dino list ──
   let dinoHTML = "";
   for (const d of DINOS) {
-    let cls="", actionHTML="";
-    const unlocked = d.trans ? transcendentUnlocked(d.id) : true;
-    if (d.id === state.dinoLevel) { cls="current"; actionHTML=`<span class="dino-row-check">✓</span>`; }
-    else if (d.id === state.dinoLevel+1) {
-      if (d.trans && !unlocked) {
-        cls="endgame";
-        const boneIcon = d.unlockBone==="mythic"?"🌌":"⚱️";
-        const boneName = d.unlockBone==="mythic"?"Mythic":"Ancient";
-        actionHTML=`<div class="dino-row-lock"><span class="lock-label">UNLOCK</span><span class="lock-req">🔒 ${d.unlockCost} ${boneIcon} ${boneName}</span></div>`;
-      } else {
-        const can = state.meat >= d.cost;
-        cls = can ? "next" : "locked";
-        actionHTML=`<span class="dino-row-action">${fmt(d.cost)} 🥩</span>`;
-      }
+    if (d.id === 10) {
+      dinoHTML += `<div class="dino-divider">⏳ Transcendent Endgame</div>`;
     }
-    else if (d.id < state.dinoLevel) { cls="past"; actionHTML=`<span class="dino-row-check" style="opacity:.4">✓</span>`; }
-    else if (d.trans) {
-      cls="endgame";
+    let cls="", actionHTML="", clickAttr="";
+    const unlocked = d.trans ? transcendentUnlocked(d.id) : true;
+    const canUnlockTrans = d.trans && !unlocked && (state[d.unlockBone]||0) >= d.unlockCost;
+    if (d.id === state.dinoLevel) {
+      cls = "current";
+      actionHTML = `<span class="dino-row-check">✓</span>`;
+    } else if (d.id < state.dinoLevel) {
+      cls = "past";
+      actionHTML = `<span class="dino-row-check" style="opacity:.4">✓</span>`;
+    } else if (d.trans && !unlocked) {
       const boneIcon = d.unlockBone==="mythic"?"🌌":"⚱️";
       const boneName = d.unlockBone==="mythic"?"Mythic":"Ancient";
-      actionHTML=`<div class="dino-row-lock"><span class="lock-label">UNLOCK</span><span class="lock-req">🔒 ${d.unlockCost} ${boneIcon} ${boneName}</span></div>`;
+      const have = state[d.unlockBone]||0;
+      cls = `endgame ${canUnlockTrans ? "can-unlock" : "locked-tier"}`;
+      if (canUnlockTrans) clickAttr = `onclick="unlockTranscendent(${d.id})"`;
+      actionHTML = `<div class="dino-row-lock">
+        <span class="lock-label">${canUnlockTrans ? "TAP TO UNLOCK" : `UNLOCK (${have}/${d.unlockCost})`}</span>
+        <span class="lock-req">${canUnlockTrans ? "🔓" : "🔒"} ${d.unlockCost} ${boneIcon} ${boneName}</span>
+        <span class="lock-meat">Then ${fmt(d.cost)} 🥩</span>
+      </div>`;
+    } else if (d.id === state.dinoLevel+1) {
+      const can = state.meat >= d.cost;
+      cls = can ? "next" : "locked";
+      if (can) clickAttr = `onclick="evolveDino()"`;
+      actionHTML = `<span class="dino-row-action">${fmt(d.cost)} 🥩</span>`;
+    } else if (d.trans && unlocked) {
+      cls = "locked";
+      actionHTML = `<div class="dino-row-lock" style="display:flex;flex-direction:column;align-items:flex-end;gap:1px">
+        <span style="font-size:8px;color:var(--green);font-weight:800;letter-spacing:.5px">UNLOCKED ✓</span>
+        <span class="dino-row-action">${fmt(d.cost)} 🥩</span>
+      </div>`;
+    } else {
+      cls = "locked";
+      actionHTML = `<span class="dino-row-action" style="opacity:.3">🔒</span>`;
     }
-    else { cls="locked"; actionHTML=`<span class="dino-row-action" style="opacity:.3">🔒</span>`; }
     const transBadge = d.trans ? '<span class="endgame-badge">ENDGAME</span>' : "";
-    dinoHTML += `<div class="dino-row ${cls} ${d.trans?"trans":""}" ${cls==="next"?`onclick="evolveDino()"`:(d.trans&&!unlocked?`onclick="unlockTranscendent(${d.id})`:"")}>
+    dinoHTML += `<div class="dino-row ${cls} ${d.trans?"trans":""}" ${clickAttr}>
       <div class="dino-row-emoji">${d.emoji}</div>
       <div class="dino-row-info">
         <div class="dino-row-name">${d.name} ${transBadge}</div>
@@ -2163,7 +2247,7 @@ function getEvoHTML() {
       <div class="mastery-emoji">${z.icon}</div>
       <div class="mastery-info">
         <div class="mastery-name">${z.name}</div>
-        <div class="mastery-lvl">Lv ${total} · +${total*2}% meat · +${total*5}% chips here ${base<MASTERY_MAX?`· ${Math.min(state.zoneHunts[z.id]||0,need)}/${need} hunts to Lv${base+1}`:""}</div>
+        <div class="mastery-lvl">Lv ${total} · +${total*2}% meat · +${total*5}% bones here ${base<MASTERY_MAX?`· ${Math.min(state.zoneHunts[z.id]||0,need)}/${need} hunts to Lv${base+1}`:""}</div>
         <div class="mastery-bar"><div class="mastery-fill" style="width:${Math.min(100,(state.zoneHunts[z.id]||0)/need*100)}%"></div></div>
       </div>
       <button class="mastery-btn" onclick="buyMastery(${z.id})" ${maxed?"disabled":(state.bones>=cost?"":"disabled")}>${maxed?"MAX":"+"} ${maxed?"":cost+" 🦴"}</button>
@@ -2178,7 +2262,7 @@ function getEvoHTML() {
       <div class="comp-emoji">${c.emoji}</div>
       <div class="comp-name">${c.name}</div>
       <div class="comp-fx">${c.fx}</div>
-      ${owned?'<div class="comp-cost" style="color:var(--green)">RECRUITED ✓</div>':`<div class="comp-cost" style="${canAffordBone(c.cost)?"":"opacity:.5"}">${c.n} ${boneEmoji(c.k)} ${boneName(c.k)}</div>`}
+      ${owned?'<div class="comp-cost" style="color:var(--green)">RECRUITED ✓</div>':`<div class="comp-cost" style="${canAffordBone(c.cost)?"":"opacity:.5"}">${c.cost.n} ${boneEmoji(c.cost.k)} ${boneName(c.cost.k)}</div>`}
     </div>`;
   }
 
@@ -2189,7 +2273,7 @@ function getEvoHTML() {
         <div class="currency-rate">+${fmt(currentMeatPerSec())}/s</div></div></div>
       <div class="currency-card"><div class="currency-icon">🦴</div>
         <div class="currency-info"><div class="currency-label">BONES</div><div class="currency-val">${fmt(state.bones)}</div>
-        <div class="currency-rate">${fmt(state.chips)} chips · ${fmt(state.shards)} shards</div></div></div>
+        <div class="currency-rate">${fmt(state.ancient)} ancient · ${fmt(state.mythic)} mythic</div></div></div>
     </div>
 
     <div class="evo-section">
@@ -2219,8 +2303,8 @@ function getEvoHTML() {
     </div>
   `;
 }
-function boneEmoji(k){ return k==="chips"?"🦴":k==="shards"?"🦴":k==="bones"?"🦴":k==="ancient"?"⚱️":k==="mythic"?"🌌":k==="gilded"?"✨":"🦴"; }
-function boneName(k){ return k==="chips"?"Chips":k==="shards"?"Shards":k==="bones"?"Bones":k==="ancient"?"Ancient":k==="mythic"?"Mythic":"Gilded"; }
+function boneEmoji(k){ return k==="bones"?"🦴":k==="ancient"?"⚱️":k==="mythic"?"🌌":k==="gilded"?"✨":"🦴"; }
+function boneName(k){ return k==="bones"?"Bones":k==="ancient"?"Ancient":k==="mythic"?"Mythic":"Gilded"; }
 
 // ── Stats Page ──
 function getStatsHTML() {
@@ -2249,7 +2333,8 @@ function getStatsHTML() {
     <div class="stat-row"><span class="stat-label">Roar Bonus / Duration</span><span class="stat-value">+${Math.round((getRoarBonus()-1)*100)}% / ${(getRoarDuration()/1000).toFixed(0)}s</span></div>
     <div class="stat-row"><span class="stat-label">Rally Shave / Tap</span><span class="stat-value orange">−${getRallyShave().toFixed(1)}s</span></div>
     <div class="stat-row"><span class="stat-label">Season</span><span class="stat-value">${season.emoji} ${season.name} (${season.fx})</span></div>
-    <div class="stat-row"><span class="stat-label">Chip Drop Rate</span><span class="stat-value bone">${(chipDropRate(state.selectedZone)*100).toFixed(0)}%</span></div>`;
+    <div class="stat-row"><span class="stat-label">Bone Drop Rate</span><span class="stat-value bone">${(boneDropRate(state.selectedZone)*100).toFixed(0)}%</span></div>
+    <div class="stat-row"><span class="stat-label">Extra Bones (Gear)</span><span class="stat-value bone">+${((getBoneBonus()-1)*100).toFixed(0)}%</span></div>`;
 
   // lifetime
   let lifeHTML = `
@@ -2259,8 +2344,8 @@ function getStatsHTML() {
     <div class="stat-row"><span class="stat-label">Total Roars</span><span class="stat-value">${fmt(state.totalRoars)}</span></div>
     <div class="stat-row"><span class="stat-label">Fastest Hunt</span><span class="stat-value green">${state.fastestHunt<9999?state.fastestHunt.toFixed(2)+"s":"—"}</span></div>
     <div class="stat-row"><span class="stat-label">Bosses Defeated</span><span class="stat-value orange">${Object.values(state.bossesDefeated||{}).reduce((a,b)=>a+b,0)}</span></div>
-    <div class="stat-row"><span class="stat-label">Total Chips</span><span class="stat-value bone">${fmt(state.totalChips)}</span></div>
-    <div class="stat-row"><span class="stat-label">Total Bones (crafted)</span><span class="stat-value bone">${fmt(state.craftedBones)}</span></div>
+    <div class="stat-row"><span class="stat-label">Total Bones Earned</span><span class="stat-value bone">${fmt(state.totalBones)}</span></div>
+    <div class="stat-row"><span class="stat-label">Ancient / Mythic Crafted</span><span class="stat-value bone">${fmt(state.craftedAncient)} / ${fmt(state.craftedMythic)}</span></div>
     <div class="stat-row"><span class="stat-label">Gilded Bones</span><span class="stat-value">${fmt(state.totalGilded)}</span></div>
     <div class="stat-row"><span class="stat-label">Apex Resets</span><span class="stat-value orange">${state.apexResets}</span></div>`;
 
@@ -2269,7 +2354,7 @@ function getStatsHTML() {
     <div class="streak-flame">🔥</div>
     <div class="streak-info">
       <div class="streak-label">Day ${state.streak} streak ${state.streak>=3?"· BONUS +"+Math.min(20,state.streak)+"% meat":""}</div>
-      <div class="streak-sub">Best ${state.bestStreak} · returns daily for meat + chips · don't miss a day!</div>
+      <div class="streak-sub">Best ${state.bestStreak} · returns daily for meat + bones · don't miss a day!</div>
     </div>
   </div>`;
 
@@ -2636,31 +2721,52 @@ function switchPage(page) {
 // ═══════════════════════════════════════════════
 //  PARTICLES / TOAST
 // ═══════════════════════════════════════════════
-const MEAT_EMOJI = ["🥩","🍖","🦴"];
-function spawnParticles(label, crit, heatBonusPct) {
+const MEAT_EMOJI = ["🥩","🍖"];
+function spawnParticles(loot, crit, heatBonusPct) {
   const btn = document.getElementById("huntNowBtn") || document.querySelector(".hunt-active");
   if (!btn) return;
   const rect = btn.getBoundingClientRect();
   const cx = rect.left + rect.width/2, cy = rect.top + rect.height/2;
-  for (let i=0;i<4;i++) {
+  const isObj = loot && typeof loot === "object";
+  const hasBones = isObj && loot.bones > 0;
+  const hasGilded = isObj && loot.gilded;
+
+  // Build particle pool strictly matching the actual loot received
+  const pool = ["🥩", "🍖", "🥩"];
+  if (hasBones) {
+    const boneCount = Math.min(3, loot.bones);
+    for (let b = 0; b < boneCount; b++) pool.push("🦴");
+  }
+  if (hasGilded) pool.push("✨", "✨");
+
+  const totalParticles = Math.min(7, 3 + (hasBones ? Math.min(2, loot.bones) : 0) + (hasGilded ? 2 : 0));
+  for (let i = 0; i < totalParticles; i++) {
     const p = document.createElement("div");
     p.className = "particle";
-    p.innerHTML = MEAT_EMOJI[Math.floor(Math.random()*MEAT_EMOJI.length)];
-    p.style.left = (cx+(Math.random()-.5)*100)+"px";
-    p.style.top = (cy+(Math.random()-.5)*40)+"px";
-    p.style.animationDelay = (Math.random()*.1)+"s";
+    p.innerHTML = pool[i % pool.length];
+    p.style.left = (cx + (Math.random() - .5) * 100) + "px";
+    p.style.top = (cy + (Math.random() - .5) * 40) + "px";
+    p.style.animationDelay = (Math.random() * .12) + "s";
     document.body.appendChild(p);
-    setTimeout(()=>p.remove(),1100);
+    setTimeout(() => p.remove(), 1100);
   }
-  if (label) {
+  if (loot) {
     const t = document.createElement("div");
-    t.className = "loot-text"+(crit?" crit":"");
-    let body = "+"+label+" meat";
+    t.className = "loot-text" + (crit ? " crit" : "");
+    let body = "";
+    if (isObj) {
+      body = `+${loot.meat} 🥩`;
+      if (hasBones) body += `  +${loot.bones} 🦴`;
+      if (hasGilded) body += `  +1 ✨`;
+    } else {
+      body = "+" + loot + " meat";
+    }
     if (heatBonusPct) body += `  <span class="loot-heat">🔥 +${heatBonusPct}% heat</span>`;
     t.innerHTML = body;
-    t.style.left = cx+"px"; t.style.top = (cy-12)+"px";
+    t.style.left = cx + "px";
+    t.style.top = (cy - 12) + "px";
     document.body.appendChild(t);
-    setTimeout(()=>t.remove(),1900);
+    setTimeout(() => t.remove(), 1900);
   }
 }
 function spawnTapFlame() {
@@ -2736,6 +2842,7 @@ function tick() {
   // Heat decay
   if (state.heat > 0) state.heat = Math.max(0, state.heat - HEAT_DECAY_PER_SEC*(delta/1000));
 
+  clampCurrencies();
   // Market fluctuation + offers
   tickMarket(now);
 
