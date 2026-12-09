@@ -1247,17 +1247,71 @@ function gearCost(slotId) { const s = GEAR_SLOTS[slotId]; return Math.floor(s.ba
 
 function doApexReset() {
   if (!canResetForApex()) return;
-  if (!confirm("Reset for 1 Apex Point?\n\nYou'll lose meat, dinos, gear, bones & zone progress.\nApex Points, Skills & Achievements are kept.")) return;
+  if (!confirm("Reset for 1 Apex Point?\n\nYou'll lose meat, dinos, gear, bones & zone progress.\nApex Points, Skills, Achievements & Lifetime Stats are kept.")) return;
   state.apexPoints++; state.apexResets++;
   const keepApex = state.apexPoints, keepSkills = {...state.skills},
         keepAch = [...state.achievements], keepResets = state.apexResets,
         keepTitles = [...state.titles], keepActiveTitle = state.activeTitle,
-        keepCodex = [...state.codexUnlocked];
+        keepCodex = [...state.codexUnlocked],
+        // Lifetime stats & persistent user prefs
+        keepTotalMeat = state.totalMeat,
+        keepTotalHunts = state.totalHunts,
+        keepTotalCrits = state.totalCrits,
+        keepTotalRoars = state.totalRoars,
+        keepFastestHunt = state.fastestHunt,
+        keepBossesDefeated = {...state.bossesDefeated},
+        keepBossPerfects = state.bossPerfects,
+        keepBossSmashes = state.bossSmashes,
+        keepBossDodges = state.bossDodges,
+        keepBossHitsTaken = state.bossHitsTaken,
+        keepBossFights = state.bossFights,
+        keepTotalBones = state.totalBones,
+        keepCraftedBones = state.craftedBones,
+        keepCraftedAncient = state.craftedAncient,
+        keepCraftedMythic = state.craftedMythic,
+        keepTotalGilded = state.totalGilded,
+        keepExpeditionsClaimed = state.expeditionsClaimed,
+        keepTerritoryClaims = state.territoryClaims,
+        keepEggsHatched = state.eggsHatched,
+        keepApexBossWins = state.apexBossWins,
+        keepStreak = state.streak,
+        keepBestStreak = state.bestStreak,
+        keepLastDailyClaim = state.lastDailyClaim,
+        keepTradesMade = state.tradesMade,
+        keepSettings = {...state.settings},
+        keepSfxMuted = state.sfxMuted;
   state = defaultState();
   state.apexPoints = keepApex; state.skills = keepSkills;
   state.achievements = keepAch; state.apexResets = keepResets;
   state.titles = keepTitles; state.activeTitle = keepActiveTitle;
   state.codexUnlocked = keepCodex;
+  // Restore lifetime stats & persistent user prefs
+  state.totalMeat = keepTotalMeat;
+  state.totalHunts = keepTotalHunts;
+  state.totalCrits = keepTotalCrits;
+  state.totalRoars = keepTotalRoars;
+  state.fastestHunt = keepFastestHunt;
+  state.bossesDefeated = keepBossesDefeated;
+  state.bossPerfects = keepBossPerfects;
+  state.bossSmashes = keepBossSmashes;
+  state.bossDodges = keepBossDodges;
+  state.bossHitsTaken = keepBossHitsTaken;
+  state.bossFights = keepBossFights;
+  state.totalBones = keepTotalBones;
+  state.craftedBones = keepCraftedBones;
+  state.craftedAncient = keepCraftedAncient;
+  state.craftedMythic = keepCraftedMythic;
+  state.totalGilded = keepTotalGilded;
+  state.expeditionsClaimed = keepExpeditionsClaimed;
+  state.territoryClaims = keepTerritoryClaims;
+  state.eggsHatched = keepEggsHatched;
+  state.apexBossWins = keepApexBossWins;
+  state.streak = keepStreak;
+  state.bestStreak = keepBestStreak;
+  state.lastDailyClaim = keepLastDailyClaim;
+  state.tradesMade = keepTradesMade;
+  state.settings = keepSettings;
+  state.sfxMuted = keepSfxMuted;
   state.lastLoginTs = Date.now(); state.lastSeenTs = Date.now();
   const innateArmor = skillLevel(3);
   if (innateArmor > 0) for (let i=0;i<GEAR_SLOTS.length;i++) state.gear[i] = innateArmor;
@@ -1827,7 +1881,7 @@ function boneForgeHTML() {
       ${goalHTML}
     </div>
     <div class="card">
-      <div class="card-title"><span>⚒️ Bone Forge</span><span style="font-size:10px;color:var(--dim)">spend Bones for permanent power</span></div>
+      <div class="card-title"><span>⚒️ Bone Forge</span><span style="font-size:10px;color:var(--dim)">spend bones for power this run</span></div>
       <div class="forge-grid">${forgeHTML}</div>
     </div>`;
 }
