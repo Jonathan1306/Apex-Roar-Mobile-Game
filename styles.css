@@ -445,6 +445,13 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .bd-row.well .bd-name,.bd-row.well .bd-meta{color:#c4b0ff;}
 .bd-row.bank{border-color:rgba(52,211,153,.5);border-left-color:#34d399;background:linear-gradient(135deg,rgba(52,211,153,.14),rgba(52,211,153,.04));}
 .bd-row.bank .bd-name,.bd-row.bank .bd-meta{color:#7fe3c0;}
+/* PERMANENT WELL GRANTS (until reset) — CROWN OF THE GODS / CONSTELLATION /
+   EDGE OF THE COIN / BET RAISER: the well-violet base + a gold sheen, so
+   "yours until reset" reads at a glance. These rows ALWAYS sit at the BOTTOM
+   of the tray list (collectActiveBuffs section 6). */
+.bd-row.perm{border-left-width:4px;border-left-color:var(--gold);box-shadow:inset 0 0 14px rgba(var(--gold-rgb),.12);}
+.bd-row.perm .bd-name{color:var(--gold2);}
+.bd-row.perm .bd-src{color:var(--gold2);border-color:rgba(var(--gold-rgb),.5);}
 /* EMPTY STATE — 0 active effects: a friendly nudge to the shop instead of a
    blank box. Only visible while nothing is active; the rows replace it the
    moment any buff goes live (and it returns when the last one expires). */
@@ -2143,6 +2150,27 @@ button.hm-toggle{width:100%;border:none;background:transparent;cursor:pointer;co
 .hm-desc{font-size:10.5px;color:var(--dim);font-weight:600;line-height:1.5;}
 .sym-more{font-size:9px;font-weight:800;color:var(--dim);align-self:center;margin-left:2px;}
 
+/* Help tab GAME RULE GROUPS — the SLOTS / FLOWER GARDEN / DUEL ARENA dropdown
+   menus that wrap each game's help cards. Groups start collapsed and the inner
+   cards keep their own dropdowns, so the help tab stays compact on mobile. */
+.help-group{
+  border-radius:14px;padding:10px;margin-bottom:12px;
+  background:rgba(var(--gold-rgb),.05);border:1.5px solid var(--line);
+  display:flex;flex-direction:column;gap:8px;
+}
+.help-group .hg-head{
+  display:flex;align-items:center;gap:8px;width:100%;flex-wrap:wrap;
+  border:none;background:transparent;cursor:pointer;color:inherit;text-align:left;
+  padding:4px 2px;font-family:'Cinzel',serif;font-size:16px;font-weight:900;letter-spacing:.1em;
+  -webkit-tap-highlight-color:transparent;
+}
+.help-group .hg-ico{font-size:18px;}
+.help-group .hg-tag{font-size:8px;font-weight:800;letter-spacing:.1em;color:var(--dim);background:var(--bg2);border:1px solid var(--line);padding:2.5px 7px;border-radius:6px;}
+.help-group .hg-caret{margin-left:auto;font-size:14px;color:var(--dim);transition:transform .25s;}
+.help-group.open .hg-caret{transform:rotate(180deg);}
+.help-group .hg-body{display:flex;flex-direction:column;gap:10px;padding:4px 2px 2px;}
+.help-group .hg-body>*{margin-bottom:0;}
+
 /* ================= MACHINE ACCENT THEMING ================= */
 .machine{--accent:#f5c542; /* default; renderSlots() sets it per selected machine */}
 .machine.spinning .reel-frame{box-shadow:inset 0 8px 20px rgba(0,0,0,.7), 0 0 22px rgba(var(--gold-rgb),.45);}
@@ -2520,6 +2548,22 @@ button.hm-toggle{width:100%;border:none;background:transparent;cursor:pointer;co
 .upgrade-tag{color:var(--violet);}
 .boost-card.rarity-legendary .upgrade-tag{color:var(--gold2);}
 .boost-card.upgrade .bc-name{color:var(--text);}
+/* AUTO FAST / GARDEN FAST — the nameplate IS the visible ON/OFF switch (the
+   button + status text still work, but the card itself now reads the state):
+     ON  = full brightness, reads like an unpurchased upgrade (bright nameplate,
+           whole card lit to 1.0).
+     OFF = greyed out, reads like a maxed/purchased upgrade (dimmed nameplate,
+           whole card at the .maxed 0.62 opacity).
+   The owned gold border stays in BOTH states so you can still tell you own it;
+   only the nameplate brightness + card opacity carry the ON/OFF. */
+.boost-card.upgrade.fast-on{opacity:1;}
+.boost-card.upgrade.fast-on .bc-name{color:var(--text);opacity:1;filter:none;}
+.boost-card.upgrade.fast-off{opacity:.62;}
+.boost-card.upgrade.fast-off .bc-name{
+  color:var(--dim);
+  opacity:.72;
+  filter:grayscale(.55) saturate(.6);
+}
 /* LIFETIME zone badge (Zones tab) */
 .zc-badge.life{
   background:rgba(var(--gold-rgb),.14);color:var(--gold2);
@@ -3196,6 +3240,7 @@ body.low-detail .bl-gift{animation:none;filter:none;}
 }
 .well-offer-btn{background:linear-gradient(180deg,#f5c942,#d8b45a 55%,#a5813c);color:#241a08;box-shadow:0 3px 12px rgba(216,180,90,.35);}
 .well-offer-btn:disabled{filter:grayscale(.7) brightness(.6);box-shadow:none;cursor:not-allowed;}
+.well-chip:disabled,.well-slider:disabled,.well-input:disabled{opacity:.45;cursor:not-allowed;}
 .well-favor{margin-top:12px;}
 .well-favor-head{display:flex;justify-content:space-between;font-weight:900;font-size:11.5px;letter-spacing:.10em;color:#cdd6e6;}
 .well-favor-num{color:#ffd76a;}
@@ -3827,18 +3872,19 @@ body.low-detail .fg-plant.fg-shuffle{animation:none;}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   padding:4px 2px;
 }
-/* CUSTOM BET entry box — granular bet, sits right of the cap readout (MAX BET ⤴ lives in the top chip row) */
-.fg-cap-row .fg-bet-input{
+/* CUSTOM BET entry box — granular bet. Used by the garden + arena cap rows
+   (.fg-cap-row) AND the slots total-bet row (.bet-row): one shared style. */
+.fg-bet-input{
   flex:0 0 auto;width:82px;
   padding:8px 8px;border-radius:10px;
   background:var(--panel2);border:1.5px solid var(--line2);
   color:var(--text);font-size:13px;font-weight:800;text-align:center;
   -moz-appearance:textfield;
 }
-.fg-cap-row .fg-bet-input::-webkit-outer-spin-button,
-.fg-cap-row .fg-bet-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
-.fg-cap-row .fg-bet-input::placeholder{color:var(--dim2);font-size:9px;letter-spacing:.06em;}
-.fg-cap-row .fg-bet-input:focus{border-color:var(--gold);box-shadow:0 0 10px rgba(var(--gold-rgb),.25);outline:none;}
+.fg-bet-input::-webkit-outer-spin-button,
+.fg-bet-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.fg-bet-input::placeholder{color:var(--dim2);font-size:9px;letter-spacing:.06em;}
+.fg-bet-input:focus{border-color:var(--gold);box-shadow:0 0 10px rgba(var(--gold-rgb),.25);outline:none;}
 
 /* bet chips (1 / 1K / 10K / 100K / 1M) */
 .fg-bets{display:flex;gap:6px;}
@@ -3890,14 +3936,14 @@ body.low-detail .fg-plant.fg-shuffle{animation:none;}
 .fg-hands-note{font-size:9.5px;color:var(--dim2);line-height:1.4;}
 
 /* the PLANT button — the big green call to action.
-   #42: the font came down from 18px so the longest label ("🌱 PLANT · 1,000,000 XP")
-   holds ONE line in the mobile action row — with a fixed min-height + nowrap the
-   button keeps the SAME footprint in every state (PLANT at any bet, ⏩ SKIP,
-   NEED 1+ XP) instead of resizing as the label changes. */
+   #42 SUPERSEDED: the label once carried the XP bet ("🌱 PLANT · 1,000,000 XP"),
+   which is why the font was shrunk to 12px + a fixed min-height to hold one line.
+   The label is now WORDS ONLY ("🌱 PLANT"), so the button sits at the SAME size,
+   weight and spacing as the slots SPIN and the arena FIGHT buttons — the big call
+   of all three games now reads identically (green kept for the garden). */
 .plant-btn{
-  display:flex;align-items:center;justify-content:center;
-  padding:14px 12px;border-radius:14px;min-height:50px;white-space:nowrap;
-  font-family:'Cinzel',serif;font-size:12px;font-weight:900;letter-spacing:.12em;
+  flex:1 1 auto;min-width:0;padding:17px;border-radius:14px;
+  font-family:'Cinzel',serif;font-size:18px;font-weight:900;letter-spacing:.22em;
   color:#04140b;
   background:linear-gradient(180deg,#7cf0b0,var(--green) 55%,#1f9e5c);
   box-shadow:0 5px 0 #14703f, 0 10px 22px rgba(61,220,132,.35), inset 0 1px 0 rgba(255,255,255,.5);
@@ -3908,7 +3954,6 @@ body.low-detail .fg-plant.fg-shuffle{animation:none;}
 
 /* the ACTION row — AUTO (free auto-play, garden edition) + the big PLANT call */
 .fg-action-row{display:flex;gap:10px;align-items:stretch;}
-.fg-action-row .plant-btn{flex:1 1 auto;min-width:0;}
 .fg-auto-btn{
   flex:0 0 106px;padding:12px 10px;border-radius:14px;
   font-size:11.5px;font-weight:800;letter-spacing:.08em;line-height:1.25;text-align:center;
@@ -4085,7 +4130,6 @@ body.low-detail .duel-result-flash.show .drf-word{animation:drfFade 1.6s ease-ou
   font-size:10.5px;font-weight:600;line-height:1.55;color:var(--dim);
 }
 .duel-boss-info b{color:var(--text);font-weight:800;}
-.duel-boss-info .duel-skills{margin-top:3px;font-size:9.5px;letter-spacing:.03em;color:var(--dim2);}
 
 /* POWER + WIN CHANCE — the meta readout ("how to get stronger" lives here) */
 /* Bigger + taller on mobile (user request, three times) — and WRAP instead of clip:

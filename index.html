@@ -300,6 +300,7 @@
       <div class="pay-preview" id="pay-preview"></div>
       <div class="bet-row">
         <span class="bet-amount-label" id="bet-amount-label">TOTAL BET 50 XP · 5 lines × 10</span>
+        <input type="number" id="slot-total-bet-input" class="fg-bet-input" inputmode="numeric" min="1" step="1" placeholder="TOTAL BET" aria-label="Custom total bet (XP)" />
       </div>
       <div class="bet-meta">
         <span id="skill-xp-readout">Mining: 0 / 83 XP to next</span>
@@ -334,7 +335,7 @@
       <div class="fg-top-chips">
         <button class="zone-chip right fg-maxbet" id="duel-maxbet" type="button" title="Tap to set your stake to the max">
           <span class="zone-chip-label">MAX BET ⤴</span>
-          <span class="zone-chip-val" id="duel-maxbet-val">5,000 XP</span>
+          <span class="zone-chip-val" id="duel-maxbet-val">20,000 XP</span>
         </button>
       </div>
     </div>
@@ -376,7 +377,7 @@
     <div class="duel-bets" id="duel-bets"></div>
     <!-- ZONE cap + group-pool readout + CUSTOM STAKE entry (granular stakes) -->
     <div class="duel-cap-row fg-cap-row">
-      <span class="fg-cap" id="duel-cap">ZONE MAX 5,000 XP</span>
+      <span class="fg-cap" id="duel-cap">ZONE MAX 20,000 XP</span>
       <input type="number" id="duel-bet-input" class="fg-bet-input" inputmode="numeric" min="1" step="1" placeholder="STAKE XP" aria-label="Custom stake (XP)" />
     </div>
     <!-- FIGHT (the big call — becomes SPEED-UP while a bout runs) + ⚡ INSTANT
@@ -456,8 +457,8 @@
   <main id="tab-zones" class="tab hidden">
     <div class="zones-head">
       <div class="zones-title">THE FOUR ZONES</div>
-      <div class="zones-sub">Unlocked free at total-level breakpoints. Higher zones raise your base max bet — and your personal max bet is yours until you reset.</div>
-      <div class="zones-personal">💵 Your <b>personal max bet</b>: <span id="zone-personal-max">—</span> — tied to you, kept until you reset (even if you drop zones)</div>
+      <div class="zones-sub">Unlocked free at total-level breakpoints. Higher zones raise your base max bet — LIFETIME ZONE locks and MAX BET upgrades keep your ceiling until you reset.</div>
+      <div class="zones-personal">💵 Your <b>personal max bet</b>: <span id="zone-personal-max">—</span> — zone base + LIFETIME ZONE locks + MAX BET upgrades (until you reset)</div>
     </div>
     <div class="zone-list" id="zone-list"></div>
     <div class="zone-progress">
@@ -532,7 +533,7 @@
     </div>
 
     <div class="help-section">
-      <div class="hs-title">PAYTABLE</div>
+      <div class="hs-title">📜 GAME RULES</div>
       <div id="help-skill-note" class="help-skill-note"></div>
       <div id="help-paytable"></div>
     </div>
@@ -548,11 +549,6 @@
     </div>
 
     <div class="help-section">
-      <div class="hs-title">✨ BLESSING POOL (SHOP)</div>
-      <div class="help-note">Once in roughly 250 spins a ✨ lands on the reels — a pure GIFT on top of your spin, never the payout. Pick ONE of three random blessings drawn from your pool: the pool always includes the three free UNCOMMON gifts, and every RARE / EPIC / LEGENDARY you unlock in the Shop joins it too. An unlocked blessing <i>may</i> show up in the 3-choice window — it's a chance, not a guarantee. Gifts are timed (90s–3 min), one active at a time; on auto-spin you have 10 seconds to choose before it slips away.</div>
-    </div>
-
-    <div class="help-section">
       <div class="hs-title">HOW IT WORKS</div>
       <ul class="help-list">
         <li><b>Train slow</b> on the Train tab — it auto-trains while the tab is open and every tap adds 1 tick. Actions earn XP, coins, and materials.</li>
@@ -561,7 +557,7 @@
         <li><b>Zones</b> unlock free at total-level breakpoints. Higher zones raise your base max bet (up to 25,000 XP) — and your personal max bet is tied to YOU, never a zone.</li>
         <li><b>Shop</b> boosts are timed and stackable — buy the same boost again to extend its timer: better odds, fatter payouts, double loot, an XP shield, faster actions, and an XP surge. Active buffs cap at 1h; Night Shift (AFK training) stacks up to 8h.</li>
         <li><b>Daily bonus</b> — claim once a day in the Shop. Consecutive days build your streak: 100 🪙 per streak day, up to 500 🪙.</li>
-        <li><b>DOUBLE UP</b> — after any win, risk your net winnings on a fair coin toss: heads and they double (you can keep doubling, up to 5 in a row), tails and they're gone — your stake comes back. The coin is fair, so the house edge never changes. Auto-spin banks wins instantly.</li>
+        <li><b>DOUBLE UP</b> — after any win, risk your net winnings on a fair coin toss: heads and they double — keep doubling on every heads, there's no limit — tails and they're gone — your stake comes back. The coin is fair, so the house edge never changes. Auto-spin banks wins instantly.</li>
         <li><b>Pinwheel Bonus Feature</b> — land 3 🎁 gift symbols anywhere on the reels and the Pinwheel Bonus Feature spins: a 4-sided wheel, each side paying × your total bet. Each machine has its own wheel, and it's the machine's biggest single-payout feature. Tap the wheel (or anywhere on it) to spin, tap again to land it fast.</li>
         <li><b>Daily grind</b> — complete 50 training actions in a day (Train tab, AFK grind, and offline all count) to claim 150 🪙 in the Shop. Resets at midnight.</li>
         <li><b>Overnight training</b> — your last trained skill keeps grinding while you're away (welcome-back grant), at half speed / 2× the ticks, capped at 8h / 500 actions. It earns XP, items, and coins, so there's always a reason to check back the next day.</li>
@@ -819,7 +815,7 @@
       <div class="wc-name">—</div>
       <div class="wc-desc">—</div>
       <div class="wc-detail"></div>
-      <div id="well-shelf-note" class="wc-shelf-note hidden">WISH SHELF FULL — this active wish won\u2019t fit</div>
+      <div id="well-shelf-note" class="wc-shelf-note hidden">SHELF FULL — the gods will not hold another wish until a slot opens</div>
       <div class="wc-actions">
         <button id="well-gousenow" class="wc-go hidden" type="button">GO USE NOW ▸</button>
         <button id="well-crate-take" class="wc-take" type="button">TAKE IT</button>

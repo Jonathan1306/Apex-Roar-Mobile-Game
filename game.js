@@ -140,12 +140,13 @@ const CONFIG = {
     t5: { name: 'RADIANT',   accent: '#ff5d7d', accent2: '#ff93a9', deep: '#c22849' },
   },
   AUTO_SAVE_MS: 5000,
-  // Zone max bets — the base ceiling per zone for SLOTS + FLOWER GARDEN (the two
-  // single-skill games). The DUEL ARENA is the ONE exception and runs ×8 HIGHER
-  // (CONFIG.DUEL.ZONE_CAPS) because its bet splits across 7–8 skills (user ruling).
+  // Zone max bets — the SHARED base ceiling per zone for ALL THREE games. SLOTS +
+  // FLOWER GARDEN use it as-is (zone base + boosts); the DUEL ARENA is the ONE
+  // exception and runs ×8 HIGHER (duelCap() = base × 8 + boosts) because its bet
+  // splits across 7–8 skills (user ruling). zoneBaseCap() is the single source.
   // Pulled back one tier (the user's "slow it down" call): Red Bridge now 2,500
   // and the frontier, WILDARNAS (2278–2760), tops the table at 25,000. The
-  // ceiling is a floor, not a wall: MAX BET +5K upgrades and a player's
+  // ceiling is a floor, not a wall: MAX BET +1K upgrades (up to +5K total) and a player's
   // remembered peak can lift the personal ceiling above it.
   ZONE_MAX_BET: { redbridge: 2500, draynar: 5000, faladar: 10000, varrook: 15000, wildarnas: 25000 },
   // WILDARNAS FLOURISH: games played while you are IN the frontier pay +25% coins
@@ -227,7 +228,7 @@ const CONFIG = {
   LINE_OPTIONS: [1, 3, 5, 10, 16],      // active-payline choices (first N of PAYLINE_DEFS)
   BET_PER_LINE_OPTIONS: [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2000, 5000, 10000], // denomination choices
   // Top rungs reach the Wildarnas 25,000 base max bet EXACTLY (5 × 5000) and carry
-  // headroom for MAX BET +5K upgrades (5 × 10000 = 50,000). MAX BET picks the
+  // headroom for MAX BET +1K upgrades (+5,000 total). MAX BET picks the
   // biggest lines × denomination product that fits under your ceiling — every zone
   // base (2.5K/5K/10K/15K/25K) is now exactly reachable.
   // The 🎁 pinwheel pays `side × bet-per-line` (a fixed multiple of the
@@ -239,18 +240,22 @@ const CONFIG = {
   // --- UPGRADES (coin sinks; yours UNTIL RESET — a reset wipes them, like everything else) —
   // separate from BOOSTS on purpose: boosts are timed tickets, upgrades last the whole run. ---
   UPGRADES: [
+    // Listed in ASCENDING PRICE (cheapest first) — the shop renders this array
+    // in order, so the "Upgrades · until reset" menu reads low → high. Prices
+    // are untouched; only the listing order changed.
+    { id: 'maxbet',    name: 'MAX BET +1K',     icon: '💵', price: 200000,   rarity: 'rare',
+      desc: 'Raise YOUR personal max bet by +1,000 XP in ALL THREE games (slots, garden, arena). Tied to you, not a zone — up to +5,000 total (5 purchases), and you can NEVER lose it to level drops, even if you drop zones (a reset wipes it, like everything else). The well\u2019s BET RAISER is the same +1K step.' },
+    { id: 'afkspins',  name: 'SPIN WHILE AWAY', icon: '🌀', price: 500000,   rarity: 'epic',
+      desc: 'Bank 100 spins that fire automatically while you are away (AFK). Live machine, multiplier and bet, on your selected skill. Wins bank XP, loot and coins; losses cost XP. Banks stack.' },
     { id: 'autofast',  name: 'AUTO FAST',       icon: '⏩',  price: 1000000,  rarity: 'epic',
       desc: 'Yours until you reset: every SLOT spin snaps straight to the result — no more waiting on the reels. Bonus rounds still play out in full for the tension. (The Flower Garden has its own GARDEN FAST toggle — same idea, its own switch.)' },
     { id: 'gardenfast', name: 'GARDEN FAST',     icon: '🌸',  price: 1000000,  rarity: 'epic',
       desc: 'Yours until you reset: every Flower Garden round snaps straight to the bloom — no more waiting on the seeds. The garden\u2019s quick-harvest twin of AUTO FAST (same price, same rules).' },
     { id: 'lifetime',  name: 'LIFETIME ZONE',   icon: '🛡️', price: 10000000, rarity: 'legendary',
       desc: 'Locks in your CURRENT zone for the life of this save: its multipliers and max bet can never re-lock, even if you lose levels. (A reset wipes it, like everything else.) Buy one per zone you want to keep safe.' },
-    { id: 'maxbet',    name: 'MAX BET +5K',     icon: '💵', price: 1000000,  rarity: 'rare',
-      desc: 'Raise YOUR personal max bet by +5,000 XP in ALL THREE games (slots, garden, arena). Tied to you, not a zone — it stacks, and you can NEVER lose it to level drops, even if you drop zones (a reset wipes it, like everything else). Re-buy to keep going higher.' },
-    { id: 'afkspins',  name: 'SPIN WHILE AWAY', icon: '🌀', price: 500000,   rarity: 'epic',
-      desc: 'Bank 100 spins that fire automatically while you are away (AFK). Live machine, multiplier and bet, on your selected skill. Wins bank XP, loot and coins; losses cost XP. Banks stack.' },
   ],
-  MAXBET_BONUS_STEP: 5000,     // MAX BET +5K: XP added to a zone's max bet per purchase
+  MAXBET_BONUS_STEP: 1000,     // MAX BET +1K: XP added to YOUR max bet per purchase (all 3 games)
+  MAXBET_BONUS_MAX: 5000,      // MAX BET cap: +5,000 TOTAL across purchases (5 buys) — shop, well + tickets all clamp here
   AFK_SPINS_BATCH: 100,        // SPIN WHILE AWAY: spins banked per purchase
   AFK_SPIN_INTERVAL_MS: 3000,  // one banked AFK spin every 3s while away
   AUTOFAST_SETTLE_MS: 120,     // AUTO FAST: the (tiny) settle wait after the reels snap
@@ -311,10 +316,11 @@ const CONFIG = {
     // consume immediately (coins, XP, pets, lamps, tickets, scratch) or are
     // one-time progression (AUTO FAST, BET RAISER, CROWN, CONSTELLATION, EDGE
     // OF THE COIN). The AFK Voucher is a spin bank (not a timed buff), so it
-    // does not count either. When the shelf is full the TAKE on a new active
-    // wish is blocked — the player can WALK AWAY from the offering instead
-    // (the coins are still spent and still feed the GODS' FAVOR). The win is
-    // never gated; only the bank is. See wellActiveCount() / wellWishIsActive().
+    // does not count either. When the shelf is full the well is SEALED: no new
+    // offering can be made (nothing is rolled, spent, sunk or fed to the
+    // FAVOR). The player opens a slot by using up a wish or letting a timed
+    // one expire. CASH IN (a full FAVOR) is a separate button and is never
+    // gated. See wellActiveCount() / wellWishIsActive().
     ACTIVE_WISH_CAP: 10,
     // GODS' ODDS LOG — the band×tier odds table the player reveals by HITTING
     // wishes. A cell (band, tier) shows its true odds the first time the player
@@ -402,7 +408,7 @@ const CONFIG = {
         { id: 'w_ledger', name: 'GOD\u2019S LEDGER', icon: '📖', desc: 'an instant coin payout = 2× what you offered', refund: 2 },
         { id: 'w_petshower', name: 'PET SHOWER', icon: '🐾', desc: '2 random pets you do not own join you' },
         { id: 'w_summon', name: 'JACKPOT SUMMON', icon: '⚡', desc: 'your next slot spin is GUARANTEED MEGA or better' },
-        { id: 'w_raiser', name: 'BET RAISER', icon: '💵', desc: 'a free MAX BET +5K — lifts your max bet in every game, yours until reset' },
+        { id: 'w_raiser', name: 'BET RAISER', icon: '💵', desc: 'a free MAX BET +1K — lifts your max bet in every game, yours until reset (up to +5K total; at the cap your offering comes back)' },
         { id: 'w_lamp1m', name: 'XP LAMP · 1M', icon: '🏮', desc: '1,000,000 XP to a skill of your choice', picker: 'skill', xp: 1000000 },
       ],
       L: [
@@ -481,9 +487,10 @@ const CONFIG = {
   FLOWER: {
     // ZONE-GATED stakes: the zone you're in caps how much you can plant — the garden now
     // follows the UNIFIED zone table exactly (uniform max bets across games — user call).
-    // Your PERSONAL MAX BET +5K upgrades and LIFETIME zone locks lift the cap (see
-    // flowerCap()); dropping a zone (without a lifetime lock) drops the cap with it.
-    ZONE_CAPS: { redbridge: 2500, draynar: 5000, faladar: 10000, varrook: 15000, wildarnas: 25000 },
+    // The zone-base table is CONFIG.ZONE_MAX_BET — the ONE shared source (zoneBaseCap()
+    // derives it); there is no FLOWER.ZONE_CAPS copy to drift. Your PERSONAL MAX BET +1K
+    // upgrades (up to +5K total) and LIFETIME zone locks lift the cap (see flowerCap()); dropping a zone
+    // (without a lifetime lock / Wildarnas clause) drops the cap with it.
     BETS: { // quick chips per zone — the top chip IS the zone's base cap
       redbridge: [1, 1000, 2500],
       draynar:   [1, 1000, 5000],
@@ -601,12 +608,12 @@ const CONFIG = {
   DEMO_IDLE_MS: 25000,     // attract mode: idle this long on the Slots tab → silent demo spin
   // --- DOUBLE UP (the classic slot "risk it") ---
   // After a win you may coin-flip your NET winnings: heads doubles them, tails
-  // erases them (the stake comes back in your pocket). Repeatable while the
-  // streak is under the cap. A FAIR coin = EV-neutral, so the house edge the
-  // machines were tuned for is preserved exactly — this adds tension, not value.
+  // erases them (the stake comes back in your pocket). There is NO streak cap —
+  // keep doubling on every heads; only TAILS (or spinning again) ends the streak.
+  // A FAIR coin = EV-neutral, so the house edge the machines were tuned for is
+  // preserved exactly — this adds tension, not value.
   GAMBLE_MIN_NET: 10,      // don't offer a gamble on dust winnings
-  GAMBLE_MAX_NET: 200000,  // cap on how much net XP may be risked at once
-  GAMBLE_MAX_STREAK: 5,    // 5 consecutive doubles (up to 32× the original win) then it's banked
+  GAMBLE_MAX_NET: 200000,  // cap on the INITIAL risk (streak 0) — a running streak may double past it
   GAMBLE_FLIP_MS: 950,     // coin-flip animation length (tap to skip)
   // --- DAILY GRIND (mobile retention hook) ---
   DAILY_GRIND_ACTIONS: 50, // training actions to complete today (any source: tab / AFK / offline)
@@ -1445,6 +1452,11 @@ function activeMachine() {
 function selectMachine(id) {
   const m = machineById(id);
   if (!state) return m;
+  // GATE (the flower-game rule): no switching machines while a spin is in
+  // flight — the reels are rolling the CURRENT machine's table, and a mid-spin
+  // switch would re-render under live reels. Let the spin land, then switch.
+  // Returns null (not the machine) so the caller can give deny feedback.
+  if (typeof slots !== 'undefined' && slots && slots.spinning) return null;
   state.machine = m.id;
   scheduleSave();
   return m;
@@ -1977,8 +1989,10 @@ function freshState() {
     wildarnasUnlocked: false,     // WILDARNAS (the frontier) has opened on this save: every zone stays
                                   // reachable and the paid LIFETIME ZONE locks were quietly returned as
                                   // coins (SILENT — no UI copy, no toast, no stat). Wiped by a reset.
-    maxBetBonus: 0,             // MAX BET +5K: total personal max-bet bonus XP — PERSONAL (not a zone), survives level drops, wiped by a reset
-    highestBaseEver: 0,         // highest zone BASE max-bet ever unlocked — PERSONAL, survives level drops (reset wipes it; keeps the ceiling after demotion)
+    maxBetBonus: 0,             // MAX BET +1K: total personal max-bet bonus XP (cap +5K = 5 buys) — PERSONAL (not a zone), survives level drops, wiped by a reset
+    // (the old `highestBaseEver` peak-ratchet field is GONE — the slots no longer remember a
+    //  past zone peak after demotion; ceilings only persist via LIFETIME ZONE locks, the
+    //  Wildarnas clause, or MAX BET upgrades. Old saves carrying the field: dropped on load.)
     afkSpins: 0,                  // SPIN WHILE AWAY: banked AFK spins
     freeSpins: 0,                 // banked free slot spins (✨ Free Spin Storm blessing; cap FREE_SPIN_CAP)
     pets: {},                     // skill id -> true, when that skill's pet is discovered (each = +5% XP & loot)
@@ -2033,7 +2047,7 @@ function freshState() {
             flowerWinsG1: 0, flowerLossesG1: 0, flowerWinsG2: 0, flowerLossesG2: 0, flowerWinsG3: 0, flowerLossesG3: 0, // #17 per-game W/L (50/50 · odds/evens · poker); black-flower jackpots count NEITHER — they stay in flowerBlack (keeps wins+losses+black = games played)
             duelFights: 0, duelWins: 0, duelBest: 0, duelGambled: 0 }, // DUEL ARENA lifetime (survive reset)
     achievements: {},               // unlocked achievement id -> unlock timestamp
-    ui: { gridCollapsed: null, haptics: true, shopCollapsed: {}, tutGames: false, tutTrain: false, tutSlots: false, tutFlower: false, tutDuel: false, lowDetail: false },  // gridCollapsed null = decide at boot; haptics on by default; shopCollapsed: shop group id -> collapsed; tutGames/tutTrain/tutSlots/tutFlower/tutDuel = first-run tutorials seen; lowDetail off by default (FX on) — an opt-in perf escape hatch
+    ui: { gridCollapsed: null, haptics: true, shopCollapsed: {}, tutGames: false, tutTrain: false, tutSlots: false, tutFlower: false, tutDuel: false, lowDetail: false },  // gridCollapsed null = decide at boot; haptics on by default; shopCollapsed: shop group id -> explicit collapsed (absent now defaults to collapsed); tutGames/tutTrain/tutSlots/tutFlower/tutDuel = first-run tutorials seen; lowDetail off by default (FX on) — an opt-in perf escape hatch
     legend: false,            // DIVINE MARK: earned by resetting from an all-120 state; PERMANENT, drives the divine (non-gold) machine skin
     legendPromptShown: false, // the all-120 "become a god" prompt has fired (once per crossing; reset to false after a wipe so a future all-120 re-triggers it)
     godTier: 0,               // GOD TIER (replayability): total ASCENSIONS performed. God Tier X = X all-120 resets; a normal reset keeps the current tier. Survives every wipe (it IS the counter).
@@ -2112,18 +2126,19 @@ function load() {
       for (const [z, v] of Object.entries(s.lifetime)) if (v === true && ZONES.some(x => x.id === z)) f.lifetime[z] = true;
     }
     f.wildarnasUnlocked = s.wildarnasUnlocked === true;
-    // MAX BET is now PERSONAL (maxBetBonus + highestBaseEver), never tied to a zone.
+    // MAX BET is now PERSONAL (maxBetBonus), never tied to a zone.
     // New saves carry maxBetBonus directly; old saves carried a per-zone maxBonus map —
     // fold every zone's bonus into the single personal total so nothing is lost on load.
     f.maxBetBonus = 0;
-    f.highestBaseEver = 0;
     if (typeof s.maxBetBonus === 'number' && isFinite(s.maxBetBonus) && s.maxBetBonus > 0) {
       f.maxBetBonus = Math.min(100000000, Math.round(s.maxBetBonus));
     } else if (s.maxBonus && typeof s.maxBonus === 'object') {
       for (const [z, v] of Object.entries(s.maxBonus))
         if (ZONES.some(x => x.id === z) && typeof v === 'number' && isFinite(v) && v >= 0) f.maxBetBonus += Math.min(10000000, Math.round(v));
     }
-    if (typeof s.highestBaseEver === 'number' && isFinite(s.highestBaseEver) && s.highestBaseEver > 0) f.highestBaseEver = Math.round(s.highestBaseEver);
+    f.maxBetBonus = Math.min(CONFIG.MAXBET_BONUS_MAX, f.maxBetBonus); // +5K TOTAL cap — old saves stacked above it clamp down on load
+    // (old saves may carry `highestBaseEver` — the removed peak ratchet. Dead data:
+    //  it is simply NOT merged into the fresh state, so it never affects anything.)
     if (typeof s.afkSpins === 'number' && isFinite(s.afkSpins) && s.afkSpins >= 0) f.afkSpins = Math.min(100000, Math.round(s.afkSpins));
     if (typeof s.freeSpins === 'number' && isFinite(s.freeSpins) && s.freeSpins >= 0) f.freeSpins = Math.min(CONFIG.FREE_SPIN_CAP, Math.round(s.freeSpins));
     if (s.pets && typeof s.pets === 'object') {
@@ -2507,10 +2522,16 @@ function gambleOutcome(net, heads) {
 }
 function canGamble() {
   const g = slots.gamble;
-  return !!(g && g.active && !g.flipping)
-    && g.win >= CONFIG.GAMBLE_MIN_NET
-    && g.win <= CONFIG.GAMBLE_MAX_NET
-    && g.streak < CONFIG.GAMBLE_MAX_STREAK;
+  if (!(g && g.active && !g.flipping)) return false;
+  if (g.win < CONFIG.GAMBLE_MIN_NET) return false;
+  // GAMBLE_MAX_NET gates the INITIAL risk only (streak 0). Eligibility is set at
+  // spin time (g.active), so the cap already bounds how much you may first offer.
+  // Once a streak is RUNNING there is NO cap at all: the amount may double PAST
+  // the limit forever. The button retires only on TAILS (the loss branch) or the
+  // moment a new spin starts. (The old 5-doubling GAMBLE_MAX_STREAK cap that
+  // retired it at ×32 is gone — the user wants to risk until the coin fails.)
+  if (g.streak === 0 && g.win > CONFIG.GAMBLE_MAX_NET) return false;
+  return true;
 }
 function renderCoins() {
   const el = $('#coin-chip');
@@ -3029,6 +3050,22 @@ function collectActiveBuffs() {
       out.push(e);
     }
   }
+  // 6) Wishing Well — PERMANENT grants (until reset). These never expire, so
+  //    they ALWAYS sit at the BOTTOM of the list: the player can open the tray
+  //    any time — even with zero timed buffs active — and see every Crown /
+  //    Constellation / Edge of the Coin / Bet Raiser they own. `perm: true`
+  //    drives the row wording ("×N stacked · until reset") + the gold-sheen
+  //    styling. Pure reads over existing state — no new save keys.
+  if (w) {
+    if ((w.crown || 0) > 0)
+      out.push({ key: 'wellp:crown', icon: '👑', name: 'CROWN OF THE GODS', desc: '+2% slot winnings each — yours until reset (stacks, sits alongside your capes)', scope: 'SLOTS', source: '🪣 WELL', cls: 'well perm', uses: w.crown, perm: true });
+    if ((w.constellation || 0) > 0)
+      out.push({ key: 'wellp:constellation', icon: '🌌', name: 'CONSTELLATION', desc: 'ALL your pets gain +2% bonus each — yours until reset (stacks)', scope: 'ALL PETS', source: '🪣 WELL', cls: 'well perm', uses: w.constellation, perm: true });
+  }
+  if ((state.coinEdge || 0) > 0)
+    out.push({ key: 'wellp:edge', icon: '🪙', name: 'EDGE OF THE COIN', desc: '+1% odds on every coin flip each (cap 60%) — yours until reset', scope: 'SLOTS · COIN FLIPS', source: '🪣 WELL', cls: 'well perm', uses: state.coinEdge, perm: true });
+  if ((state.maxBetBonus || 0) > 0)
+    out.push({ key: 'wellp:raiser', icon: '💵', name: 'BET RAISER', desc: 'MAX BET +' + fmt(CONFIG.MAXBET_BONUS_STEP) + ' each — lifts your max bet in every game, ' + fmt(CONFIG.MAXBET_BONUS_MAX) + ' total, yours until reset', scope: 'ALL GAMES', source: '🪣 WELL · SHOP', cls: 'well perm', uses: Math.max(1, Math.round((state.maxBetBonus || 0) / CONFIG.MAXBET_BONUS_STEP)), perm: true });
   return out;
 }
 let buffTraySig = '';
@@ -3055,9 +3092,10 @@ const BUFF_EMPTY_HTML =
 function buffRowBits(b) { // pure meta builder — unit-testable headless
   const bits = [];
   if (b.level) bits.push('L' + b.level + (b.maxLevel && b.maxLevel > 1 ? '/' + b.maxLevel : ''));
-  if (b.uses) bits.push('×' + b.uses + ' use' + (b.uses > 1 ? 's' : ''));
+  if (b.uses) bits.push('×' + b.uses + (b.perm ? ' stacked' : ' use' + (b.uses > 1 ? 's' : '')));
   if (b.remainMs) bits.push(fmtDur(b.remainMs) + ' left');
   else if (b.windowMs) bits.push('window ' + fmtDur(b.windowMs));
+  if (b.perm) bits.push('until reset'); // PERMANENT well grants: the "yours forever" bit
   return bits;
 }
 /* IN-TRAY TOP-UP — for ACTIVE shop-boost rows only: the same quote the shop's
@@ -3334,7 +3372,7 @@ function finishBlessRound(id) {
      · AUTO FAST (1M)        — spins snap straight to the result
      · GARDEN FAST (1M)      — Flower Garden rounds snap straight to the bloom
      · LIFETIME ZONE (10M)   — current zone can never re-lock (one per zone)
-     · MAX BET +5K (1M)      — current zone's max bet +5,000 XP (stacks)
+     · MAX BET +1K (200K)    — your max bet +1,000 XP (5 buys, +5K total)
      · SPIN WHILE AWAY (500k)— bank 100 AFK spins (stacks)
    Zone-scoped purchases apply to the zone the player is currently entitled
    to (effectiveZone), so a demotion can never claw one back. */
@@ -3401,10 +3439,11 @@ function buyUpgrade(id) {
     state.lifetime[zo.id] = true;
     showToast('🛡 LIFETIME ZONE', `${zo.name} is locked in until you reset — its multipliers and max bet can never re-lock.`);
   } else if (u.id === 'maxbet') {
-    if ((state.coins || 0) < u.price) { showToast('NOT ENOUGH COINS', `Need ${fmt(u.price)} 🪙 for MAX BET +5K.`); return; }
+    if ((state.maxBetBonus || 0) >= (CONFIG.MAXBET_BONUS_MAX || 5000)) { showToast('AT CAP', 'You\u2019re already at the cap — MAX BET is fully raised (+5,000 total). The gods would only shrug.'); return; }
+    if ((state.coins || 0) < u.price) { showToast('NOT ENOUGH COINS', `Need ${fmt(u.price)} 🪙 for MAX BET +1K.`); return; }
     state.coins -= u.price;
-    state.maxBetBonus = (state.maxBetBonus || 0) + CONFIG.MAXBET_BONUS_STEP; // PERSONAL: stacks, survives level drops (reset wipes it), never zone-scoped
-    showToast('💵 MAX BET RAISED', `Your personal max bet is now ${fmt(playerMaxBet())} XP — yours until you reset, in any zone.`);
+    state.maxBetBonus = Math.min(CONFIG.MAXBET_BONUS_MAX || 5000, (state.maxBetBonus || 0) + CONFIG.MAXBET_BONUS_STEP); // PERSONAL: +1K steps, +5K TOTAL cap, survives level drops (reset wipes it), never zone-scoped
+    showToast('💵 MAX BET RAISED', `Your personal max bet is now ${fmt(playerMaxBet())} XP — +${fmt(state.maxBetBonus)} of +${fmt(CONFIG.MAXBET_BONUS_MAX)} raised. Yours until you reset, in any zone.`);
   } else if (u.id === 'afkspins') {
     if ((state.coins || 0) < u.price) { showToast('NOT ENOUGH COINS', `Need ${fmt(u.price)} 🪙 for SPIN WHILE AWAY.`); return; }
     state.coins -= u.price;
@@ -4671,7 +4710,7 @@ const TUTORIALS = {
   ],
   slots: [
     { hl: '#skill-xp-readout', text: 'THE SLOTS 🎰 — one of the two tables in the GAME HALL. Gamble your selected skill\u2019s XP for MORE XP (or lose it). The skill in the bottom bar is what you\u2019re betting.' },
-    { hl: '#line-row', text: 'SET YOUR BET like a real machine: LINES = paylines lit, PER LINE = coin size. TOTAL BET = lines × coin. MAX BET lights all 16 lines for the biggest swings.' },
+    { hl: '#line-row', text: 'SET YOUR BET like a real machine: LINES = paylines lit, PER LINE = coin size. TOTAL BET = lines × coin. MAX BET ⤴ lands EXACTLY on your max total — or type the exact total you want in the box next to the readout.' },
     { hl: '#machine', text: 'TAP THE REELS to SPIN. Three 🎁 anywhere = the PINWHEEL BONUS FEATURE, and the 🃏 joker substitutes for any fruit.' },
     { hl: null, text: 'TAP THE GAMES TAB (bottom bar) ANYTIME TO HEAD BACK TO THE GAME HALL. Good luck, gambler!' },
   ],
@@ -5464,7 +5503,7 @@ async function demoSpin() {
 }
 /* ============================================================
    MAX BET — ONE source of truth, three games (the user-ruled formulas):
-     SLOTS          = zone base + shop boosts (+ the slots peak ratchet)
+     SLOTS          = zone base + shop boosts (peak ratchet REMOVED)
      FLOWER GARDEN  = zone base + shop boosts (+ GARDEN PASS while active)
      DUEL ARENA     = (zone base × 8) + shop boosts
    "zone base" = zoneBaseCap() below — shared by ALL three games so they
@@ -5492,18 +5531,16 @@ function zoneBaseCap() {
   return base;
 }
 /* The player's PERSONAL max bet (SLOTS) — tied to YOU, never a zone. It is the
-   HIGHEST base you've ever unlocked (peak, remembered — the slots ratchet,
-   unchanged) PLUS every MAX BET +5K upgrade you've bought. Both components
-   only ever go up, so you can NEVER lose the ceiling you raised: drop zones
-   and it stays. This is the hard cap on the dials / bet box / every spin. */
+   zone base (which already carries your LIFETIME ZONE locks and the Wildarnas
+   clause) PLUS every MAX BET +5K upgrade you've bought — the SAME formula as the
+   Flower Garden (minus GARDEN PASS). The old `highestBaseEver` peak ratchet (a
+   past peak remembering its ceiling after a demotion) is REMOVED: the ceiling
+   now only persists via lifetime locks, the Wildarnas clause, or shop upgrades.
+   This is the hard cap on the dials / bet box / every spin. */
 function playerMaxBet() {
   let base = CONFIG.ZONE_MAX_BET[ZONES[0].id]; // floor = the lowest zone base
   if (state) {
-    // Self-heal the recorded peak (idempotent, only-up), so even an old save
-    // without the field still remembers the highest base it reached.
-    const live = zoneBaseCap();
-    if (state.highestBaseEver !== live) state.highestBaseEver = Math.max(state.highestBaseEver || 0, live);
-    base = Math.max(base, state.highestBaseEver || 0);
+    base = zoneBaseCap(); // current zone + LIFETIME ZONE locks + Wildarnas clause
     base = base + (typeof state.maxBetBonus === 'number' && isFinite(state.maxBetBonus) && state.maxBetBonus > 0 ? state.maxBetBonus : 0);
   }
   return base;
@@ -5567,7 +5604,7 @@ function renderZoneMenu(box) {
       + `<span class="zm-status zm-status-${scls}">${status}</span>`
       + `</button>`;
   }).join('');
-  box.innerHTML = `<div class="zm-head">CHOOSE ZONE<span class="zm-head-sub">slots + garden share a cap · the arena runs higher</span></div>` + rows;
+  box.innerHTML = `<div class="zm-head">CHOOSE ZONE<span class="zm-head-sub">zones grant higher max bets. Train more to unlock new zones</span></div>` + rows;
   box.querySelectorAll('[data-zid]').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation();
     setZone(b.dataset.zid);
@@ -5715,6 +5752,25 @@ function setAutoSpin(on) {
   clearTimeout(slots._autoT);
   renderSlots();
 }
+/* Pick the LINES × PER-LINE split for a target TOTAL bet — ONE rule shared by the
+   MAX BET ⤴ button and the typed total-bet box (no parallel split logic). Prefer a split
+   where BOTH values are real dials (so BOTH buttons highlight): among those, the RICHEST
+   payline set (most lines). If no dial×dial product hits the total exactly, fall back to
+   the largest line count that divides it evenly — the TOTAL still lands EXACTLY and the
+   lines dial still highlights (the per-line may then be a custom value the dials don't
+   show). Always returns an integer per-line (no more 156.25 / 937.5). */
+function bestBetSplit(total) {
+  const LINES = CONFIG.LINE_OPTIONS.slice().sort((a, b) => b - a); // most lines first: [16,10,5,3,1]
+  const DENOMS = CONFIG.BET_PER_LINE_OPTIONS;
+  const T = Math.max(1, Math.floor(total || 0));
+  for (const l of LINES) {
+    const d = T / l;
+    if (Number.isInteger(d) && d >= 1 && DENOMS.indexOf(d) !== -1) return { lines: l, perLine: d };
+  }
+  // Fallback — keep the total EXACT: the largest line count that divides T evenly.
+  for (const l of LINES) { if (T % l === 0) return { lines: l, perLine: T / l }; }
+  return { lines: 1, perLine: T }; // unreachable — 1 always divides T
+}
 function renderSlots() {
   const zo = ZONES.find(z => z.id === state.zone) || ZONES[0];
   const eff = effectiveZone();
@@ -5736,7 +5792,11 @@ function renderSlots() {
     denomsOk = DENOMS.filter(d => slots.lines * d <= maxTotal);
     if (!denomsOk.length) { slots.lines = 1; denomsOk = [DENOMS[0]]; }
   }
-  if (!DENOMS.includes(slots.betPerLine) || slots.lines * slots.betPerLine > maxTotal) {
+  // Re-fit only when the stake would exceed the ceiling (e.g. the skill's XP
+  // dropped). betPerLine may be a CUSTOM value — MAX BET ⤴ and the typed total
+  // box land an EXACT number that is not a dial denomination. That's fine: the
+  // dials simply don't highlight, and the total is what's ruled.
+  if (!(slots.betPerLine >= 1) || slots.lines * slots.betPerLine > maxTotal) {
     slots.betPerLine = denomsOk[denomsOk.length - 1];
   }
   const totalBet = slots.lines * slots.betPerLine; // what's actually risked
@@ -5791,6 +5851,12 @@ function renderSlots() {
   renderPaylines();
   // total-bet readout (no slider — the total is fully set by lines × denomination)
   $('#bet-amount-label').textContent = `TOTAL BET ${fmt(totalBet)} XP  ·  ${slots.lines} lines × ${fmt(slots.betPerLine)}` + (atMax ? '  ·  MAX BET' : '');
+  // custom total-bet box — keep in sync with dials / MAX BET ⤴ / commits, unless the user is typing
+  const slotBetInp = $('#slot-total-bet-input');
+  if (slotBetInp) {
+    if (document.activeElement !== slotBetInp) slotBetInp.value = Math.floor(totalBet);
+    slotBetInp.max = Math.max(1, maxTotal);
+  }
   // skill readout
   const lvl = levelFromXP(skxp);
   if (lvl >= CONFIG.MAX_LEVEL) {
@@ -6265,43 +6331,40 @@ function wellPetMissing() {
    while it runs). Instant / one-time / permanent-until-reset wishes do NOT
    occupy a slot — they consume immediately or are one-time progression.
    The player may hold at most CONFIG.WISHING_WELL.ACTIVE_WISH_CAP active
-   wishes at once (the "Active Wish Shelf"). Night Shift + Max-Time ARE timed,
-   so they DO occupy a slot. The AFK Voucher is a spin bank (not a timed buff),
-   so it does not. See wellWishIsActive() below. */
+   wishes at once (the "Active Wish Shelf"). Instant / one-time / permanent-
+   until-reset wishes do NOT occupy a slot, and neither do a few timed buffs
+   (auto-clicker, streak oil, fortune double, max-time, garden auto, garden
+   pass, night shift) — those stay in the well (still roll + grant) but skip
+   the shelf. The AFK Voucher is a spin bank (not a timed buff), so it does
+   not either. See wellWishIsActive() below. */
 const WELL_ACTIVE_WISH_IDS = [
-  'w_autoclick', 'w_oil', 'w_lucky', 'w_golden', 'w_magnet', 'w_fortune',
-  'w_fever', 'w_summon', 'w_bless3', 'w_storm', 'w_whisper', 'w_maxtime',
-  'w_tilt', 'w_gardenrain', 'w_gilded', 'w_godsplant', 'w_gardenauto',
-  'w_handfate', 'w_darksurge', 'w_gardenpass', 'w_darkfavor', 'w_night',
+  'w_lucky', 'w_golden', 'w_magnet', 'w_fever', 'w_summon', 'w_bless3',
+  'w_storm', 'w_whisper', 'w_tilt', 'w_gardenrain', 'w_gilded', 'w_godsplant',
+  'w_handfate', 'w_darksurge', 'w_darkfavor',
 ];
 function wellWishIsActive(id) {
   return WELL_ACTIVE_WISH_IDS.indexOf(id) !== -1;
 }
-/* How many active (timed / x-use) wishes the player is currently holding.
-   Pure read over existing state — no new save key, so old saves stay valid. */
+/* How many shelf-counted active wishes the player is currently holding.
+   (The 7 excluded timed buffs still grant their effect but skip the shelf —
+   see WELL_ACTIVE_WISH_IDS.) Pure read over existing state — no new save key,
+   so old saves stay valid. */
 function wellActiveCount() {
   const w = (state && state.well) || {};
   let c = 0;
-  if (w.streakMaxUntil > Date.now()) c++;                       // AUTO-CLICKER (timed)
-  if (w.streakOilUntil > Date.now()) c++;                       // STREAK OIL (timed)
   if ((w.lucky || 0) > 0 && (w.luckyUntil || 0) > Date.now()) c++; // LUCKY CHARM (x-use+timed)
   if ((w.golden || 0) > 0 && (w.goldenUntil || 0) > Date.now()) c++; // GOLDEN TOUCH (x-use+timed)
   if ((w.magnet || 0) > 0 && (w.magnetUntil || 0) > Date.now()) c++; // LOOT MAGNET (x-use+timed)
-  if (w.fortuneUntil > Date.now()) c++;                         // FORTUNE DOUBLE (timed)
   if ((w.fever || 0) > 0) c++;                                  // JACKPOT FEVER (x-use)
   if ((w.summon || 0) > 0) c++;                                 // JACKPOT SUMMON (x-use)
   if ((w.blessQueue || 0) > 0) c++;                             // WHISPER / GUARANTEE / STORM (x-use queue)
-  if ((state && state.boostLevel && state.boostLevel['maxtime'] > 0)) c++; // MAX-TIME (timed)
   if ((w.tilt || 0) > 0) c++;                                   // TILT (x-use)
   if ((w.gardenRain || 0) > 0) c++;                             // GARDEN RAIN (x-use)
   if ((w.gildedPlants || 0) > 0) c++;                           // SEED OF THE GODS (x-use)
   if ((w.godsPlant || 0) > 0) c++;                              // THE GODS PLANT (x-use)
-  if (w.gardenAutoUntil > Date.now()) c++;                      // GARDEN AUTO (timed)
   if ((w.handFate || 0) > 0) c++;                               // HAND OF FATE (x-use)
   if ((w.darkSurge || 0) > 0) c++;                              // DARK SURGE (x-use)
-  if (w.gardenPassUntil > Date.now()) c++;                      // GARDEN PASS (timed)
   if ((w.darkFavor || 0) > 0) c++;                              // DARKEST FAVOR (x-use)
-  if (state && state.boosts && (state.boosts['afk'] || 0) > Date.now()) c++; // NIGHT SHIFT (timed)
   return c;
 }
 /* GRANT a specific reward through the existing plumbing.
@@ -6464,7 +6527,14 @@ function wellPreview(reward, cost) {
       break;
     }
     case 'w_raiser':
-      A.push(() => { state.maxBetBonus = (state.maxBetBonus || 0) + (CONFIG.MAXBET_BONUS_STEP || 5000); });
+      if ((state.maxBetBonus || 0) >= (CONFIG.MAXBET_BONUS_MAX || 5000)) {
+        // AT CAP — the wish grants nothing, so the offering is returned IMMEDIATELY
+        // (not on "TAKE IT"): a "WALK AWAY" can never strand the player's coins.
+        state.coins = Math.max(0, (state.coins || 0) + (cost || 0)); // refund the offering (wellOpen took it; the test path never did)
+        out.raiserCap = true; // the reveal spells out the refund
+      } else {
+        A.push(() => { state.maxBetBonus = Math.min(CONFIG.MAXBET_BONUS_MAX || 5000, (state.maxBetBonus || 0) + CONFIG.MAXBET_BONUS_STEP); });
+      }
       break;
     case 'w_crown':
       A.push(() => { w.crown += 1; }); // +2% winnings, until reset (stacks alongside capes)
@@ -6530,11 +6600,13 @@ function wellGrant(reward, cost) {
   return p.out;
 }
 /* OPEN THE WELL — the single entry point (Shop button + tests).
-   Validates the cost, TAKES the offering (direct subtract — a sink, not a coin
-   source), updates the lifetime stats, resolves the GODS' FAVOR counter (a FULL
-   counter is answered by the gods — a LEVEL 120 in the skill of the player's
-   choice — then resets; otherwise the offer feeds the counter), rolls the
-   hidden tier + reward (skipped on a gods grant), and grants.
+   Validates the cost, checks the WISH SHELF (a full shelf SEALS the well —
+   error 'shelf', nothing is taken), then TAKES the offering (direct subtract
+   — a sink, not a coin source), updates the lifetime stats, resolves the
+   GODS' FAVOR counter (a FULL counter is answered by the gods — a LEVEL 120
+   in the skill of the player's choice — then resets; otherwise the offer
+   feeds the counter), rolls the hidden tier + reward (skipped on a gods
+   grant), and grants.
    Returns the result for the UI reveal (or { error } on a blocked offer). */
 function wellOpen(cost) {
   const W = CONFIG.WISHING_WELL;
@@ -6543,6 +6615,11 @@ function wellOpen(cost) {
   if (!isFinite(c) || c < W.MIN_COST) return { error: 'cost' };
   const cCap = Math.min(c, W.MAX_COST);
   if ((state.coins || 0) < cCap) return { error: 'coins' };
+  // WISH SHELF GATE — a full shelf seals the well: no new offering is taken
+  // (nothing is rolled, sunk or fed to the FAVOR). The player opens a slot by
+  // using up a wish or letting a timed one expire. CASH IN (wellCashInFavor)
+  // is a separate button and is never gated.
+  if (wellActiveCount() >= (W.ACTIVE_WISH_CAP || 10)) return { error: 'shelf' };
   state.coins = Math.max(0, (state.coins || 0) - cCap); // the well takes the offering
   const s = state.stats || (state.stats = {});
   s.wellOpened = (s.wellOpened || 0) + 1;
@@ -6572,9 +6649,9 @@ function wellOpen(cost) {
     reward = wellRewardFor(tier);
   }
   // PREVIEW only — the wish "lands" (reveal + lifetime stats + favor + achievement
-  // all happen here, ungated), but the buff is BANKED on the player's "TAKE IT".
-  // "WALK AWAY" skips the bank so the shelf stays free; either way the offering
-  // was already spent and fed to the GODS' FAVOR (the win is never gated).
+  // all happen here), but the buff is BANKED on the player's "TAKE IT".
+  // "WALK AWAY" declines the wish (the shelf stays free). The offering was
+  // taken in wellOpen() — which refuses to open at a full shelf ('shelf').
   const p = wellPreview(reward, cCap);
   const result = p.out;
   result.__preview = p; // the pending apply — wellApply() runs it on "TAKE IT"
@@ -6639,9 +6716,9 @@ function wellTicketPool() {
     let owned = false;
     if (u.id === 'autofast') owned = !!state.autofast;
     else if (u.id === 'lifetime') owned = state.wildarnasUnlocked === true || (!!(zo && state.lifetime && state.lifetime[zo.id]) && ZONES.every(z => state.lifetime[z.id]));
-    else if (u.id === 'maxbet') owned = false; // repeatable — always claimable
+    else if (u.id === 'maxbet') owned = (state.maxBetBonus || 0) >= (CONFIG.MAXBET_BONUS_MAX || 5000); // repeatable — claimable until the +5K TOTAL cap is reached (at the cap a no-op claim is worse than the refund choice)
     else if (u.id === 'afkspins') owned = (state.afkSpins || 0) > 0;
-    if (!owned) pool.push({ kind: 'upgrade', id: u.id, icon: u.icon, name: u.name, desc: u.desc, note: u.id === 'maxbet' ? 'repeatable · +5K' : 'until reset' });
+    if (!owned) pool.push({ kind: 'upgrade', id: u.id, icon: u.icon, name: u.name, desc: u.desc, note: u.id === 'maxbet' ? 'repeatable · +1K (up to +5K total)' : 'until reset' });
   }
   for (const b of (CONFIG.ROGUE_BLESSINGS || [])) {
     if (b.free) continue;
@@ -6673,7 +6750,7 @@ function wellResolveTicket(item) {
         name = 'LIFETIME ZONE SAFETY';
       }
     }
-    else if (item.id === 'maxbet') { state.maxBetBonus = (state.maxBetBonus || 0) + (CONFIG.MAXBET_BONUS_STEP || 5000); name = 'MAX BET +5K'; }
+    else if (item.id === 'maxbet') { state.maxBetBonus = Math.min(CONFIG.MAXBET_BONUS_MAX || 5000, (state.maxBetBonus || 0) + CONFIG.MAXBET_BONUS_STEP); name = 'MAX BET +1K'; } // the pool already drops it at the cap — this clamp is the safety net
     else if (item.id === 'afkspins') { state.afkSpins = Math.min(100000, (state.afkSpins || 0) + 100); name = 'SPIN WHILE AWAY +100'; }
     else { name = item.id; }
   } else if (item && item.kind === 'blessing') {
@@ -6812,6 +6889,7 @@ function openWellCrate(res) {
   if (res.nibble) d.push(fmt(res.nibble.xp) + ' XP → ' + ((SKILL_META[res.nibble.sk] || { name: res.nibble.sk }).name).toUpperCase());
   if (res.pets && res.pets.length) d.push(res.pets.map(sk => (SKILL_META[sk] || { name: sk }).name).join(', ') + ' — a new ' + (res.pets.length > 1 ? 'companions join' : 'companion joins') + ' you');
   if (res.allOwned) d.push('you have a funny feeling like you would have been followed');
+  if (res.raiserCap) d.push('you\u2019re already at the cap — the gods return your ' + fmt(res.cost || 0) + ' 🪙 (your money\u2019s back)'); // BET RAISER at the +5K cap: the offering is refunded
   if (res.scrap && res.scrap.length) d.push(res.scrap.length === 1 ? '1 raw item lands in your pack.' : res.scrap.length + ' raw items from a random skill land in your pack. I guess you\u2019ll never know.'); // #35/#36
   if (res.maxtime) { const _b = (CONFIG.BOOSTS || []).find(x => x.id === res.maxtime); d.push((_b ? _b.name : 'A Shop boost') + ' is set to MAX LEVEL + MAX TIME — the countdown resumes as usual'); } // #33 — name the item the blessing was applied to
   if (res.pending === 'skill') d.push('choose a skill to receive the lamp');
@@ -6833,8 +6911,8 @@ function openWellCrate(res) {
     d.push('shelf: ' + (res.shelfCount || 0) + ' / ' + (res.shelfCap || 10) + ' active wishes' + (res.capBlocked ? ' — FULL' : ''));
   }
   modal.querySelector('.wc-detail').innerHTML = d.length ? d.map(t => `<div class="wc-detail-row">• ${t}</div>`).join('') : '';
-  // Cap-blocked: TAKE is disabled and WALK AWAY becomes the path. The offering
-  // is still spent and still fed to the GODS' FAVOR (the win is never gated).
+  // Cap-blocked (defense in depth — wellOpen seals the well at a full shelf,
+  // so this path should be unreachable): TAKE is disabled, WALK AWAY stays open.
   const shelfNote = modal.querySelector('#well-shelf-note');
   const takeBtn = modal.querySelector('#well-crate-take');
   const walkBtn = modal.querySelector('#well-walk');
@@ -6909,7 +6987,7 @@ function closeWellCrate(res) {
   if (res.__preview) {
     const r = wellApply(res.__preview);
     if (r && r.blocked && typeof showToast === 'function') {
-      showToast('WISH SHELF FULL', 'an active wish won\u2019t fit \u2014 walk away to keep a slot free');
+      showToast('WISH SHELF FULL', 'the well is sealed \u2014 a slot must open before the gods will hold another wish');
     }
   }
   renderCoins();
@@ -6924,8 +7002,8 @@ function closeWellCrate(res) {
   }
 }
 /* WALK AWAY — the player declines the wish. The buff is NOT banked (the shelf
-   stays free), but the offering was already spent and fed to the GODS' FAVOR
-   in wellOpen() — the win is never gated, only the bank is. */
+   stays free); the offering was already spent and fed to the GODS' FAVOR in
+   wellOpen() — the well only opens with room on the shelf. */
 function wellDecline(res) {
   const modal = $('#well-crate');
   if (modal) modal.classList.add('hidden');
@@ -7182,7 +7260,7 @@ function flowerBlackP() {
 
 /* Flower-zone cap — the garden's version of the slot max bet. The BASE is the zone's
    FLOWER cap (the garden now mirrors the SLOT table exactly — uniform max bets), lifted
-   by your PERSONAL MAX BET +5K upgrades (tied to you, never lost) and your LIFETIME zone
+   by your PERSONAL MAX BET +1K upgrades (up to +5K total, tied to you, never lost) and your LIFETIME zone
    locks. Drop a zone and its cap goes with it (unless a lifetime lock holds it). */
 /* FLOWER GARDEN max bet (the user-ruled formula): zone base + shop boosts,
    where zone base = zoneBaseCap() — the shared source, so lifetime zone locks
@@ -7191,8 +7269,8 @@ function flowerBlackP() {
 function flowerCap() {
   let base = zoneBaseCap();
   if (state) {
-    // GARDEN PASS (well): the cap rises ONE zone tier for an hour (Wildarnas — the top —
-    // gets the half-tier beyond the frontier, 7.5M). The personal MAX BET bonus still stacks on top.
+    // GARDEN PASS (well): the cap rises ONE zone tier for an hour (in WILDARNAS it
+    // DOUBLES — 2× the top base). The personal MAX BET bonus still stacks on top.
     if (state.well && state.well.gardenPassUntil > Date.now()) {
       const pass = CONFIG.WISHING_WELL.GARDEN_PASS_CAPS[effectiveZone().id];
       if (pass) base = Math.max(base, pass);
@@ -7269,7 +7347,14 @@ function flowerDraw(n, rng = Math.random) {
    black. (rng order: 5 colour rolls, then the 5 black checks.) */
 function flowerG3Player(rng = Math.random) {
   const cards = flowerDraw(5, rng);
-  for (let i = 0; i < 5; i++) if (rng() < flowerBlackP()) return { black: true, blackAt: i, cards: null };
+  // KEEP the rolled colours even when the black flower hits: the flowers that bloomed
+  // BEFORE the black one (slots 0..blackAt-1) are still painted with their real colours
+  // (paintRoundFinal + flowerPlayG3 read ctx.player.cards[i] for those slots). Dropping
+  // them to null used to make that paint throw a TypeError mid-settle — stranding the
+  // garden busy (the "click too fast" stuck state). The maths never reads cards on a
+  // black round (computeFlowerOutcome returns early on ctx.player.black), so keeping
+  // them is purely the correct visual.
+  for (let i = 0; i < 5; i++) if (rng() < flowerBlackP()) return { black: true, blackAt: i, cards };
   return { black: false, blackAt: -1, cards };
 }
 /* COLOUR-ONLY poker → { cat 1..7 }. The hand is the COUNT PATTERN of the 5 blooms
@@ -7730,8 +7815,9 @@ function renderDuel() {
   const binfo = $('#duel-boss-info');
   if (binfo) {
     const b = duelBossById(boss);
-    const skills = b.skills.map(sk => (SKILL_META[sk] ? SKILL_META[sk].name : sk)).join(' · ');
-    binfo.innerHTML = `<b>${b.name}</b> — ${b.desc}<div class="duel-skills">${skills}</div>`;
+    // The skill group is named ONCE (inside b.desc) — the old second "Mining · Fishing · …"
+    // line was removed to keep the info bar clean (user request).
+    binfo.innerHTML = `<b>${b.name}</b> — ${b.desc}`;
   }
   // POWER + WIN CHANCE (the meta readout — "how to get stronger" lives here)
   const pw = $('#duel-power');
@@ -8353,9 +8439,7 @@ function renderFlowers() {
   if (pl) {
     pl.classList.remove('skip');
     pl.disabled = eff < 1;
-    pl.innerHTML = eff < 1
-      ? '🌱 PLANT — NEED 1+ XP'
-      : `🌱 PLANT · ${fmt(eff)} XP`;
+    pl.innerHTML = '🌱 PLANT'; // WORDS ONLY (SPIN/FIGHT parity) — the stake lives on the chips/dial above; the disabled state carries the "no XP" feedback
   }
   renderFgAutoBtn(); // AUTO button state (free auto-play, garden edition)
 }
@@ -8598,7 +8682,7 @@ function flowerPlayG3(token, bet, ctx) {
         finishFlower(out.res, token, bet, out.why, 'g3', ctx);
         return;
       }
-      if (you[i]) you[i].innerHTML = pokerFace(ctx.player.cards[i], 58);
+      if (you[i] && ctx.player.cards && ctx.player.cards[i] != null) you[i].innerHTML = pokerFace(ctx.player.cards[i], 58);
       audio.bloom();
     }, T0 + i * PSTEP);
   }
@@ -8683,7 +8767,7 @@ function paintRoundFinal(ctx) {
   const house = $$('#fg-slots [data-row="house"] .fg-plant');
   if (ctx.player.black) {
     for (let i = 0; i < ctx.player.blackAt; i++) {
-      if (you[i]) { you[i].classList.add('sprout'); you[i].innerHTML = pokerFace(ctx.player.cards[i], 58); }
+      if (you[i] && ctx.player.cards && ctx.player.cards[i] != null) { you[i].classList.add('sprout'); you[i].innerHTML = pokerFace(ctx.player.cards[i], 58); }
     }
     const b = you[ctx.player.blackAt];
     if (b) { b.classList.add('sprout', 'blackflower'); b.innerHTML = flowerSVG(BLACK, 58); }
@@ -8752,18 +8836,36 @@ function skipFlowerRound() {
   const ctx = flowers._round;
   if (!ctx || flowers.phase !== 'busy') return;
   const newToken = ++flowers.busyToken; // invalidate every pending animation timeout
-  flowers._round = null;
+  flowers._round = null; // consume the rolled round BEFORE painting — no re-entry window
   audio.click();
-  paintRoundFinal(ctx);
-  const out = computeFlowerOutcome(ctx);
-  finishFlower(out.res, newToken, ctx.bet, out.why, ctx.game, ctx);
+  // SETTLE GUARD: paint/compute/finish must NEVER be able to strand the garden busy.
+  // A settle-side throw (a render glitch, a missing DOM node, …) used to abort BEFORE
+  // finishFlower ran, leaving phase='busy' + _round=null — the "click too fast" stuck
+  // state that only a tab-switch re-render escaped. Now the phase is always restored.
+  try {
+    paintRoundFinal(ctx);
+    const out = computeFlowerOutcome(ctx);
+    finishFlower(out.res, newToken, ctx.bet, out.why, ctx.game, ctx);
+  } catch (err) {
+    if (typeof console !== 'undefined' && console.error) console.error('flower skip settle error:', err);
+  } finally {
+    if (flowers.phase === 'busy') flowers.phase = 'setup';
+  }
 }
 /* GARDEN FAST (owned + toggle ON): the round never starts its animation at all — it
    snaps straight to the answer in the same beat as the plant. */
 function resolveFlowerInstant(ctx) {
-  paintRoundFinal(ctx);
-  const out = computeFlowerOutcome(ctx);
-  finishFlower(out.res, ctx.token, ctx.bet, out.why, ctx.game, ctx);
+  // SETTLE GUARD (same contract as skipFlowerRound): a settle-side throw must never
+  // strand the garden busy. phase is always restored to a playable state.
+  try {
+    paintRoundFinal(ctx);
+    const out = computeFlowerOutcome(ctx);
+    finishFlower(out.res, ctx.token, ctx.bet, out.why, ctx.game, ctx);
+  } catch (err) {
+    if (typeof console !== 'undefined' && console.error) console.error('flower instant settle error:', err);
+  } finally {
+    if (flowers.phase === 'busy') flowers.phase = 'setup';
+  }
 }
 /* GARDEN CELEBRATION — a win lights the EDGE of the game window (the stage),
    not the whole screen: one soft green rim pulse, painted BEHIND the plants
@@ -8789,6 +8891,11 @@ function fgCelebrate() {
 function finishFlower(res, token, bet, why, game, ctx) {
   if (flowers.busyToken !== token) return;
   flowers._finished = true;
+  flowers._round = null; // consume the rolled round — a stale animation settle can never re-fire it
+  // SETTLE GUARD: the body below touches the DOM / audio / save. A throw in ANY of it
+  // used to abort before `phase='setup'` ran, stranding the garden busy. The finally
+  // below now guarantees a playable state no matter what; the error is logged, not lost.
+  try {
   const skill = state.selectedSkill;
   // #17 — which garden game settled ('g1' | 'g2' | 'g3'); used only to route the
   // per-game W/L bump below. A non-matching value (defensive) just skips the bump.
@@ -8899,6 +9006,11 @@ function finishFlower(res, token, bet, why, game, ctx) {
     }, 700);
   }
   scheduleSave();
+  } catch (err) {
+    if (typeof console !== 'undefined' && console.error) console.error('flower settle error:', err);
+  } finally {
+    if (flowers.phase === 'busy') flowers.phase = 'setup'; // GUARANTEED: a settle throw can never strand the garden
+  }
 }
 
 /* --- slot spin simulation with reels ---
@@ -9660,11 +9772,7 @@ async function doGamble() {
     plateLine1($('#rb-tier'), 'RISK IT ×' + Math.pow(2, g.streak) + ' ✓', ': +' + fmt(g.win) + ' XP');
     { const rw = $('#rb-win'); if (rw) { rw.className = 'rb-win'; rw.textContent = ''; } }
     floatXP(`+${fmt(win)} XP`, 'gain');
-    // streak cap hit → the win is banked, the button retires
-    if (g.streak >= CONFIG.GAMBLE_MAX_STREAK) {
-      g.active = false;
-      showToast('BANKED', `×${Math.pow(2, g.streak)} — ${fmt(g.win)} XP banked. The house tips its hat.`);
-    }
+    // No streak cap: every heads keeps the streak alive — only tails ends it.
   } else {
     removeXP(sk, win); // the win is erased — the spin settles as a plain loss
     g.win = 0;
@@ -10009,10 +10117,14 @@ function fmtDur(ms) {
    Each category of buyable is its own section with a tappable header. The open/
    closed state persists in state.ui.shopCollapsed (group id -> bool), so any
    re-render — buy, claim, or the 1s countdown expiring a boost — re-applies the
-   player's chosen layout. Default: every group open, so nothing is hidden by
-   surprise; the player minimises what they want and it sticks. */
+   player's chosen layout. Default: every group COLLAPSED, so the shop loads
+   compact; once the player opens or closes a group, that explicit choice
+   (stored true/false) sticks. Legacy saves map cleanly: a stored `true`
+   (they collapsed it) stays collapsed; a stored `false` (they re-opened it)
+   stays open; groups they never touched now default to collapsed. */
 function shopGroup(id, icon, title, summary, bodyEl) {
-  const collapsed = !!(state.ui && state.ui.shopCollapsed && state.ui.shopCollapsed[id]);
+  const _sgSc = (state && state.ui && state.ui.shopCollapsed) ? state.ui.shopCollapsed : null;
+  const collapsed = !_sgSc || _sgSc[id] !== false; // absent = collapsed (default); explicit false = open
   const g = document.createElement('section');
   g.className = 'shop-group';
   g.dataset.id = id;
@@ -10035,7 +10147,8 @@ function toggleShopGroup(id) {
   if (!state) return;
   state.ui = state.ui || {};
   if (!state.ui.shopCollapsed || typeof state.ui.shopCollapsed !== 'object') state.ui.shopCollapsed = {};
-  state.ui.shopCollapsed[id] = !state.ui.shopCollapsed[id];
+  const effCollapsed = state.ui.shopCollapsed[id] !== false; // effective state (absent = collapsed)
+  state.ui.shopCollapsed[id] = !effCollapsed;                // store the explicit new state
   const collapsed = !!state.ui.shopCollapsed[id];
   const g = document.querySelector(`.shop-group[data-id="${id}"]`);
   if (g) {
@@ -10221,7 +10334,7 @@ function renderShop() {
   const zo = effectiveZone();
   const upgBody = document.createElement('div');
   for (const u of CONFIG.UPGRADES) {
-    let owned = false, extra = 'UNTIL RESET', btnDisabled = false, fastOn = true;
+    let owned = false, extra = 'UNTIL RESET', btnDisabled = false, fastOn = true, mbCap = false;
     const isFast = (u.id === 'autofast' || u.id === 'gardenfast');
     if (isFast) {
       owned = (u.id === 'autofast') ? !!state.autofast : !!state.gardenfast;
@@ -10240,7 +10353,11 @@ function renderShop() {
         : `${zo.name.toUpperCase()} · ${safeCount}/${ZONES.length} ZONES SAFE`;
     } else if (u.id === 'maxbet') {
       const bonus = (state.maxBetBonus || 0);
-      extra = bonus > 0 ? `YOURS · +${fmt(bonus)} STACKED` : `YOURS · ${fmt(playerMaxBet())}`;
+      mbCap = bonus >= (CONFIG.MAXBET_BONUS_MAX || 5000);
+      if (mbCap) { owned = true; btnDisabled = true; } // at the +5K cap → maxed-out card, buy locked
+      extra = mbCap ? `CAP REACHED · +${fmt(CONFIG.MAXBET_BONUS_MAX)} TOTAL`
+            : bonus > 0 ? `YOURS · +${fmt(bonus)} / ${fmt(CONFIG.MAXBET_BONUS_MAX)}`
+            : `UP TO +${fmt(CONFIG.MAXBET_BONUS_MAX)} TOTAL`;
     } else if (u.id === 'afkspins') {
       extra = `${state.afkSpins || 0} SPINS BANKED`;
     }
@@ -10251,12 +10368,16 @@ function renderShop() {
     const fastGame = (u.id === 'autofast') ? 'SLOTS' : 'GARDEN';
     const upgBtn = fastOwnedToggle
       ? `<button class="bc-buy ${fastOn ? 'af-on' : 'af-off'}" data-fast-toggle="${u.id}">⏩ ${fastGame} · ${fastOn ? 'ON' : 'OFF'}</button>`
-      : `<button class="bc-buy" data-upg="${u.id}" ${btnDisabled ? 'disabled' : ''}>${owned ? '✓ OWNED' : `BUY · ${fmt(u.price)} 🪙`}</button>`;
+      : `<button class="bc-buy" data-upg="${u.id}" ${btnDisabled ? 'disabled' : ''}>${owned ? (mbCap ? '✓ MAXED' : '✓ OWNED') : `BUY · ${fmt(u.price)} 🪙`}</button>`;
     const upgStatus = fastOwnedToggle
       ? ((u.id === 'autofast') ? (fastOn ? 'SLOTS · fast spins on' : 'SLOTS · full reels on') : (fastOn ? 'GARDEN · fast blooms on' : 'GARDEN · full blooms on'))
-      : (owned ? 'yours until reset' : (afford ? 'Ready' : `Need ${fmt(u.price - (state.coins || 0))} more 🪙`));
+      : (owned ? (mbCap ? 'cap reached — fully raised' : 'yours until reset') : (afford ? 'Ready' : `Need ${fmt(u.price - (state.coins || 0))} more 🪙`));
+    // AUTO FAST / GARDEN FAST — the nameplate is the visible ON/OFF toggle:
+    // ON = bright (reads like an unpurchased upgrade), OFF = greyed (reads like a
+    // maxed-out upgrade). The owned gold border stays in both states.
+    const fastStateCls = fastOwnedToggle ? (fastOn ? ' fast-on' : ' fast-off') : '';
     const card = document.createElement('div');
-    card.className = 'boost-card upgrade rarity-' + u.rarity + (owned ? ' maxed' : '');
+    card.className = 'boost-card upgrade rarity-' + u.rarity + (owned ? ' maxed' : '') + fastStateCls;
     card.innerHTML = `
       <div class="bc-top">
         <span class="bc-icon">${u.icon}</span>
@@ -10334,7 +10455,7 @@ function renderShop() {
         </div>
         <div class="well-shelf">
           <div class="well-shelf-head">ACTIVE WISHES <span class="well-shelf-num${shelfFull ? ' full' : ''}">${activeCount} / ${activeCap}</span></div>
-          <div class="well-shelf-note">${shelfFull ? 'shelf full — new active wishes must be walked away from (the offering still feeds the gods)' : 'you can hold up to ' + activeCap + ' active (timed / x-use) wishes at a time — instant wishes don\u2019t count'}</div>
+          <div class="well-shelf-note">${shelfFull ? 'shelf full — the well is sealed: use a wish, or let one expire, to open a slot' : 'hold up to ' + activeCap + ' active wishes. Instant wishes take no slot, and neither do these timed buffs: auto-clicker, streak oil, fortune double, max-time, garden auto, garden pass, night shift'}</div>
         </div>
       </div>
       <div class="boost-card well-rewards-card">
@@ -10355,19 +10476,19 @@ function renderShop() {
           <span class="bc-dur">POCKET · ${fmt(state.coins || 0)} 🪙</span>
         </div>
         <div class="well-slider-row">
-          <input type="range" id="well-slider" min="0" max="100" step="1" value="20" aria-label="Offering size (100 to 10,000,000 coins)">
+          <input type="range" id="well-slider" min="0" max="100" step="1" value="20" aria-label="Offering size (100 to 10,000,000 coins)"${shelfFull ? ' disabled' : ''}>
         </div>
         <div class="well-value-row">
           <span class="well-value" id="well-value">1,000</span>
-          <input type="text" id="well-input" class="well-input" inputmode="numeric" value="1000" aria-label="Exact offering amount" placeholder="100 – 10,000,000">
+          <input type="text" id="well-input" class="well-input" inputmode="numeric" value="1000" aria-label="Exact offering amount" placeholder="100 – 10,000,000"${shelfFull ? ' disabled' : ''}>
         </div>
         <div class="well-chips" id="well-chips">
-          ${W.PRESETS.map(p => `<button class="well-chip" type="button" data-well-preset="${p}">${p >= 1000000 ? (p / 1000000) + 'M' : (p / 1000) + 'K'}</button>`).join('')}
+          ${W.PRESETS.map(p => `<button class="well-chip" type="button" data-well-preset="${p}"${shelfFull ? ' disabled' : ''}>${p >= 1000000 ? (p / 1000000) + 'M' : (p / 1000) + 'K'}</button>`).join('')}
         </div>
         <div class="well-mood" id="well-mood">the gods have their backs turned to you</div>
         <div class="bc-buy-row">
-          <button class="bc-buy well-offer-btn" id="well-offer-btn" type="button">🪣 OFFER INTO THE WELL</button>
-          <span class="bc-status" id="well-status">the gods await your offering</span>
+          <button class="bc-buy well-offer-btn" id="well-offer-btn" type="button"${shelfFull ? ' disabled' : ''}>🪣 OFFER INTO THE WELL</button>
+          <span class="bc-status" id="well-status">${shelfFull ? 'SHELF FULL — the well is sealed' : 'the gods await your offering'}</span>
         </div>
       </div>`;
     // Live bindings — renderShop() fully rebuilds on every change, so bind fresh
@@ -10385,8 +10506,10 @@ function renderShop() {
       valueEl.textContent = fmt(c);
       moodEl.textContent = wellBand(c).msg;
       const short = (state.coins || 0) < c;
-      offerBtn.disabled = !!short;
-      statusEl.textContent = short ? 'Need ' + fmt(c - (state.coins || 0)) + ' more 🪙' : 'the gods await your offering';
+      const sealed = !!shelfFull; // the well is sealed at a full shelf — nothing to offer
+      offerBtn.disabled = !!short || sealed;
+      statusEl.textContent = sealed ? 'SHELF FULL \u2014 the well is sealed: use a wish, or let one expire, to open a slot'
+        : (short ? 'Need ' + fmt(c - (state.coins || 0)) + ' more 🪙' : 'the gods await your offering');
       statusEl.className = 'bc-status' + (short ? ' poor' : '');
     };
     // CASH IN — the favor counter is full: the CASH IN button (which replaces the
@@ -10415,18 +10538,21 @@ function renderShop() {
     offerBtn.addEventListener('click', () => {
       const c = parseInt(input.value, 10) || W.MIN_COST;
       const res = wellOpen(c);
+      if (res.error === 'shelf') { showToast('WISH SHELF FULL', 'the well is sealed \u2014 use a wish, or let one expire, to open a slot'); if (typeof audio !== 'undefined') audio.lose(); renderShop(); return; }
       if (res.error === 'coins') { showToast('NOT ENOUGH COINS', 'The well keeps what it is given'); if (typeof audio !== 'undefined') audio.lose(); renderShop(); return; }
       if (res.error === 'cost') { showToast('TOO SMALL AN OFFERING', 'Offer at least ' + W.MIN_COST + ' coins'); return; }
       renderShop(); // coins + favor moved — refresh the shop behind the modal
       openWellCrate(res);
     });
     // WHAT'S IN THE WELL — SHOW/HIDE toggle (state persists via shopCollapsed.
-    // Default OPEN: the player should see what is on the table before offering).
+    // Default CLOSED like every other shop group; the player taps SHOW to see
+    // the table before offering — and that choice sticks).
     const rwHead = wb.querySelector('#well-rewards-head');
     const rwBody = wb.querySelector('#well-rewards-body');
     const rwHint = wb.querySelector('#well-rewards-hint');
     if (rwHead && rwBody && rwHint) {
-      let rwCollapsed = !!(state.ui && state.ui.shopCollapsed && state.ui.shopCollapsed.wellRewards);
+      const _rwSc = (state && state.ui && state.ui.shopCollapsed) ? state.ui.shopCollapsed : null;
+      let rwCollapsed = !_rwSc || _rwSc.wellRewards !== false; // absent = collapsed (new default)
       const applyRw = () => {
         rwBody.classList.toggle('hidden', rwCollapsed);
         rwHead.classList.toggle('collapsed', rwCollapsed);
@@ -10551,6 +10677,33 @@ function renderHelp() {
   const box = $('#help-paytable');
   if (!box) return;
   box.innerHTML = '';
+  // GAME RULE GROUPS — each game's rules live inside its own dropdown menu
+  // (SLOTS · FLOWER GARDEN · DUEL ARENA). All groups start tucked away so the
+  // help tab stays compact; open a menu to read that game's rules. mkGroup()
+  // appends the group to the box in call order and hands back its body.
+  const mkGroup = (icon, name, tag) => {
+    const g = document.createElement('div');
+    g.className = 'help-group';
+    g.innerHTML = `
+      <button class="hg-head" type="button" aria-expanded="false">
+        <span class="hg-ico">${icon}</span> ${name}
+        <span class="hg-tag">${tag}</span>
+        <span class="hg-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="hg-body hidden"></div>`;
+    g.querySelector('.hg-head').addEventListener('click', () => {
+      const body = g.querySelector('.hg-body');
+      const open = g.classList.toggle('open');
+      body.classList.toggle('hidden', !open);
+      g.querySelector('.hg-head').setAttribute('aria-expanded', String(open));
+      audio.click();
+    });
+    box.appendChild(g);
+    return g.querySelector('.hg-body');
+  };
+  const slotsBody = mkGroup('🎰', 'SLOTS', 'PAYTABLE · 3 MACHINES · BLESSING');
+  const fgBody = mkGroup('🌸', 'FLOWER GARDEN', '3 QUICK GAMES');
+  const daBody = mkGroup('⚔️', 'DUEL ARENA', '3 BOSSES');
   // BLESSING — the roguelite gift (✨). Created here but appended LAST (after the FORTUNE item), just before TUTORIALS.
   let hb = null; // created above, appended LAST (after the FORTUNE/machines — see end of renderHelp)
   if (CONFIG.ROGUE_ENABLED !== false) {
@@ -10624,7 +10777,7 @@ function renderHelp() {
     tableSec.querySelector('.hm-toggle').setAttribute('aria-expanded', String(open));
     audio.click();
   });
-  box.appendChild(tableSec);
+  slotsBody.appendChild(tableSec);
   // MACHINES — they share the paytable; each has its own character (wheel + pot).
   for (const m of CONFIG.SLOT_MACHINES) {
     const active = state.machine === m.id;
@@ -10669,9 +10822,9 @@ function renderHelp() {
       sec.querySelector('.hm-toggle').setAttribute('aria-expanded', String(open));
       audio.click();
     });
-    box.appendChild(sec);
+    slotsBody.appendChild(sec);
   }
-  if (hb) box.appendChild(hb); // BLESSING gift box: after the FORTUNE/machine cards, before the FLOWER GARDEN card
+  if (hb) slotsBody.appendChild(hb); // BLESSING gift box: after the FORTUNE/machine cards (inside the SLOTS menu)
   // FLOWER GARDEN — the second table (GAMES tab). Compact card: the 3 games
   // and the 3 shop boosts that bend them. (The garden's secret stays a secret —
   // no mention of it here; it reveals itself only when it blooms.)
@@ -10691,7 +10844,7 @@ function renderHelp() {
         </div>
         <div class="hb-legend">🛒 Three shop boosts bend the garden (Shop → FLOWER GARDEN BOOSTS): 🌷 BLOOM BONUS — every win +10%→+50% · 🌑 DARK PETAL — the garden's hidden secret blooms a little more often (each level nudges it) · 🧭 TRUE CALL — 50/50 tips +1→+5 pts toward you · all level to L5, time stacks to 1h</div>
       </div>`;
-    box.appendChild(fg);
+    fgBody.appendChild(fg);
   }
   // DUEL ARENA — the third table (GAMES tab). Compact card: the 3 bosses,
   // the power rule, the holy-ground rule and the bloodied-token economy.
@@ -10714,7 +10867,7 @@ function renderHelp() {
         </div>
         <div class="hb-legend">🛡 The arena pays XP + coins only — no pack loot comes out of it, so the items you trained for stay exactly where you left them. Train more. Come back stronger.</div>
       </div>`;
-    box.appendChild(da);
+    daBody.appendChild(da);
   }
   // WISHING WELL — the Shop's coin-sinker crate (the big offer). The player
   // understands the mood bands + favor before spending a coin. Structured like
@@ -11057,16 +11210,16 @@ function init() {
   if ($('#btn-maxbet')) $('#btn-maxbet').addEventListener('click', (e) => {
     e.stopPropagation();
     if (!state) return;
-    // MAX BET ⤴: land EXACTLY on your total max bet (zone base + boosts),
-    // clamped to the XP you hold — as the top payline count × a computed
-    // per-line value (the dials keep the real-slot feel; the TOTAL is what's
-    // ruled). Every game's last control = your max bet, slots included.
-    const LINES = CONFIG.LINE_OPTIONS;
+    // MAX BET ⤴: land EXACTLY on your total max bet (zone base + boosts), clamped to the
+    // XP you hold — and AUTO-SELECT the LINES × PER LINE split for that value, so both
+    // dials land on real buttons (the richest payline set whose per-line is a valid
+    // denomination). Every game's last control = your max bet, slots included.
     const maxTotal = Math.min(playerMaxBet(), Math.max(1, Math.floor(state.skills[state.selectedSkill].xp)));
-    slots.lines = LINES[LINES.length - 1];
-    slots.betPerLine = Math.max(1, maxTotal / slots.lines);
+    const split = bestBetSplit(maxTotal);
+    slots.lines = split.lines;
+    slots.betPerLine = split.perLine;
     audio.big();
-    setPaylinesVisible(true); // MAX BET lights every line the player can actually use
+    setPaylinesVisible(true); // MAX BET lights exactly the lines the split uses
     renderSlots();
   });
 
@@ -11084,11 +11237,12 @@ function init() {
       const maxTotal = Math.min(playerMaxBet(), Math.max(1, Math.floor(state.skills[state.selectedSkill].xp)));
       if (isNaN(v) || v < 1) { v = slots.lines * slots.betPerLine; inp.value = v; audio.click(); renderSlots(); return; }
       v = Math.min(v, maxTotal);
-      const LINES = CONFIG.LINE_OPTIONS;
-      const divisors = LINES.filter(l => v % l === 0);
-      const lines = divisors.length ? divisors[divisors.length - 1] : 1;
-      slots.lines = lines;
-      slots.betPerLine = v / lines; // exact: lines × per-line = the typed total
+      // SAME split rule as MAX BET ⤴ (one source of truth): both dials land on real
+      // buttons (richest payline set whose per-line is a valid denomination) — and the
+      // typed total lands EXACTLY, so typing N and tapping MAX BET at N agree.
+      const split = bestBetSplit(v);
+      slots.lines = split.lines;
+      slots.betPerLine = split.perLine;
       inp.value = v;
       audio.click();
       setPaylinesVisible(true);
@@ -11179,12 +11333,18 @@ function init() {
 
   // Machine selector (Cash Tornado-style) — delegated: renderSlots() rebuilds #machine-row
   // on every render, so per-card listeners would be lost. One listener on document
-  // catches all cards now and forever.
+  // catches all cards now and forever. GATED (the flower-game rule): while a spin
+  // is in flight, a card tap is refused with a toast — the spin finishes first.
   document.addEventListener('click', (e) => {
     const c = e.target && e.target.closest ? e.target.closest('#machine-row .mcard') : null;
     if (!c) return;
+    const m = selectMachine(c.dataset.machine);
+    if (!m) {
+      audio.lose(); // soft deny — the tap did NOT change the machine
+      showToast('SPIN IN FLIGHT', 'let this spin land before you switch machines');
+      return;
+    }
     audio.click();
-    selectMachine(c.dataset.machine);
     renderSlots();
     renderHelp();
   });
