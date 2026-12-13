@@ -28,8 +28,12 @@
         </div>
       </button>
       <div class="burger-menu" id="burger-menu" hidden>
-        <!-- ZONE — the one and only zone selector (renderZoneMenu fills #zone-menu) -->
-        <div id="zone-menu"></div>
+        <!-- ZONE — the one and only zone selector. A collapsed SUB-MENU: the
+             ZONE row expands the list (renderZoneMenu fills #zone-menu). -->
+        <button class="bm-row bm-zone-toggle" id="zone-toggle" type="button" aria-expanded="false">
+          <span class="bm-ico">🗺️</span><span class="bm-label">Zone</span><span class="bm-state" id="zone-toggle-state">▾</span>
+        </button>
+        <div class="zone-submenu" id="zone-menu" hidden></div>
         <div class="bm-sep"></div>
         <div class="bm-section">SETTINGS</div>
         <button class="bm-row" id="bm-save" type="button">
@@ -120,7 +124,7 @@
         <div class="fg-top-chips">
           <button class="zone-chip right fg-maxbet" id="fg-maxbet" type="button" title="Tap to set your bet to the max">
             <span class="zone-chip-label">MAX BET ⤴</span>
-            <span class="zone-chip-val" id="fg-maxbet-val">5,000 XP</span>
+            <span class="zone-chip-val" id="fg-maxbet-val">2,500 XP</span>
           </button>
         </div>
       </div>
@@ -152,7 +156,7 @@
       <!-- ZONE cap readout + CUSTOM BET entry (granular). MAX BET ⤴ now lives in the
            top chip row (next to YOU ARE IN), mirroring the slots layout. -->
       <div class="fg-cap-row">
-        <span class="fg-cap" id="fg-cap">ZONE MAX 5,000 XP</span>
+        <span class="fg-cap" id="fg-cap">ZONE MAX 2,500 XP</span>
         <input type="number" id="fg-bet-input" class="fg-bet-input" inputmode="numeric" min="1" step="1" placeholder="BET XP" aria-label="Custom bet (XP)" />
       </div>
       <!-- per-game picker: G1 colour call / G2 three picks / G3 poker-hands dropdown (renderFlowers) -->
@@ -188,7 +192,7 @@
       </div>
       <button class="zone-chip right slots-maxbet" id="btn-maxbet" type="button" title="Tap to set your bet to the max">
         <span class="zone-chip-label">MAX BET ⤴</span>
-        <span class="zone-chip-val" id="zone-chip-maxbet">5,000 XP</span>
+        <span class="zone-chip-val" id="zone-chip-maxbet">2,500 XP</span>
       </button>
     </div>
 
@@ -199,6 +203,12 @@
     <div id="win-row" class="win-row">
       <button id="btn-gamble" class="gamble-btn hidden">⚡ RISK IT</button>
     </div>
+
+    <!-- WISHING WELL active buffs that apply to SLOTS — a quiet chip row mirroring
+         the flower game's #fg-wishes (same shape, gold tint for the machine). It
+         sits just under the RISK bar, above the reels, and hides itself (:empty)
+         when nothing is banked, so it never adds clutter. -->
+    <div class="slot-wishes" id="slot-wishes"></div>
 
     <!-- Reels -->
     <div class="machine" id="machine">
@@ -337,6 +347,21 @@
       <div id="duel-stage">
         <div id="duel-fighters"></div>
         <div class="tap-hint duel-tap-hint" id="duel-tap-hint">TAP THE ARENA TO FIGHT</div>
+        <!-- TAP-TO-FIGHT CONFIRM (accidental-start guard): the FIRST tap (FIGHT
+             button or the arena) ARMS this overlay instead of starting the bout.
+             A SECOND tap on it FIRES the fight. Tapping any other control (bet
+             chips, boss, MAX BET, the stake box) dismisses it and lets that control
+             work — the "let me change my bet" escape hatch between fights. -->
+        <div id="duel-tap-fight" class="duel-tap-fight hidden">
+          <div class="dtf-ico">⚔️</div>
+          <div class="dtf-title">TAP TO FIGHT</div>
+          <div class="dtf-sub">tap again to begin · tap a control to change your bet</div>
+        </div>
+        <!-- RESULT FLASH: the verdict word ("VICTORY" / "DEFEATED") that slams across
+             the arena the moment a fight settles — makes the end-of-fight unmistakable
+             on top of the result plate + celebrate rim. Pure theatre, non-interactive,
+             low-detail-safe. -->
+        <div id="duel-result-flash" class="duel-result-flash hidden"></div>
       </div>
     </div>
     <!-- BOSS SELECTOR (the arena's "machine selector": 3 bosses, each a WHOLE skill
@@ -360,7 +385,7 @@
       <button id="btn-fight" class="duel-fight-btn" type="button">⚔️ FIGHT</button>
       <button id="btn-duel-auto" class="duel-auto-btn" type="button" title="Bank 500 BLOODIED TOKENS to unlock INSTANT FIGHT (until reset)">⚡ INSTANT<br>500 🩸</button>
     </div>
-    <!-- BLOODIED TOKENS panel (1 per fight, win or lose; 500 unlocks ⚡ INSTANT) -->
+    <!-- BLOODIED TOKENS panel (1 per WIN; 500 unlocks ⚡ INSTANT) -->
     <div class="duel-tokens" id="duel-tokens"></div>
   </main>
 

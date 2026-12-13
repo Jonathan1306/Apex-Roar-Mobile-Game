@@ -143,8 +143,11 @@ button.brand:active{transform:scale(.96);}
   -webkit-overflow-scrolling:touch;
 }
 .burger-menu[hidden]{display:none;}
-/* in-flow zone section — reuses the zm-* row styles, just not the absolute box */
-#zone-menu{display:flex;flex-direction:column;gap:5px;}
+/* in-flow zone section — reuses the zm-* row styles, just not the absolute box.
+   Now a COLLAPSED sub-menu under the ZONE row: hidden by default, indented with
+   a left rule so it reads as nested, and the [hidden] override wins over flex. */
+#zone-menu{display:flex;flex-direction:column;gap:5px;margin:1px 0 3px 4px;padding-left:8px;border-left:2px solid rgba(var(--gold-rgb),.30);}
+#zone-menu[hidden]{display:none;}
 .bm-sep{height:1px;background:rgba(var(--gold-rgb),.25);margin:3px 2px;flex:0 0 auto;}
 .bm-section{
   font-family:'Cinzel',serif;font-size:10px;font-weight:800;letter-spacing:.16em;
@@ -1768,15 +1771,27 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
    The row keeps a FIXED height even when the button is hidden, so the rest of
    the layout never shifts up and down between spins. */
 .win-row{
-  min-height:52px;
+  min-height:44px; /* tightened so the RISK bar hugs the win banner (was 52px) */
   display:flex;align-items:center;
   background:transparent;border:0;border-radius:0;
 }
 .win-row .gamble-btn{
-  width:100%;margin-top:0;padding:12px 16px;
+  width:100%;margin-top:0;padding:9px 14px; /* tighter padding = closer to the banner */
   font-size:15px;white-space:nowrap;
 }
 .win-row .gamble-btn.hidden{display:none;}
+/* --- WISHING WELL active-buff chips (SLOTS tab) — a quiet chip row mirroring the
+   flower game's .fg-wishes: same shape/size, gold tint to match the machine. Sits
+   just under the RISK bar, above the reels. Hidden entirely when nothing is banked
+   (:empty), so it never adds clutter. Static (no animation) so low-detail is safe. */
+.slot-wishes{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:6px 2px 4px;}
+.slot-wishes:empty{display:none;}
+.slot-wish{
+  padding:4px 8px;border-radius:9px;
+  background:linear-gradient(135deg,rgba(255,201,66,.18),rgba(255,201,66,.05));
+  border:1px solid rgba(255,201,66,.5);
+  font-size:10px;font-weight:800;letter-spacing:.03em;color:#ffe6a8;
+}
 .machine.shake{animation:shake .45s;}
 @keyframes shake{
   0%,100%{transform:translateX(0);}
@@ -3958,6 +3973,56 @@ body.low-detail .fg-plant{transition:none;}
   100%{box-shadow:inset 0 2px 16px rgba(0,0,0,.6), 0 4px 16px rgba(0,0,0,.35);}
 }
 #duel-stage.busy .duel-tap-hint{animation:none;opacity:1;color:var(--gold2);}
+/* TAP-TO-FIGHT CONFIRM (accidental-start guard): a semi-transparent shield over the
+   arena, armed by the FIRST tap and fired by the SECOND. It keeps the matchup +
+   power readout visible behind it, and doubles as the "change my bet" escape —
+   tapping any other control dismisses it. The idle hint text is hidden while armed
+   so the two "tap" prompts never stack. */
+.duel-tap-fight{
+  position:absolute;inset:0;z-index:6;border-radius:16px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  background:rgba(6,9,18,.74);
+  backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px);
+  cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.duel-tap-fight.hidden{display:none;}
+.dtf-ico{font-size:30px;line-height:1;filter:drop-shadow(0 0 12px rgba(var(--gold-rgb),.5));animation:dtfPulse 1.1s ease-in-out infinite;}
+.dtf-title{font-family:'Cinzel',serif;font-weight:900;font-size:17px;letter-spacing:.22em;color:var(--gold2);text-shadow:0 0 14px rgba(var(--gold-rgb),.4);}
+.dtf-sub{font-size:9.5px;font-weight:700;letter-spacing:.05em;color:var(--dim);max-width:84%;text-align:center;line-height:1.5;}
+@keyframes dtfPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.12);}}
+#duel-stage.armed .duel-tap-hint{opacity:0;}
+body.low-detail .dtf-ico{animation:none;}
+/* RESULT FLASH — the verdict word (VICTORY / DEFEATED) that slams across the arena
+   the instant a fight settles. It dims the stage behind a big glowing word so the
+   end-of-fight reads unmistakably (on top of the result plate + celebrate rim).
+   Non-interactive (pointer-events:none) so it never blocks the next tap-to-arm;
+   the word is the same Cinzel face as the game's other big beats. */
+.duel-result-flash{
+  position:absolute;inset:0;z-index:8;border-radius:16px;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+.duel-result-flash.hidden{display:none;}
+.duel-result-flash.win.show{background:radial-gradient(ellipse at center, rgba(61,220,132,.12), rgba(6,9,18,.66));}
+.duel-result-flash.lose.show{background:radial-gradient(ellipse at center, rgba(255,93,108,.14), rgba(6,9,18,.68));}
+.drf-word{
+  font-family:'Cinzel',serif;font-weight:900;
+  font-size:clamp(30px,11vw,52px);letter-spacing:.26em;
+  padding:8px 20px;white-space:nowrap;
+}
+.duel-result-flash.win .drf-word{color:#eafff3;text-shadow:0 0 16px rgba(61,220,132,.85), 0 0 44px rgba(61,220,132,.5);}
+.duel-result-flash.lose .drf-word{color:#ffd7dc;text-shadow:0 0 16px rgba(255,93,108,.85), 0 0 44px rgba(255,93,108,.5);}
+.duel-result-flash.show .drf-word{animation:drfPop 1.6s cubic-bezier(.2,1.3,.4,1) both;}
+@keyframes drfPop{
+  0%{transform:scale(.4);opacity:0;}
+  18%{transform:scale(1.06);opacity:1;}
+  30%{transform:scale(1);}
+  78%{transform:scale(1);opacity:1;}
+  100%{transform:scale(1.05);opacity:0;}
+}
+/* low-detail: a plain fade (no scale bounce) still reads the verdict clearly */
+body.low-detail .duel-result-flash.show .drf-word{animation:drfFade 1.6s ease-out both;}
+@keyframes drfFade{0%{opacity:0;}15%{opacity:1;}80%{opacity:1;}100%{opacity:0;}}
 
 /* THE FIGHTERS — YOU (left, green) vs the BOSS (right, blood-red). The avatar is
    the boss's face (per boss), the gear line shows how the ZONE arms it (zone 1 =
@@ -4012,14 +4077,15 @@ body.low-detail .fg-plant{transition:none;}
 .duel-boss-info .duel-skills{margin-top:3px;font-size:9.5px;letter-spacing:.03em;color:var(--dim2);}
 
 /* POWER + WIN CHANCE — the meta readout ("how to get stronger" lives here) */
+/* Bigger + taller on mobile (user request, twice) — and WRAP instead of clip:
+   a 9-digit POWER figure must never get cut off by an ellipsis on a narrow screen. */
 .duel-power{
-  padding:13px 12px;border-radius:12px;text-align:center;
+  padding:17px 14px;border-radius:12px;text-align:center;
   background:linear-gradient(180deg,rgba(77,163,255,.10),rgba(77,163,255,.03));
   border:1.5px solid rgba(77,163,255,.35);
-  font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--dim);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:13.5px;font-weight:800;letter-spacing:.06em;color:var(--dim);line-height:1.55;
 }
-.duel-power b{font-family:'Cinzel',serif;font-size:12px;color:var(--gold2);letter-spacing:.04em;}
+.duel-power b{font-family:'Cinzel',serif;font-size:16px;color:var(--gold2);letter-spacing:.04em;white-space:nowrap;}
 
 /* ACTION ROW — FIGHT (the big red call) + ⚡ INSTANT (the 500-token unlock) */
 .duel-action-row{display:flex;gap:10px;align-items:stretch;}

@@ -140,10 +140,14 @@ const CONFIG = {
     t5: { name: 'RADIANT',   accent: '#ff5d7d', accent2: '#ff93a9', deep: '#c22849' },
   },
   AUTO_SAVE_MS: 5000,
-  // Zone max bets — the base ceiling per zone. The frontier, WILDARNAS (2278–2760),
-  // tops the table at 50,000. The ceiling is a floor, not a wall: MAX BET +5K
-  // upgrades and a player's remembered peak can lift the personal ceiling above it.
-  ZONE_MAX_BET: { redbridge: 5000, draynar: 10000, faladar: 15000, varrook: 25000, wildarnas: 50000 },
+  // Zone max bets — the base ceiling per zone for SLOTS + FLOWER GARDEN (the two
+  // single-skill games). The DUEL ARENA is the ONE exception and runs ×8 HIGHER
+  // (CONFIG.DUEL.ZONE_CAPS) because its bet splits across 7–8 skills (user ruling).
+  // Pulled back one tier (the user's "slow it down" call): Red Bridge now 2,500
+  // and the frontier, WILDARNAS (2278–2760), tops the table at 25,000. The
+  // ceiling is a floor, not a wall: MAX BET +5K upgrades and a player's
+  // remembered peak can lift the personal ceiling above it.
+  ZONE_MAX_BET: { redbridge: 2500, draynar: 5000, faladar: 10000, varrook: 15000, wildarnas: 25000 },
   // WILDARNAS FLOURISH: games played while you are IN the frontier pay +25% coins
   // (the endgame reward for reaching it). zoneCoinMult() applies it at the
   // play-coin sites only — refunds, bounties and well payouts are unaffected.
@@ -170,16 +174,20 @@ const CONFIG = {
     FIGHT_TICKS: 30,    // a fight = 30 ticks (≈30s at rest); 1 tap = 1 tick (speed-up, never a skip)
     TICK_MS: 1000,      // rest interval between ticks (scaled by fxScale() in low-detail)
     FIGHT_HP: 100,      // both sides start at 100 HP — the choreography pool (not damage math)
-    // ZONE-GATED stakes: the arena's version of the slot/garden cap. Mirrors the FLOWER
-    // table exactly (the user-approved call) — the top chip IS the zone's base cap.
-    // Personal MAX BET upgrades + LIFETIME zone locks lift it (see duelCap()).
-    ZONE_CAPS: { redbridge: 5000, draynar: 50000, faladar: 250000, varrook: 1000000, wildarnas: 5000000 },
-    BETS: { // quick chips per zone — the top chip IS the zone's base cap
-      redbridge: [1, 1000, 5000],
-      draynar:   [1, 1000, 10000, 50000],
-      faladar:   [1, 1000, 10000, 100000, 250000],
-      varrook:   [1, 1000, 10000, 100000, 1000000],
-      wildarnas: [1, 1000, 10000, 100000, 1000000, 5000000],
+    // ZONE-GATED stakes — the arena's cap runs HIGHER than slots + garden (user
+    // ruling: the arena is the ONE exception to the unified zone table). A bet
+    // here is split across the boss's WHOLE skill group (7–8 skills), so the cap
+    // is the UNIFIED zone table × 8 (the group size) = parity: maxing the arena
+    // stakes ~one single-skill max per skill, so the ×1.8 reward isn't a trickle.
+    // Still hard-capped by the group's real XP pool (duelCap→startDuelFight), so
+    // it can't grant power. Personal MAX BET upgrades + LIFETIME locks still lift it.
+    ZONE_CAPS: { redbridge: 20000, draynar: 40000, faladar: 80000, varrook: 120000, wildarnas: 200000 },
+    BETS: { // quick chips per zone — the top chip IS the zone's ARENA cap
+      redbridge: [1, 1000, 10000, 20000],
+      draynar:   [1, 1000, 10000, 40000],
+      faladar:   [1, 1000, 10000, 80000],
+      varrook:   [1, 1000, 10000, 100000, 120000],
+      wildarnas: [1, 1000, 10000, 100000, 200000],
     },
   },
   /* ============================================================
@@ -216,10 +224,10 @@ const CONFIG = {
   },
   LINE_OPTIONS: [1, 3, 5, 10, 16],      // active-payline choices (first N of PAYLINE_DEFS)
   BET_PER_LINE_OPTIONS: [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2000, 5000, 10000], // denomination choices
-  // Top rungs reach the Wildarnas 50,000 base max bet EXACTLY (10 × 5000) and carry
-  // headroom for MAX BET +5K upgrades (10 × 10000 = 100,000). MAX BET picks the
+  // Top rungs reach the Wildarnas 25,000 base max bet EXACTLY (5 × 5000) and carry
+  // headroom for MAX BET +5K upgrades (5 × 10000 = 50,000). MAX BET picks the
   // biggest lines × denomination product that fits under your ceiling — every zone
-  // base (5K/10K/15K/25K/50K) is now exactly reachable.
+  // base (2.5K/5K/10K/15K/25K) is now exactly reachable.
   // The 🎁 pinwheel pays `side × bet-per-line` (a fixed multiple of the
   // denomination, like a real slot bonus). Profiles tuned so the scatter
   // bonus is a rare big hit, and RTP stays in the 0.90–0.95 band for every
@@ -333,7 +341,8 @@ const CONFIG = {
     GARDEN_PASS_MS: 3600000,                    // GARDEN PASS: garden bet cap rises one zone tier for 1 hour
     // GARDEN PASS ceilings, keyed by the zone the player is IN (one tier above it;
     // Wildarnas — the frontier — gets half a tier beyond it so the wish still lands).
-    GARDEN_PASS_CAPS: { redbridge: 10000, draynar: 15000, faladar: 25000, varrook: 50000, wildarnas: 75000 },
+    // Pulled back one tier with the rest of the zone table.
+    GARDEN_PASS_CAPS: { redbridge: 5000, draynar: 10000, faladar: 15000, varrook: 25000, wildarnas: 50000 },
     STREAK_MAX_MS: 3600000,         // Auto-Clicker: max tap streak for 1 hour
     STREAK_OIL_MS: 1800000,         // Streak Oil: streak bonus ×2 for 30 min
     STREAK_OIL_MULT: 2,
@@ -469,16 +478,16 @@ const CONFIG = {
      bet as a jackpot (the game stops immediately). All tuning lives here. */
   FLOWER: {
     // ZONE-GATED stakes: the zone you're in caps how much you can plant — the garden now
-    // follows the SLOT table exactly (uniform max bets across games — user call). Your
-    // PERSONAL MAX BET +5K upgrades and LIFETIME zone locks lift the cap (see flowerCap());
-    // dropping a zone (without a lifetime lock) drops the cap with it.
-    ZONE_CAPS: { redbridge: 5000, draynar: 10000, faladar: 15000, varrook: 25000, wildarnas: 50000 },
+    // follows the UNIFIED zone table exactly (uniform max bets across games — user call).
+    // Your PERSONAL MAX BET +5K upgrades and LIFETIME zone locks lift the cap (see
+    // flowerCap()); dropping a zone (without a lifetime lock) drops the cap with it.
+    ZONE_CAPS: { redbridge: 2500, draynar: 5000, faladar: 10000, varrook: 15000, wildarnas: 25000 },
     BETS: { // quick chips per zone — the top chip IS the zone's base cap
-      redbridge: [1, 1000, 5000],
-      draynar:   [1, 1000, 10000],
-      faladar:   [1, 1000, 10000, 15000],
-      varrook:   [1, 1000, 10000, 25000],
-      wildarnas: [1, 1000, 10000, 25000, 50000],
+      redbridge: [1, 1000, 2500],
+      draynar:   [1, 1000, 5000],
+      faladar:   [1, 1000, 10000],
+      varrook:   [1, 1000, 10000, 15000],
+      wildarnas: [1, 1000, 10000, 15000, 25000],
     },
     TIERS: { redbridge: 'common', draynar: 'fine', faladar: 'mithril', varrook: 'gilded', wildarnas: 'mythic' }, // seed-pack quality — visual + name only, NO math delta
     BLACK_DIV: 500,            // black flower odds per player-planted seed = 1/500 (0.2%)
@@ -1912,15 +1921,15 @@ function deriveOutcomeName(linePays, bonus) {
 // 23 skills × 120 = 2,760 max total level → breakpoints span the full range (zoneForTotal clamps to the top zone).
 const ZONES = [
   { id: 'redbridge', name: 'Red Bridge', emoji: '🏘', min: 1,    max: 250,
-    desc: 'Your starting slum. A grimy dockside where the first bets are small and the slots are forgiving. Slot max bet 5,000 XP · Garden cap 5,000 XP.' },
+    desc: 'Your starting slum. A grimy dockside where the first bets are small and the slots are forgiving. Max bet 2,500 XP (slots + garden; the arena runs higher).' },
   { id: 'draynar',   name: 'Draynar',   emoji: '🏯', min: 251,  max: 600,
-    desc: 'The trading district. Lantern-lit market halls, bigger fish, and nerves of steel. Slot max bet 10,000 XP · Garden cap 10,000 XP.' },
+    desc: 'The trading district. Lantern-lit market halls, bigger fish, and nerves of steel. Max bet 5,000 XP (slots + garden; the arena runs higher).' },
   { id: 'faladar',   name: 'Faladar',   emoji: '🏰', min: 601,  max: 1500,
-    desc: 'The gilded keep. Gilded cages and gilded stakes. Slot max bet 15,000 XP · Garden cap 15,000 XP.' },
+    desc: 'The gilded keep. Gilded cages and gilded stakes. Max bet 10,000 XP (slots + garden; the arena runs higher).' },
   { id: 'varrook',   name: 'Varrook',   emoji: '🌋', min: 1501, max: 2277,
-    desc: 'The forbidden spire. Where legends go to ruin themselves at the biggest table in the realm. Slot max bet 25,000 XP · Garden cap 25,000 XP.' },
+    desc: 'The forbidden spire. Where legends go to ruin themselves at the biggest table in the realm. Max bet 15,000 XP (slots + garden; the arena runs higher).' },
   { id: 'wildarnas', name: 'Wildarnas', emoji: '🌌', min: 2278, max: 2760,
-    desc: 'The frontier. Where the realm ends and the sky begins — the biggest stakes ever offered. Slot max bet 50,000 XP · Garden cap 50,000 XP.' },
+    desc: 'The frontier. Where the realm ends and the sky begins — the biggest stakes ever offered. Max bet 25,000 XP (slots + garden; the arena runs higher).' },
 ];
 function zoneForTotal(totalLvl) {
   for (let i = ZONES.length - 1; i >= 0; i--) if (totalLvl >= ZONES[i].min) return ZONES[i];
@@ -1974,7 +1983,7 @@ function freshState() {
     capes: {},                    // MASTERY CAPE: skill id -> cape LEVEL (1 = earned at 99 → +1% winnings, 2 = upgraded at 120 → +2%). XP locks at 120. Legacy `true` reads as L1.
     // DUEL ARENA — the 3rd game-hall game (player-vs-boss). `boss` = the last-selected
     // boss (runtime memory, like flowers.game). `tokens` = BLOODIED TOKENS banked (1 per
-    // fight, win or lose) — a per-run currency: a reset wipes them. `autoOwned` = the
+    // WIN — a loss banks nothing) — a per-run currency: a reset wipes them. `autoOwned` = the
     // one-time INSTANT-FIGHT unlock (500 tokens) — "yours until reset", like autofast/gardenfast.
     duel: { boss: 'combat', tokens: 0, autoOwned: false },
     blessUnlocks: {},             // ROGUELITE BLESSINGS: blessing id -> true, one-time shop unlocks that join the pool of 3
@@ -3881,6 +3890,7 @@ function doReset() {
   if (typeof duel !== 'undefined') { // the DUEL ARENA's live engine (declared later in the file)
     duel.fighting = false; clearTimeout(duel._tickT); duel._fight = null;
     duel.busyToken++; // invalidate every pending fight-tick timeout
+    if (typeof duelSetArm === 'function') duelSetArm(false); // void any pending "TAP TO FIGHT" confirm
   }
   slots.gamble = { active: false, win: 0, streak: 0, flipping: false };
   train.skill = null; train.selectedMethod = null; train.progress = 0;
@@ -4605,6 +4615,7 @@ function setTab(id) {
   // an in-flight spin still pays out or loses normally after the player leaves.
   if (typeof refundFlowerInflight === 'function') refundFlowerInflight();
   if (typeof refundDuelInflight === 'function') refundDuelInflight(); // ARENA: a fight in flight refunds the stake (template rule)
+  if (id !== 'duel' && typeof duelSetArm === 'function') duelSetArm(false); // ARENA: a pending "TAP TO FIGHT" confirm dies with the tab
   if (id === 'zones') renderZones();
   if (id === 'inv') renderInv();
   if (id === 'duel') renderDuel(); // the arena control surface (idempotent; no-op-safe when hidden)
@@ -4667,8 +4678,8 @@ const TUTORIALS = {
     { hl: null, text: 'THE DUEL ARENA ⚔️ — HOLY GROUND. No shop buffs, no blessings, no well wishes: what wins here is TRAINING alone. Your skills, your items, your pets and capes.' },
     { hl: '#duel-boss-row', text: 'CHOOSE YOUR OPPONENT: 👹 WARLORD (combat skills), 🗿 TITAN (gathering), 🐲 FORGEMASTER (processing). Each one fights a WHOLE GROUP of your skills at once — and your zone arms them.' },
     { hl: '#duel-power', text: 'POWER IS THE ONLY CURRENCY: skill levels + pack items + pets + capes for that boss\u2019s group raise your POWER — and your win chance (it starts near 10% and climbs toward 60%). Level up mid-arena and the arena notices.' },
-    { hl: '#duel-bets', text: 'SET YOUR STAKE from the XP pool across the boss\u2019s whole group (your zone caps it; MAX BET ⤴ fills it). A win pays ×1.8, split evenly across the group. A loss loses it all — the XP shield still softens the blow.' },
-    { hl: '#btn-fight', text: 'TAP FIGHT — the bout plays out over 30 ticks, and every tap speeds it. Earn 500 🩸 BLOODIED TOKENS (one per fight) to unlock ⚡ INSTANT FIGHT. Good luck, challenger!' },
+    { hl: '#duel-bets', text: 'SET YOUR STAKE from the XP pool across the boss\u2019s whole group (your zone caps it; MAX BET ⤴ fills it). A win pays ×1.8, split evenly across the group. A loss loses it all — no shield, no softening: this is holy ground.' },
+    { hl: '#btn-fight', text: 'TAP FIGHT — the bout plays out over 30 ticks, and every tap speeds it. Earn 500 🩸 BLOODIED TOKENS (one per WIN) to unlock ⚡ INSTANT FIGHT. Good luck, challenger!' },
   ],
 };
 let coachState = { key: null, step: 0 };
@@ -5523,12 +5534,12 @@ function renderZoneMenu(box) {
       + `<span class="zm-emoji">${z.emoji}</span>`
       + `<span class="zm-body">`
       + `<span class="zm-name">${z.name}${life ? ' <i class="zm-life">∞ LIFETIME</i>' : ''}</span>`
-      + `<span class="zm-meta">total ${z.min}–${z.max} · slots ${fmt(CONFIG.ZONE_MAX_BET[z.id] || 0)} XP · garden ${fmt(CONFIG.FLOWER.ZONE_CAPS[z.id] || 0)} XP</span>`
+      + `<span class="zm-meta">total ${z.min}–${z.max} · max bet ${fmt(CONFIG.ZONE_MAX_BET[z.id] || 0)} XP (slots + garden · arena runs higher)</span>`
       + `</span>`
       + `<span class="zm-status zm-status-${scls}">${status}</span>`
       + `</button>`;
   }).join('');
-  box.innerHTML = `<div class="zm-head">CHOOSE ZONE<span class="zm-head-sub">your bet caps live here</span></div>` + rows;
+  box.innerHTML = `<div class="zm-head">CHOOSE ZONE<span class="zm-head-sub">slots + garden share a cap · the arena runs higher</span></div>` + rows;
   box.querySelectorAll('[data-zid]').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation();
     setZone(b.dataset.zid);
@@ -5553,7 +5564,7 @@ function setZone(id) {
   if (menu) menu.hidden = true;
   const burger = $('#burger-btn');
   if (burger) burger.setAttribute('aria-expanded', 'false');
-  showToast('ZONE', `You are now in ${z.name} — base max bet ${fmt(CONFIG.ZONE_MAX_BET[z.id] || 0)} XP open.`);
+  showToast('ZONE', `You are now in ${z.name} — base max bet ${fmt(CONFIG.ZONE_MAX_BET[z.id] || 0)} XP open (the arena runs higher).`);
   audio.big();
   return true;
 }
@@ -5804,6 +5815,28 @@ function renderSlots() {
     mEl.style.setProperty('--accent', mAccent);
     mEl.style.setProperty('--mach-bg', mAccent);
     mEl.classList.toggle('legend', !!state.legend);
+  }
+  // WISHING WELL active-buff chips (SLOTS scope) — a quiet chip row mirroring the
+  // flower game's #fg-wishes: one chip per banked well buff that affects the slots.
+  // x-use charges show "· N" (uses left); timed windows show a plain name. Hidden
+  // when nothing is banked (:empty), so zero clutter. Re-populated on every render.
+  const sw = $('#slot-wishes');
+  if (sw) {
+    const w = state.well;
+    const now = Date.now();
+    const bits = [];
+    if (w) {
+      if (w.fortuneUntil > now) bits.push('👑 FORTUNE');
+      if (w.lucky > 0) bits.push('🍀 LUCKY · ' + w.lucky);
+      if (w.golden > 0) bits.push('✨ GOLDEN · ' + w.golden);
+      if (w.magnet > 0) bits.push('🧲 MAGNET · ' + w.magnet);
+      if (w.fever > 0) bits.push('🔥 FEVER · ' + w.fever);
+      if (w.summon > 0) bits.push('⚡ SUMMON · ' + w.summon);
+      if (w.blessQueue > 0) bits.push('🌩️ QUEUE · ' + w.blessQueue);
+    }
+    sw.innerHTML = bits.length
+      ? bits.map(b => `<span class="slot-wish">${b}</span>`).join('')
+      : '';
   }
 }
 /* JACKPOT STRIP — the four JACKPOT tiers you can win, each with its own icon and
@@ -7310,10 +7343,10 @@ const GAMES = [
     desc: 'Real-slot math: reels land by frequency, every lit payline pays, the 🎁 pinwheel spins free wins, and the FORTUNE pot feeds every spin. Risk your selected skill\u2019s XP.',
     open() { if (state) setTab('slots'); } },
   { id: 'flowers', name: 'FLOWER GARDEN', icon: '🌸', sub: '50/50 · ODDS OR EVENS · FLOWER POKER',
-    desc: 'Plant seeds and call the bloom — three quick games of pure chance. Your zone caps the bet (5K → 1M). Risk only your selected skill\u2019s XP.',
+    desc: 'Plant seeds and call the bloom — three quick games of pure chance. Your zone caps the bet (2,500 → 25,000 XP). Risk only your selected skill\u2019s XP.',
     open() { openFlowerGarden(); } },
   { id: 'duel', name: 'DUEL ARENA', icon: '⚔️', sub: 'WARLORD · TITAN · FORGEMASTER',
-    desc: 'HOLY GROUND: no buffs, no blessings — just your training. Bet a pool of XP across a boss\u2019s WHOLE skill group, out-train the beast, split the spoils evenly. 1 🩸 bloodied token per fight.',
+    desc: 'HOLY GROUND: no buffs, no blessings — just your training. Bet a pool of XP across a boss\u2019s WHOLE skill group, out-train the beast, split the spoils evenly. 1 🩸 bloodied token per WIN.',
     open() { openDuelArena(); } },
 ];
 function renderGames() {
@@ -7403,12 +7436,12 @@ function refundFlowerInflight() {
    of XP (summed across the group, zone-capped); the outcome is ROLLED
    AT FIGHT START against a win chance that curves 10% → 60% with the
    player's POWER (group items + pets + capes + skill levels). A win
-   pays ×1.8 split EVENLY across the group; a loss loses the stake
-   (the XP shield still softens it, like every other game). The 30-tick
+   pays ×1.8 split EVENLY across the group; a loss loses the FULL stake — the
+   XP SHIELD does NOT apply here (holy ground; the shield is SLOTS + FLOWER only). The 30-tick
    bout is choreography — taps speed it, but NOTHING skips it until the
    player spends 500 BLOODIED TOKENS on the one-time INSTANT FIGHT
-   unlock (until reset). 1 bloodied token is earned per fight, win or
-   lose.
+   unlock (until reset). 1 bloodied token is earned per WIN (a loss banks
+   nothing).
 
    HOLY GROUND (user ruling): buffs/blessings do NOT affect the win
    chance (their timers keep counting down — they are simply not
@@ -7438,6 +7471,7 @@ function duelBossGear() {
 const duel = {
   bet: 1000,        // selected preset stake (the XP pool across the group)
   fighting: false,  // a fight is in progress (doReset reads this)
+  arm: false,       // "TAP TO FIGHT" confirm armed (accidental-start guard; pure UI, no save)
   _fight: null,     // the LIVE fight context (outcome rolled at start)
   _tickT: null,     // the pending tick timer handle (doReset clears it)
   busyToken: 0,     // stale-timeout guard (doReset bumps it)
@@ -7675,7 +7709,7 @@ function renderDuel() {
          <div class="tok-note">⚡ INSTANT FIGHT <b>UNLOCKED</b> — every fight snaps to its result. Yours until reset.</div>`
       : `<div class="tok-head">🩸 BLOODIED TOKENS <b>${fmt(t)} / ${fmt(need)}</b></div>
          <div class="tokbar"><i style="width:${pct}%"></i></div>
-         <div class="tok-note">Earn 1 per fight, win or lose. Bank <b>${fmt(need)}</b> to unlock <b>⚡ INSTANT FIGHT</b> (until reset).</div>`;
+         <div class="tok-note">Earn 1 per WIN. Bank <b>${fmt(need)}</b> to unlock <b>⚡ INSTANT FIGHT</b> (until reset).</div>`;
   }
   const ab = $('#btn-duel-auto');
   if (ab) {
@@ -7697,6 +7731,27 @@ function duelCelebrate() {
   st.classList.add('celebrate');
   clearTimeout(st._celebrateT);
   st._celebrateT = setTimeout(() => { st.classList.remove('celebrate'); }, 1600);
+}
+/* RESULT FLASH — the verdict word ("VICTORY" / "DEFEATED") that slams across the
+   arena the moment a fight settles, so the end-of-fight is unmistakable (on top
+   of the result plate + celebrate rim). Fires for BOTH wins and losses, and for
+   the INSTANT FIGHT path too (both funnel through finishDuelFight). Pure theatre:
+   non-interactive, auto-dismisses, low-detail-safe. Headless-safe (classList guard). */
+function duelResultFlash(win) {
+  if (typeof document === 'undefined') return;
+  const el = $('#duel-result-flash');
+  if (!el || !el.classList) return;
+  el.classList.remove('show', 'win', 'lose');
+  el.innerHTML = '<span class="drf-word">' + (win ? 'VICTORY' : 'DEFEATED') + '</span>';
+  el.classList.add(win ? 'win' : 'lose');
+  void el.offsetWidth; // reflow so re-triggering the animation works
+  el.classList.remove('hidden');
+  el.classList.add('show');
+  clearTimeout(el._flashT);
+  el._flashT = setTimeout(() => {
+    el.classList.remove('show');
+    el.classList.add('hidden');
+  }, 1700);
 }
 /* THE RESULT PLATE (standard template: head row, LEFT, across from MAX BET).
    2 lines: line 1 = WIN/LOST + amount · line 2 = "Loot: +N 🪙 · split across
@@ -7720,17 +7775,31 @@ function showDuelBanner(ctx, payout, winCoins) {
 }
 
 /* ---------------- THE FIGHT (roll now → choreograph → settle) ---------------- */
-/* HP choreography: both bars drain with the tick progress (pure theatre —
-   the outcome was already rolled). Jitter keeps it alive; both fighters are
-   guaranteed to stand until the final tick. */
-function paintDuelHP(tick, total) {
-  const set = (el) => { if (el && el.style) el.style.width = Math.max(2, Math.min(100, el._hp || 100)) + '%'; };
-  const jitter = () => Math.round((Math.random() * 2 - 1) * 6);
-  const p = total > 0 ? tick / total : 0;
-  const you = $('#duel-you-hp'), bossEl = $('#duel-boss-hp');
-  if (you) you._hp = Math.max(2, Math.min(100, 100 * (1 - p) + jitter()));
-  if (bossEl) bossEl._hp = Math.max(2, Math.min(100, 100 * (1 - p) + jitter()));
-  set(you); set(bossEl);
+/* HP CHOREOGRAPHY — pure theatre (the outcome is already rolled in
+   startDuelFight). Each bar walks MONOTONICALLY NON-INCREASING from 100%
+   (user ruling: health only ever decrements in a fight — a bar must NEVER
+   visibly heal back up mid-bout). The losing side empties to the 2% floor;
+   the winning side holds at 40–55%, so it reads as one of them going down.
+   Per-tick chunks are random (uneven "hits"), but the normalized cumulative
+   weights guarantee the curve never rises and lands exactly on its end value. */
+function duelHPTrajectory(N, endVal) {
+  const hp = new Array(N + 1);
+  const drop = Math.max(0, 100 - endVal);
+  if (N <= 0) { hp[0] = endVal; return hp; }
+  const C = []; let total = 0;
+  for (let i = 0; i < N; i++) { total += 0.5 + Math.random(); C[i] = total; }
+  hp[0] = 100;
+  for (let i = 1; i <= N; i++) hp[i] = 100 - drop * (C[i - 1] / total);
+  hp[N] = endVal; // land EXACTLY on the promised end (2% floor / the 40–55 hold)
+  return hp;
+}
+function paintDuelHP(tick, total, ctx) {
+  const N = total > 0 ? total : 1;
+  const i = Math.max(0, Math.min(N, tick));
+  const val = (arr) => (arr && typeof arr[i] === 'number') ? arr[i] : Math.max(2, 100 * (1 - i / N)); // legacy fallback: plain linear, no jitter
+  const set = (el, v) => { if (el && el.style) el.style.width = v + '%'; };
+  set($('#duel-you-hp'), val(ctx && ctx.hpYou));
+  set($('#duel-boss-hp'), val(ctx && ctx.hpBoss));
 }
 /* One tick of the bout. Called by the rest-timer OR by a tap (speed-up).
    When the last tick lands, the fight settles (finishDuelFight). */
@@ -7738,11 +7807,11 @@ function stepDuelTick(ctx) {
   if (duel.busyToken !== ctx.token || !duel.fighting || duel._finished) return;
   const N = CONFIG.DUEL.FIGHT_TICKS;
   if (--duel._tickLeft <= 0) {
-    paintDuelHP(N, N);
+    paintDuelHP(N, N, ctx);
     finishDuelFight(ctx.token, ctx);
     return;
   }
-  paintDuelHP(N - duel._tickLeft, N);
+  paintDuelHP(N - duel._tickLeft, N, ctx);
   if (typeof audio !== 'undefined' && audio.tick) audio.tick();
   duel._tickT = setTimeout(() => stepDuelTick(ctx), CONFIG.DUEL.TICK_MS);
 }
@@ -7755,12 +7824,26 @@ function duelTapAdvance() {
   clearTimeout(duel._tickT);
   stepDuelTick(ctx); // runs the tick NOW and re-arms the rest-timer (or settles)
 }
+/* TAP-TO-FIGHT CONFIRM — arms / disarms the "TAP TO FIGHT" overlay (the
+   accidental-start guard). The overlay is static DOM inside #duel-stage; this
+   just flips the flag + its .hidden class (+ the stage's .armed class, which
+   hides the idle hint text so the two "tap" prompts never stack). Pure UI. */
+function duelSetArm(on) {
+  if (typeof duel === 'undefined') return;
+  duel.arm = !!on;
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return; // headless-safe
+  const el = document.getElementById('duel-tap-fight');
+  if (el && el.classList) el.classList.toggle('hidden', !on);
+  const st = document.getElementById('duel-stage');
+  if (st && st.classList) st.classList.toggle('armed', !!on);
+}
 /* THE FIGHT START — the ONLY place the outcome is decided. The roll happens
    HERE (before any choreography), the stake is deducted per-skill (the
    120-floor honoured: a maxed skill sheds nothing), and the actual stake
    (what really left) is what the ×1.8 win pays off. */
 function startDuelFight() {
   if (!state || duel.fighting) return false;
+  if (typeof duelSetArm === 'function') duelSetArm(false); // a fight is starting: void any pending confirm
   const boss = (state.duel && state.duel.boss) || 'combat';
   const group = duelBossGroup(boss);
   const pool = duelGroupXP(boss);
@@ -7800,7 +7883,13 @@ function startDuelFight() {
     resolveDuelInstant(ctx);
     return true;
   }
-  paintDuelHP(0, CONFIG.DUEL.FIGHT_TICKS);
+  // HP choreography (theatre only — ctx.win was already rolled above):
+  // both bars only ever decrement; the loser empties, the winner holds 40–55%.
+  const NHP = CONFIG.DUEL.FIGHT_TICKS;
+  const hold = () => 40 + Math.random() * 15;
+  ctx.hpYou  = duelHPTrajectory(NHP, ctx.win ? hold() : 2);
+  ctx.hpBoss = duelHPTrajectory(NHP, ctx.win ? 2 : hold());
+  paintDuelHP(0, NHP, ctx);
   duel._tickT = setTimeout(() => stepDuelTick(ctx), CONFIG.DUEL.TICK_MS);
   return true;
 }
@@ -7810,9 +7899,9 @@ function resolveDuelInstant(ctx) {
 /* SETTLEMENT — the one and only pay-out. Win: ×1.8 the real stake, split
    evenly across the group (addXP handles pet bonus + level-ups + pet drops,
    exactly like every other game) + the standard coin grant (5% of the win,
-   wildarnas ×1.25, gated when every group skill is maxed). Loss: the XP
-   shield refunds its level-ramped share (any game, like slots + garden).
-   BLOODIED TOKENS +1 every fight, win or lose. */
+   wildarnas ×1.25, gated when every group skill is maxed). Loss: the FULL
+   stake is lost — the XP SHIELD does NOT apply here (holy ground; its scope
+   is SLOTS + FLOWER only). BLOODIED TOKENS +1 per WIN (a loss banks nothing). */
 function finishDuelFight(token, ctx) {
   if (duel.busyToken !== token) return;
   duel._finished = true;
@@ -7841,26 +7930,16 @@ function finishDuelFight(token, ctx) {
   } else {
     if (typeof audio !== 'undefined') audio.lose();
     if (typeof vibrate === 'function') vibrate(30);
-    // XP SHIELD (any game, like the slots + garden): a lost stake costs only the
-    // level-ramped fraction. Bounded per-skill by what actually left (perSkill),
-    // direct XP addition (not addXP) so the dip can't re-trigger level-ups.
-    const keep = 1 - shieldLostFraction();
-    if (keep > 0 && ctx.perSkill) {
-      for (const sk of Object.keys(ctx.perSkill)) {
-        const lost = ctx.perSkill[sk] || 0;
-        if (lost > 0 && state.skills[sk]) {
-          const back = Math.max(1, Math.round(lost * keep));
-          state.skills[sk].xp = Math.min(CONFIG.MAX_XP, Math.max(0, state.skills[sk].xp + back));
-        }
-      }
-      scheduleSave();
-    }
+    // HOLY GROUND (user ruling): the XP SHIELD does NOT apply in the Duel Arena.
+    // A loss here loses the FULL stake — no refund, no softening. The shield
+    // (scope: SLOTS + FLOWER) keeps protecting those two games exactly as before.
   }
-  // BLOODIED TOKENS — 1 per fight, win or lose (the arena keeps score)
-  if (state.duel && typeof state.duel.tokens === 'number') {
+  // BLOODIED TOKENS — 1 per WIN (a loss banks NOTHING — user ruling)
+  if (ctx.win && state.duel && typeof state.duel.tokens === 'number') {
     state.duel.tokens = Math.min(100000000, state.duel.tokens + 1);
   }
   if (typeof checkAchievements === 'function') checkAchievements();
+  if (typeof duelResultFlash === 'function') duelResultFlash(ctx.win); // the verdict word — VICTORY / DEFEATED
   showDuelBanner(ctx, payout, winCoins);
   renderDuel();
   if (typeof renderGrid === 'function') renderGrid();
@@ -7871,8 +7950,8 @@ function finishDuelFight(token, ctx) {
    (nav, bar game-name tap, replay routing — they all funnel through setTab) —
    never settled, so the stake goes back IN FULL (per-skill, bounded by what
    actually left and by the 200M cap; direct addition, never addXP). The
-   shield does NOT apply to an unresolved fight (it only softens a RESOLVED
-   loss). doReset() independently kills the engine via its own guard. */
+   XP shield does NOT apply to ANY duel loss (holy ground — resolved or
+   not). doReset() independently kills the engine via its own guard. */
 function refundDuelInflight() {
   if (!state || typeof duel === 'undefined') return false;
   if (!duel.fighting || duel._finished) return false;
@@ -8150,7 +8229,10 @@ function renderFlowers() {
   const chips = $('#fg-bets');
   if (chips) chips.innerHTML = bets.map(v => {
     const off = v > xp;
-    const label = v >= 1000 ? fmt(v / 1000) + 'K' : String(v);
+    // EXACT labels: whole-K values stay 'N K', anything else (e.g. 2,500) prints
+    // in full — a chip must never round a bet up ('3K' for a 2,500 cap was a user
+    // bug: the chip must show the TRUE max bet).
+    const label = v >= 1000 && v % 1000 === 0 ? (v / 1000) + 'K' : fmt(v);
     return `<button type="button" class="bet-chip${flowers.bet === v ? ' active' : ''}${off ? ' off' : ''}" data-bet="${v}"${off ? ' disabled' : ''} title="${off ? 'NEEDS ' + label + ' XP IN ' + SKILL_META[state.selectedSkill].name : ''}">${label}</button>`;
   }).join('');
   const pick = $('#fg-picker');
@@ -10481,7 +10563,7 @@ function renderHelp() {
           <div class="hb-band"><span class="hb-band-r">🎯 50/50</span><span class="hb-band-m">Call RED or BLUE before one bloom grows — correct pays ×${F.G1_PAYOUT}, a miss loses the stake</span></div>
           <div class="hb-band"><span class="hb-band-r">🎲 ODDS OR EVENS</span><span class="hb-band-m">Call the HOT/COLD side of 3 blooms — 2/3 pays ×${F.G2_BASE}, 3/3 pays ×${F.G2_PERFECT_HC}, and each EXACT colour match compounds ×${F.G2_EXACT_MULT}</span></div>
           <div class="hb-band"><span class="hb-band-r">🃏 FLOWER POKER</span><span class="hb-band-m">Your 5 flowers vs the house's 5 — COLOUR poker: the higher hand pays ×${F.G3_WIN}; if you both have the SAME hand it's a PUSH and your stake comes back. After the bloom, your hand shuffles into place so same-colour flowers sit together</span></div>
-          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Your zone caps the garden bet — Red Bridge 5K · Draynar 10K · Faladar 15K · Varrook 25K · Wildarnas 50K. Higher zones = higher caps. MAX BET upgrades and lifetime zone locks lift the cap further; the seed pack upgrades with your zone (Common → Fine → Mithril → Gilded → Mythic).</span></div>
+          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Your zone caps your bet in EVERY game — Red Bridge 2.5K · Draynar 5K · Faladar 10K · Varrook 15K · Wildarnas 25K. Higher zones = higher caps. MAX BET upgrades and lifetime zone locks lift the cap further; the seed pack upgrades with your zone (Common → Fine → Mithril → Gilded → Mythic).</span></div>
         </div>
         <div class="hb-legend">🛒 Three shop boosts bend the garden (Shop → FLOWER GARDEN BOOSTS): 🌷 BLOOM BONUS — every win +10%→+50% · 🌑 DARK PETAL — the garden's hidden secret blooms a little more often (each level nudges it) · 🧭 TRUE CALL — 50/50 tips +1→+5 pts toward you · all level to L5, time stacks to 1h</div>
       </div>`;
@@ -10502,8 +10584,8 @@ function renderHelp() {
           <div class="hb-band"><span class="hb-band-r">🗿 TITAN</span><span class="hb-band-m">Fights with your GATHERING group — Mining, Fishing, Woodcutting, Farming, Hunter, Agility, Thieving</span></div>
           <div class="hb-band"><span class="hb-band-r">🐲 FORGEMASTER</span><span class="hb-band-m">Fights with your PROCESSING group — Smithing, Cooking, Firemaking, Herblore, Fletching, Crafting, Construction, Runecraft</span></div>
           <div class="hb-band"><span class="hb-band-r">💪 POWER</span><span class="hb-band-m">Your group's skill LEVELS + their pack items (weighted by tier) + group PETS (heavy) + group CAPES (heaviest). POWER drives the win chance: it starts near ${Math.round(D.WIN_MIN * 100)}% and climbs toward ${Math.round(D.WIN_MAX * 100)}% as you grow. The boss keeps the edge until you earn past 50%</span></div>
-          <div class="hb-band"><span class="hb-band-r">🎯 THE FIGHT</span><span class="hb-band-m">Stake an XP pool across the whole group (your ZONE caps it — Red Bridge ${fmt(D.ZONE_CAPS.redbridge)} · Wildarnas ${fmt(D.ZONE_CAPS.wildarnas)}). A win pays ×${D.PAYOUT}, split EVENLY across the group. A loss loses the stake (the XP shield still softens it). The bout plays over ${D.FIGHT_TICKS} ticks — taps speed it, nothing skips it… yet</span></div>
-          <div class="hb-band"><span class="hb-band-r">🩸 BLOODIED TOKENS</span><span class="hb-band-m">1 per fight, win or lose (until reset). Bank ${fmt(D.TOKENS_FOR_AUTO)} to unlock ⚡ INSTANT FIGHT — fights snap straight to their result, forever (until reset)</span></div>
+          <div class="hb-band"><span class="hb-band-r">🎯 THE FIGHT</span><span class="hb-band-m">Stake an XP pool across the whole group (your ZONE caps it — Red Bridge ${fmt(D.ZONE_CAPS.redbridge)} · Wildarnas ${fmt(D.ZONE_CAPS.wildarnas)}). A win pays ×${D.PAYOUT}, split EVENLY across the group. A loss loses the FULL stake — no shield, no softening (holy ground). The bout plays over ${D.FIGHT_TICKS} ticks — taps speed it, nothing skips it… yet</span></div>
+          <div class="hb-band"><span class="hb-band-r">🩸 BLOODIED TOKENS</span><span class="hb-band-m">1 per WIN (until reset). Bank ${fmt(D.TOKENS_FOR_AUTO)} to unlock ⚡ INSTANT FIGHT — fights snap straight to their result, forever (until reset)</span></div>
           <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Higher zones arm the bosses (watch their gear) and raise the stake cap. MAX BET upgrades and lifetime zone locks lift the cap further</span></div>
         </div>
         <div class="hb-legend">🛡 The arena pays XP + coins only — no pack loot comes out of it, so the items you trained for stay exactly where you left them. Train more. Come back stronger.</div>
@@ -10879,10 +10961,15 @@ function init() {
     const menu = $('#burger-menu');
     if (!menu) return;
     if (menu.hidden) {
-      renderZoneMenu($('#zone-menu')); // refresh the zone section
+      renderZoneMenu($('#zone-menu')); // refresh the zone section (stays hidden until the ZONE row is tapped)
       if (typeof refreshBurgerStates === 'function') refreshBurgerStates();
       menu.hidden = false;
       burgerBtn.setAttribute('aria-expanded', 'true');
+      // The zone list is a collapsed sub-menu — reset it to closed each time the
+      // burger opens so it is never left dangling open from a previous visit.
+      const zm = $('#zone-menu'); if (zm) zm.hidden = true;
+      const zt = $('#zone-toggle'); if (zt) zt.setAttribute('aria-expanded', 'false');
+      const zs = $('#zone-toggle-state'); if (zs) zs.textContent = '▾';
     } else {
       menu.hidden = true;
       burgerBtn.setAttribute('aria-expanded', 'false');
@@ -11155,6 +11242,26 @@ function init() {
     setTab('help');
   });
 
+  // ZONE SUB-MENU — the zone list is a COLLAPSED section inside the burger menu.
+  // Tap the ZONE row to expand/collapse it. Picking a zone closes the whole
+  // burger menu (handled inside setZone). Reset to collapsed each time the
+  // burger opens (see the burger-btn handler above).
+  const zoneToggle = $('#zone-toggle');
+  const zoneMenu = $('#zone-menu');
+  const setZoneSub = (open) => {
+    if (zoneMenu) zoneMenu.hidden = !open;
+    if (zoneToggle) zoneToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const st = $('#zone-toggle-state'); if (st) st.textContent = open ? '▴' : '▾';
+  };
+  if (zoneToggle) zoneToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!zoneMenu) return;
+    const open = zoneMenu.hidden;
+    if (open) renderZoneMenu(zoneMenu); // (re)populate right before it is revealed
+    setZoneSub(open);
+    audio.click();
+  });
+
   refreshBurgerStates();
 
   // LOW DETAIL MODE (Help tab) — opt-in perf escape hatch. Off by default so the
@@ -11370,20 +11477,50 @@ function init() {
   });
   // FIGHT (the big call). While a bout runs, the SAME button speeds it up —
   // 1 tap = 1 tick (taps can never skip to the result pre-unlock, by design).
+  // TAP-TO-FIGHT CONFIRM: idle → the FIRST tap ARMS the overlay (no fight yet),
+  // the SECOND tap (here or on the overlay) FIRES. This is the escape for
+  // "I meant to change my bet, not start a fight."
   if ($('#btn-fight')) $('#btn-fight').addEventListener('click', () => {
     if (duel.fighting) { duelTapAdvance(); return; }
-    startDuelFight();
+    if (duel.arm) { duelSetArm(false); startDuelFight(); return; }
+    duelSetArm(true);
   });
   // TAP THE STAGE (the arena floor) — the arena's "tap the reels": idle →
-  // FIGHT (the exact guards of startDuelFight), busy → speed the bout.
-  // pointerdown = instant touch response, matching the garden's stage tap.
+  // ARM the TAP-TO-FIGHT confirm (no fight yet — the accidental-start guard),
+  // busy → speed the bout. pointerdown = instant touch response.
   const duelStage = $('#duel-stage');
   if (duelStage) duelStage.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;   // primary button / touch only
+    if (e.target.closest('#duel-tap-fight')) return;        // the confirm overlay fires itself
     if (e.target.closest('button, input')) return;          // controls keep their own jobs
     if (duel.fighting) { duelTapAdvance(); return; }        // busy: 1 tap = 1 tick
-    startDuelFight();                                        // idle: exactly what FIGHT does
+    duelSetArm(true);                                       // idle: ARM the confirm overlay
   });
+  // TAP-TO-FIGHT CONFIRM OVERLAY — the SECOND tap fires the bout. stopPropagation
+  // keeps the STAGE handler (the overlay sits inside #duel-stage) from re-arming it
+  // mid-fire.
+  const duelTapFight = $('#duel-tap-fight');
+  if (duelTapFight) duelTapFight.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.stopPropagation();
+    if (duel.fighting || !duel.arm) return;
+    duelSetArm(false);
+    startDuelFight();
+  });
+  // CATCH-ALL CANCEL (accidental-start guard): while the confirm overlay is armed,
+  // ANY tap on a control (bet chips, boss, MAX BET, the stake box, another tab)
+  // dismisses it and lets that control work — the "change my bet" escape. The
+  // arming tap itself is a no-op here (duel.arm is still false when it lands), so
+  // it never self-cancels; the overlay tap + FIGHT tap are excluded (they fire).
+  if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => {
+    if (typeof duel === 'undefined' || !duel.arm) return;
+    const t = e.target;
+    if (t && t.closest) {
+      if (t.closest('#duel-tap-fight')) return; // overlay tap → fires the fight
+      if (t.closest('#btn-fight')) return;      // FIGHT tap  → confirms the fight
+    }
+    duelSetArm(false);
+  }, true);
   // MAX BET (arena edition): one tap sets the stake to the top of what the
   // player can ACTUALLY use — the zone cap (lifted by MAX BET upgrades /
   // lifetime locks), clamped to the boss group's summed XP pool.
