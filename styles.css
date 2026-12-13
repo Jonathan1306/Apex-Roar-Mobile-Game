@@ -3206,6 +3206,17 @@ body.low-detail .bl-gift{animation:none;filter:none;}
   box-shadow:0 0 10px rgba(125,211,252,.5);
 }
 .well-favor-note{margin-top:6px;font-size:12px;color:#8fa0b8;letter-spacing:.02em;}
+/* CASH IN — the claim button that replaces the running counter once GODS' FAVOR
+   is full (the gods' answer is owed — no further offering required). */
+.well-cashin-btn{
+  display:block;width:100%;margin-top:9px;padding:11px 14px;cursor:pointer;
+  font-family:inherit;font-weight:900;font-size:14.5px;letter-spacing:.08em;color:#241a08;
+  background:linear-gradient(180deg,#f5c942,#d8b45a 55%,#a5813c);
+  border:none;border-radius:10px;box-shadow:0 3px 12px rgba(216,180,90,.35);
+  transition:transform .08s ease, filter .15s ease;
+}
+.well-cashin-btn:active{transform:translateY(2px);}
+body.low-detail .well-cashin-btn{box-shadow:none;}
 /* WISH SHELF — the general active-wish counter (N / cap) + the note. */
 .well-shelf{margin-top:12px;padding-top:11px;border-top:1px solid rgba(255,255,255,.08);}
 .well-shelf-head{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:11.5px;letter-spacing:.10em;color:#cdd6e6;}
@@ -4077,15 +4088,23 @@ body.low-detail .duel-result-flash.show .drf-word{animation:drfFade 1.6s ease-ou
 .duel-boss-info .duel-skills{margin-top:3px;font-size:9.5px;letter-spacing:.03em;color:var(--dim2);}
 
 /* POWER + WIN CHANCE — the meta readout ("how to get stronger" lives here) */
-/* Bigger + taller on mobile (user request, twice) — and WRAP instead of clip:
-   a 9-digit POWER figure must never get cut off by an ellipsis on a narrow screen. */
+/* Bigger + taller on mobile (user request, three times) — and WRAP instead of clip:
+   a 9-digit POWER figure must never get cut off by an ellipsis on a narrow screen.
+   "Your Power:" makes plain the number is the PLAYER's own power, not the boss's. */
 .duel-power{
   padding:17px 14px;border-radius:12px;text-align:center;
   background:linear-gradient(180deg,rgba(77,163,255,.10),rgba(77,163,255,.03));
   border:1.5px solid rgba(77,163,255,.35);
-  font-size:13.5px;font-weight:800;letter-spacing:.06em;color:var(--dim);line-height:1.55;
+  font-size:13px;font-weight:800;letter-spacing:.05em;color:var(--dim);line-height:1.6;
 }
 .duel-power b{font-family:'Cinzel',serif;font-size:16px;color:var(--gold2);letter-spacing:.04em;white-space:nowrap;}
+/* ZONE MAX · POOL line (duel): WRAP on a narrow screen — the shared .fg-cap
+   ellipsis was clipping the POOL figure on mobile (user request: never cut off).
+   Duel-only override; the flower game's cap line keeps its single-line style. */
+.duel-cap-row .fg-cap{
+  white-space:normal;overflow:visible;text-overflow:clip;
+  line-height:1.6;text-align:center;
+}
 
 /* ACTION ROW — FIGHT (the big red call) + ⚡ INSTANT (the 500-token unlock) */
 .duel-action-row{display:flex;gap:10px;align-items:stretch;}

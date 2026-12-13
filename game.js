@@ -181,7 +181,9 @@ const CONFIG = {
     // stakes ~one single-skill max per skill, so the ×1.8 reward isn't a trickle.
     // Still hard-capped by the group's real XP pool (duelCap→startDuelFight), so
     // it can't grant power. Personal MAX BET upgrades + LIFETIME locks still lift it.
-    ZONE_CAPS: { redbridge: 20000, draynar: 40000, faladar: 80000, varrook: 120000, wildarnas: 200000 },
+    // ZONE_CAPS removed — the arena cap is zoneBaseCap() × 8 (duelCap), one
+    // shared source with slots + garden (ZONE_MAX_BET). The chip table below
+    // still ends on each zone's arena cap.
     BETS: { // quick chips per zone — the top chip IS the zone's ARENA cap
       redbridge: [1, 1000, 10000, 20000],
       draynar:   [1, 1000, 10000, 40000],
@@ -244,7 +246,7 @@ const CONFIG = {
     { id: 'lifetime',  name: 'LIFETIME ZONE',   icon: '🛡️', price: 10000000, rarity: 'legendary',
       desc: 'Locks in your CURRENT zone for the life of this save: its multipliers and max bet can never re-lock, even if you lose levels. (A reset wipes it, like everything else.) Buy one per zone you want to keep safe.' },
     { id: 'maxbet',    name: 'MAX BET +5K',     icon: '💵', price: 1000000,  rarity: 'rare',
-      desc: 'Raise YOUR personal max bet by +5,000 XP. Tied to you, not a zone — it stacks, and you can NEVER lose it to level drops, even if you drop zones (a reset wipes it, like everything else). Re-buy to keep going higher.' },
+      desc: 'Raise YOUR personal max bet by +5,000 XP in ALL THREE games (slots, garden, arena). Tied to you, not a zone — it stacks, and you can NEVER lose it to level drops, even if you drop zones (a reset wipes it, like everything else). Re-buy to keep going higher.' },
     { id: 'afkspins',  name: 'SPIN WHILE AWAY', icon: '🌀', price: 500000,   rarity: 'epic',
       desc: 'Bank 100 spins that fire automatically while you are away (AFK). Live machine, multiplier and bet, on your selected skill. Wins bank XP, loot and coins; losses cost XP. Banks stack.' },
   ],
@@ -400,7 +402,7 @@ const CONFIG = {
         { id: 'w_ledger', name: 'GOD\u2019S LEDGER', icon: '📖', desc: 'an instant coin payout = 2× what you offered', refund: 2 },
         { id: 'w_petshower', name: 'PET SHOWER', icon: '🐾', desc: '2 random pets you do not own join you' },
         { id: 'w_summon', name: 'JACKPOT SUMMON', icon: '⚡', desc: 'your next slot spin is GUARANTEED MEGA or better' },
-        { id: 'w_raiser', name: 'BET RAISER', icon: '💵', desc: 'a free MAX BET +5K — yours until reset' },
+        { id: 'w_raiser', name: 'BET RAISER', icon: '💵', desc: 'a free MAX BET +5K — lifts your max bet in every game, yours until reset' },
         { id: 'w_lamp1m', name: 'XP LAMP · 1M', icon: '🏮', desc: '1,000,000 XP to a skill of your choice', picker: 'skill', xp: 1000000 },
       ],
       L: [
@@ -1921,15 +1923,15 @@ function deriveOutcomeName(linePays, bonus) {
 // 23 skills × 120 = 2,760 max total level → breakpoints span the full range (zoneForTotal clamps to the top zone).
 const ZONES = [
   { id: 'redbridge', name: 'Red Bridge', emoji: '🏘', min: 1,    max: 250,
-    desc: 'Your starting slum. A grimy dockside where the first bets are small and the slots are forgiving. Max bet 2,500 XP (slots + garden; the arena runs higher).' },
+    desc: 'Your starting slum. A grimy dockside where the first bets are small and the slots are forgiving. Max bet 2,500 XP (slots + garden; the arena runs 8× higher).' },
   { id: 'draynar',   name: 'Draynar',   emoji: '🏯', min: 251,  max: 600,
-    desc: 'The trading district. Lantern-lit market halls, bigger fish, and nerves of steel. Max bet 5,000 XP (slots + garden; the arena runs higher).' },
+    desc: 'The trading district. Lantern-lit market halls, bigger fish, and nerves of steel. Max bet 5,000 XP (slots + garden; the arena runs 8× higher).' },
   { id: 'faladar',   name: 'Faladar',   emoji: '🏰', min: 601,  max: 1500,
-    desc: 'The gilded keep. Gilded cages and gilded stakes. Max bet 10,000 XP (slots + garden; the arena runs higher).' },
+    desc: 'The gilded keep. Gilded cages and gilded stakes. Max bet 10,000 XP (slots + garden; the arena runs 8× higher).' },
   { id: 'varrook',   name: 'Varrook',   emoji: '🌋', min: 1501, max: 2277,
-    desc: 'The forbidden spire. Where legends go to ruin themselves at the biggest table in the realm. Max bet 15,000 XP (slots + garden; the arena runs higher).' },
+    desc: 'The forbidden spire. Where legends go to ruin themselves at the biggest table in the realm. Max bet 15,000 XP (slots + garden; the arena runs 8× higher).' },
   { id: 'wildarnas', name: 'Wildarnas', emoji: '🌌', min: 2278, max: 2760,
-    desc: 'The frontier. Where the realm ends and the sky begins — the biggest stakes ever offered. Max bet 25,000 XP (slots + garden; the arena runs higher).' },
+    desc: 'The frontier. Where the realm ends and the sky begins — the biggest stakes ever offered. Max bet 25,000 XP (slots + garden; the arena runs 8× higher).' },
 ];
 function zoneForTotal(totalLvl) {
   for (let i = ZONES.length - 1; i >= 0; i--) if (totalLvl >= ZONES[i].min) return ZONES[i];
@@ -2302,6 +2304,12 @@ function scheduleSave() {
 }
 setInterval(() => save(false), CONFIG.AUTO_SAVE_MS);
 window.addEventListener('beforeunload', () => save(false));
+// #45-ext — APP CLOSE / HARD NAVIGATE: `pagehide` is the reliable "we're dying"
+// event on mobile (beforeunload is not guaranteed). Kill anything still live —
+// an in-flight flower round or duel fight gets its FULL stake refunded (the
+// stake must never die with the page) — then flush a synchronous save so the
+// refund (and the lastSeen offline-earnings anchor) is on disk.
+window.addEventListener('pagehide', () => { if (typeof stopLiveGamesOnHide === 'function') stopLiveGamesOnHide(); save(false); });
 
 function invCount(id) { return state.inv[id] || 0; }
 function addItem(id, n = 1) {
@@ -2956,7 +2964,7 @@ const WELL_BUFF_TIMED = [
   { k: 'streakOilUntil', icon: '🛢️', name: 'STREAK OIL', desc: 'Tap-streak XP bonus ×2', scope: 'TRAIN' },
   { k: 'fortuneUntil',   icon: '👑', name: 'FORTUNE DOUBLE', desc: 'The FORTUNE pot grows ×2', scope: 'SLOTS' },
   { k: 'gardenAutoUntil',icon: '⏩', name: 'GARDEN AUTO', desc: 'Every garden round snaps straight to the bloom', scope: 'FLOWER' },
-  { k: 'gardenPassUntil',icon: '⛰️', name: 'GARDEN PASS', desc: 'Your garden bet cap is one zone tier higher', scope: 'FLOWER' },
+  { k: 'gardenPassUntil',icon: '⛰️', name: 'GARDEN PASS', desc: 'Your garden bet cap is one zone tier higher (doubled in Wildarnas)', scope: 'FLOWER' },
 ];
 const WELL_BUFF_USES = [
   { k: 'lucky', u: 'luckyUntil', icon: '🍀', name: 'LUCKY CHARM', desc: '+15% payout per use — slots AND garden', scope: 'SLOTS + FLOWER' },
@@ -4670,7 +4678,7 @@ const TUTORIALS = {
   flowers: [
     { hl: null, text: 'THE FLOWER GARDEN 🌸 — three quick games of pure chance. Only your selected skill\u2019s XP is at risk.' },
     { hl: '#fg-row', text: 'PICK A GAME: 🎯 50/50 (call the one bloom), 🎲 ODDS OR EVENS (call the hot/cold of three blooms), or 🃏 FLOWER POKER (beat the house\u2019s poker hand).' },
-    { hl: '#fg-bets', text: 'SET YOUR BET — your ZONE caps it (Red Bridge 5K → Wildarnas 5M) and MAX BET ⤴ fills it to the top of what you can pay. Make the game\u2019s call, then plant.' },
+    { hl: '#fg-bets', text: 'SET YOUR BET — your ZONE caps it (Red Bridge 2,500 → Wildarnas 25,000, plus any MAX BET boosts you own) and MAX BET ⤴ fills it to the top of what you can pay. Make the game\u2019s call, then plant.' },
     { hl: '#btn-plant', text: 'TAP PLANT to play. And keep your eyes open — the garden keeps secrets. Good luck, gardener!' },
     { hl: null, text: 'TAP THE GAMES TAB (bottom bar) ANYTIME TO HEAD BACK TO THE GAME HALL.' },
   ],
@@ -5454,26 +5462,46 @@ async function demoSpin() {
   setTimeout(() => el.classList.remove('demo'), 600);
   scheduleDemo();
 }
+/* ============================================================
+   MAX BET — ONE source of truth, three games (the user-ruled formulas):
+     SLOTS          = zone base + shop boosts (+ the slots peak ratchet)
+     FLOWER GARDEN  = zone base + shop boosts (+ GARDEN PASS while active)
+     DUEL ARENA     = (zone base × 8) + shop boosts
+   "zone base" = zoneBaseCap() below — shared by ALL three games so they
+   can never disagree. Every game is additionally clamped to the XP you
+   actually hold, and every game's last bet control lands EXACTLY on the
+   total.
+   ============================================================ */
 /* A zone's BASE max bet — a fixed property of the zone (what a fresh player standing
-   there could bet). It is NOT the player's usable ceiling: that is playerMaxBet(),
-   which is tied to the PLAYER, not the zone. */
+   there could bet). It is NOT the player's usable ceiling: see zoneBaseCap() and
+   the per-game cap functions. */
 function maxBetForZone(zo) {
   return (CONFIG.ZONE_MAX_BET[zo.id] || 0);
 }
-/* The player's PERSONAL max bet — tied to YOU, never a zone. It is the HIGHEST base
-   max bet you've ever unlocked (peak, remembered) PLUS every MAX BET +5K upgrade you've
-   bought. Both components only ever go up, so you can NEVER lose the ceiling you raised:
-   drop zones and it stays. This is the hard cap on the slider / bet box / every spin. */
+/* The HIGHEST zone base the player is entitled to RIGHT NOW — shared by all
+   three games: the current zone, lifted by every LIFETIME ZONE lock, and lifted
+   to the WILDARNAS top once the frontier has opened (reach Wildarnas and you
+   can never lose the highest base max bet again — until reset). */
+function zoneBaseCap() {
+  let base = CONFIG.ZONE_MAX_BET[ZONES[0].id];
+  if (state) {
+    base = Math.max(base, CONFIG.ZONE_MAX_BET[effectiveZone().id] || 0);
+    if (state.lifetime) for (const zid in state.lifetime) if (state.lifetime[zid]) base = Math.max(base, CONFIG.ZONE_MAX_BET[zid] || 0);
+    if (state.wildarnasUnlocked === true) base = Math.max(base, CONFIG.ZONE_MAX_BET.wildarnas || 0); // the frontier stays open — its ceiling is yours
+  }
+  return base;
+}
+/* The player's PERSONAL max bet (SLOTS) — tied to YOU, never a zone. It is the
+   HIGHEST base you've ever unlocked (peak, remembered — the slots ratchet,
+   unchanged) PLUS every MAX BET +5K upgrade you've bought. Both components
+   only ever go up, so you can NEVER lose the ceiling you raised: drop zones
+   and it stays. This is the hard cap on the dials / bet box / every spin. */
 function playerMaxBet() {
   let base = CONFIG.ZONE_MAX_BET[ZONES[0].id]; // floor = the lowest zone base
   if (state) {
-    // Self-heal the recorded peak from the current + lifetime zones (idempotent, only-up),
-    // so even an old save without the field still remembers the highest base it reached.
-    let live = 0;
-    const eff = effectiveZone();
-    live = Math.max(live, CONFIG.ZONE_MAX_BET[eff.id] || 0);
-    if (state.lifetime) for (const zid in state.lifetime) if (state.lifetime[zid]) live = Math.max(live, CONFIG.ZONE_MAX_BET[zid] || 0);
-    if (state.wildarnasUnlocked === true) live = Math.max(live, CONFIG.ZONE_MAX_BET.wildarnas || 0); // the frontier stays open — its ceiling is yours
+    // Self-heal the recorded peak (idempotent, only-up), so even an old save
+    // without the field still remembers the highest base it reached.
+    const live = zoneBaseCap();
     if (state.highestBaseEver !== live) state.highestBaseEver = Math.max(state.highestBaseEver || 0, live);
     base = Math.max(base, state.highestBaseEver || 0);
     base = base + (typeof state.maxBetBonus === 'number' && isFinite(state.maxBetBonus) && state.maxBetBonus > 0 ? state.maxBetBonus : 0);
@@ -5564,7 +5592,7 @@ function setZone(id) {
   if (menu) menu.hidden = true;
   const burger = $('#burger-btn');
   if (burger) burger.setAttribute('aria-expanded', 'false');
-  showToast('ZONE', `You are now in ${z.name} — base max bet ${fmt(CONFIG.ZONE_MAX_BET[z.id] || 0)} XP open (the arena runs higher).`);
+  showToast('ZONE', `You are now in ${z.name} — base max bet ${fmt(CONFIG.ZONE_MAX_BET[z.id] || 0)} XP open (the arena runs 8× higher).`);
   audio.big();
   return true;
 }
@@ -6201,7 +6229,7 @@ function wellFeverName(name) {
   if (name === 'MEGA') return 'JACKPOT';
   return name;
 }
-/* Tier rank incl. BONUS (above JACKPOT) — for the JACKPOT SUMMON re-roll gate. */
+/* Tier rank incl. BONUS (above JACKPOT) — for the JACKPOT SUMMON guarantee gate. */
 function wellTierRank(name) {
   if (name === 'BONUS') return 6;
   return (typeof TIER_RANK !== 'undefined' && TIER_RANK[name] !== undefined) ? TIER_RANK[name] : 0;
@@ -6565,6 +6593,41 @@ function wellOpen(cost) {
   save();
   return result;
 }
+/* CASH IN — the GODS' FAVOR counter is FULL: claim the gods' answer right now
+   with NO further offering. The counter was already fed by every coin the player
+   sank into the well over many offerings, so cashing in is free — the reward is
+   earned, not bought again. Reuses the wellOpen gods-grant result shape so the
+   crate reveal (openWellCrate) + the skill picker (closeWellCrate → pending
+   'godskill' → CONFIRM) run exactly as before. The legacy path (an offering made
+   while the counter is full) still answers with the same grant as a fallback. */
+function wellCashInFavor() {
+  const W = CONFIG.WISHING_WELL;
+  if (!state) return { error: 'nostate' };
+  const w = state.well;
+  if ((w.favor || 0) < W.FAVOR_TARGET) return { error: 'notfull' };
+  w.favor = 0; // the gods' answer is owed — the counter retires on the claim
+  const s = state.stats || (state.stats = {});
+  const tier = 'L'; // the gods' answer wears the top tier (reveal color + lifetime stats)
+  const reward = { id: 'w_godskill', icon: '🌅', name: 'THE GODS GRANT',
+                   desc: 'you are now one step closer to becoming a god — choose a skill to become level ' + CONFIG.MAX_LEVEL };
+  // PREVIEW only — banked on the player's "TAKE IT" (same ungated win as wellOpen).
+  const p = wellPreview(reward, 0);
+  const result = p.out;
+  result.__preview = p; // the pending apply — wellApply() runs it on "TAKE IT"
+  result.tier = tier;
+  result.band = null;
+  result.cost = 0; // the offering was already paid across the offers that filled it
+  result.activeWish = wellWishIsActive(reward.id);
+  result.shelfCap = W.ACTIVE_WISH_CAP;
+  result.shelfCount = wellActiveCount();
+  result.capBlocked = result.activeWish && result.shelfCount >= (W.ACTIVE_WISH_CAP || 10);
+  const value = wellValueProxy(reward, 0, tier);
+  s.wellBest = Math.max(s.wellBest || 0, value);
+  if (tier === 'L') s.wellLegendary = (s.wellLegendary || 0) + 1;
+  if (typeof checkAchievements === 'function') checkAchievements(); // the grant can cross a well milestone
+  save();
+  return result;
+}
 /* TICKET PICKER pool — unowned upgrades (incl. the repeatable MAX BET) + unowned
    blessing unlocks. Temporary boosts are NEVER in the pool. `lifetime` counts as
    unowned while ANY zone is still unsafed. */
@@ -6763,7 +6826,7 @@ function openWellCrate(res) {
   if (reward.id === 'w_gardenauto') d.push('GARDEN FAST for an hour — every round snaps to the bloom');
   if (reward.id === 'w_handfate') d.push('your next poker hand steps up one better hand');
   if (reward.id === 'w_darksurge') d.push('your hidden-bloom odds reach their rarest setting for ' + W.DARK_SURGE_PLANTINGS + ' plantings');
-  if (reward.id === 'w_gardenpass') d.push('your garden bet cap rises one zone tier for an hour');
+  if (reward.id === 'w_gardenpass') d.push((state && effectiveZone && effectiveZone().id === 'wildarnas') ? 'your garden bet cap DOUBLES for an hour' : 'your garden bet cap rises one zone tier for an hour');
   if (reward.id === 'w_darkfavor') d.push('the next planting blooms the black flower — 5× your bet');
   // WISH SHELF — the reveal spells out the active-wish count for active wishes.
   if (typeof res.activeWish === 'boolean' && res.activeWish) {
@@ -6934,13 +6997,18 @@ function wellGoUseNow(res) {
   closeWellCrate(res); // bank + save + refresh (TAKE IT path, no navigation)
   if (route) wellNavigate(route); // #38/#44 — the ONLY path that routes the player
 }
-/* Finalise the GODS' GRANT — the chosen skill becomes LEVEL 120 (its XP set to
+/* Finalise the GODS' GRANT — the chosen skill becomes LEVEL 120 (its XP raised to
    at least the level-120 threshold; a skill already at 120 simply stays put).
-   Called by the skill picker on CONFIRM and by the test-suite directly. */
+   Called by the skill picker on CONFIRM and by the test-suite directly.
+   Routed through addXP so the level-up machinery runs: the 99-MASTERY cape
+   unlock and the 120 CAPE L2 upgrade (with their bounty + celebration), the zone
+   shift, the wildarnas check and the legend prompt all fire exactly as they do
+   for training. Setting the XP directly skipped every one of those. */
 function wellFinalizeGodSkill(skill) {
   if (!state || !state.skills || !state.skills[skill]) return 0;
   const target = (typeof XP_TABLE !== 'undefined' && XP_TABLE[CONFIG.MAX_LEVEL]) || 0;
-  state.skills[skill].xp = Math.max(state.skills[skill].xp || 0, target);
+  const cur = state.skills[skill].xp || 0;
+  if (cur < target) addXP(skill, target - cur);
   if (state.well) state.well.pendingGodSkill = 0;
   if (typeof save === 'function') save();
   return state.skills[skill].xp;
@@ -7063,11 +7131,13 @@ function wellApplySpinOneShots(machineId, lineCount, betPerLine, roll) {
   if (!w) return roll;
   let out = roll;
   if (w.summon > 0) {
-    let tries = 0;
-    while (wellTierRank(out.outcome.name) < 4 && tries++ < 20) {
-      out = rollResult(state.selectedSkill, machineId, lineCount, betPerLine);
-    }
-    w.summon = Math.max(0, w.summon - 1); // spent on this spin whether or not it landed
+    // JACKPOT SUMMON — the next spin is GUARANTEED MEGA or better. This is a true
+    // guarantee, not a re-roll lottery: rollResult(forceMega) keeps a natural MEGA+/BONUS
+    // and otherwise FORCES a Lucky-7 4-of-a-kind on the first active payline. (The old
+    // "re-roll ≤20× then accept" cap failed ~98–99% of the time because MEGA+ is ~1-in-9,000
+    // on CLASSIC — the charge was spent without ever landing.)
+    out = rollResult(state.selectedSkill, machineId, lineCount, betPerLine, true);
+    w.summon = Math.max(0, w.summon - 1); // spent on this spin
     scheduleSave();
   }
   if (w.fever > 0 && out.outcome.name !== 'BONUS' && out.outcome.name !== 'LOSS') {
@@ -7114,11 +7184,13 @@ function flowerBlackP() {
    FLOWER cap (the garden now mirrors the SLOT table exactly — uniform max bets), lifted
    by your PERSONAL MAX BET +5K upgrades (tied to you, never lost) and your LIFETIME zone
    locks. Drop a zone and its cap goes with it (unless a lifetime lock holds it). */
+/* FLOWER GARDEN max bet (the user-ruled formula): zone base + shop boosts,
+   where zone base = zoneBaseCap() — the shared source, so lifetime zone locks
+   and the WILDARNAS clause (never lose the top cap after demotion) apply here
+   exactly as in slots. */
 function flowerCap() {
-  let base = CONFIG.FLOWER.ZONE_CAPS.redbridge; // floor = Red Bridge
+  let base = zoneBaseCap();
   if (state) {
-    base = Math.max(base, CONFIG.FLOWER.ZONE_CAPS[effectiveZone().id] || 0);
-    if (state.lifetime) for (const zid in state.lifetime) if (state.lifetime[zid]) base = Math.max(base, CONFIG.FLOWER.ZONE_CAPS[zid] || 0);
     // GARDEN PASS (well): the cap rises ONE zone tier for an hour (Wildarnas — the top —
     // gets the half-tier beyond the frontier, 7.5M). The personal MAX BET bonus still stacks on top.
     if (state.well && state.well.gardenPassUntil > Date.now()) {
@@ -7489,16 +7561,13 @@ function duelGroupXP(bossId) {
   if (!state) return 0;
   return duelBossGroup(bossId).reduce((a, sk) => a + (state.skills[sk] ? Math.max(0, Math.floor(state.skills[sk].xp)) : 0), 0);
 }
-/* ZONE-GATED cap (mirrors flowerCap exactly, on the DUEL table): the player's
-   zone sets the floor/ceiling, LIFETIME zone locks lift it, and the personal
-   MAX BET bonus stacks on top. */
+/* DUEL ARENA max bet (the user-ruled formula): (zone base × 8) + shop boosts.
+   SAME shared zone base as slots + garden (zoneBaseCap — lifetime zone locks
+   and the WILDARNAS clause apply here too); ×8 because the stake splits across
+   7–8 skills at once. */
 function duelCap() {
-  let base = CONFIG.DUEL.ZONE_CAPS.redbridge;
-  if (state) {
-    base = Math.max(base, CONFIG.DUEL.ZONE_CAPS[effectiveZone().id] || 0);
-    if (state.lifetime) for (const zid in state.lifetime) if (state.lifetime[zid]) base = Math.max(base, CONFIG.DUEL.ZONE_CAPS[zid] || 0);
-    if (typeof state.maxBetBonus === 'number' && state.maxBetBonus > 0) base += state.maxBetBonus;
-  }
+  let base = zoneBaseCap() * 8;
+  if (state && typeof state.maxBetBonus === 'number' && state.maxBetBonus > 0) base += state.maxBetBonus;
   return base;
 }
 function duelBets() {
@@ -7667,7 +7736,7 @@ function renderDuel() {
   // POWER + WIN CHANCE (the meta readout — "how to get stronger" lives here)
   const pw = $('#duel-power');
   if (pw) {
-    pw.innerHTML = `POWER <b>${fmt(Math.round(duelPower(boss)))}</b> · WIN CHANCE <b>${Math.round(duelWinChance(boss) * 100)}%</b>`;
+    pw.innerHTML = `Your Power: <b>${fmt(Math.round(duelPower(boss)))}</b> · Win Chance: <b>${Math.round(duelWinChance(boss) * 100)}%</b>`;
   }
   // betting pool (the group's summed XP) + zone cap + MAX BET landing spot
   const pool = duelGroupXP(boss);
@@ -7978,6 +8047,21 @@ function refundDuelInflight() {
   if (typeof renderGrid === 'function') renderGrid();
   if (typeof renderDuel === 'function') renderDuel();
   return back > 0;
+}
+/* #45-ext — BACKGROUND STOP: the exact contract the visibilitychange handler
+   (app hidden / tab switched / minimized) and the pagehide handler (app closed)
+   both call. Nothing live may keep ticking while the player is away — no bloom,
+   no bout, no background audio. Per-game semantics follow the template's
+   "leaving mid-round" rule: auto-play OFF, and an UNSETTLED flower round or
+   duel fight refunds its full stake. (Slots keep their own designed rule: an
+   in-flight spin still settles normally — see setTab.) */
+function stopLiveGamesOnHide() {
+  if (typeof slots !== 'undefined' && slots && slots.auto) setAutoSpin(false);
+  if (typeof flowers !== 'undefined') {
+    if (typeof setFlowerAuto === 'function' && flowers.auto) setFlowerAuto(false);
+    if (typeof refundFlowerInflight === 'function') refundFlowerInflight();
+  }
+  if (typeof refundDuelInflight === 'function') refundDuelInflight();
 }
 /* INSTANT FIGHT — the 500-token one-time unlock (until reset). Spends the
    tokens, flips the flag; from then on every fight snaps to its rolled
@@ -9042,16 +9126,16 @@ function afkGrantWin(sk, net, outcome, totalBet, potPay, isBonus) {
    BET-PER-LINE units — multiple lines can win on one spin (a real-slot hallmark).
    `lineCount` = number of active paylines (first N of PAYLINE_DEFS); `betPerLine`
    is the denomination (the payout units are scaled by it at the call site). */
-function rollResult(skill = null, machineId = null, lineCount = 5, betPerLine = 10) {
+function rollResult(skill = null, machineId = null, lineCount = 5, betPerLine = 10, forceMega = false) {
   const machine = machineId ? machineById(machineId)
     : (typeof state !== 'undefined' && state && state.machine) ? activeMachine()
     : machineById('classic');
   // Roll + evaluate on THIS machine's own reel weights + paytable (VOLTAGE is
   // spicier; CLASSIC/FORTUNE share the steady table).
   const grid = rollGrid(machine.id);
-  const ev = evaluateGrid(grid, lineCount, machine.id);
-  const name = deriveOutcomeName(ev.linePays, ev.bonus);
-  const outcome = {
+  let ev = evaluateGrid(grid, lineCount, machine.id);
+  let name = deriveOutcomeName(ev.linePays, ev.bonus);
+  let outcome = {
     name,
     linePays: ev.linePays,
     totalUnits: ev.total,              // sum of all paying lines, in BET-PER-LINE units
@@ -9071,6 +9155,27 @@ function rollResult(skill = null, machineId = null, lineCount = 5, betPerLine = 
     grid[rows[1]][1] = BLESS_SYM.i;
     grid[rows[2]][2] = BLESS_SYM.i;
     grid[rows[3]][3] = BLESS_SYM.i;
+  }
+  // JACKPOT SUMMON — GUARANTEE MEGA or better on this spin. If the natural roll fell
+  // short, pin the first ACTIVE payline to a Lucky-7 4-of-a-kind (a true MEGA) and
+  // re-evaluate. Done AFTER the cosmetic blessing trigger so the guaranteed line is what
+  // the reels actually show (no ✨ overwriting the 7s), and the blessing is retired so
+  // the summon stands on its own (no double-dip, no orphaned blessing round).
+  if (forceMega && wellTierRank(outcome.name) < 4) {
+    blessed = false;
+    const firstLine = activeLinesFor(lineCount)[0]; // always the middle straight
+    for (let c = 0; c < 4; c++) grid[firstLine.rows[c]][c] = 'c_seven';
+    ev = evaluateGrid(grid, lineCount, machine.id);
+    name = deriveOutcomeName(ev.linePays, ev.bonus);
+    outcome = {
+      name,
+      linePays: ev.linePays,
+      totalUnits: ev.total,
+      scatterCount: ev.scatterCount,
+      bonus: ev.bonus,
+      bonusSide: ev.bonus ? (machine.pinwheel || [10, 30, 90, 110]) : null,
+      winLineIds: ev.winLineIds,
+    };
   }
   // Build strips. LAYOUT: [17 random, TOP, MIDDLE, BOTTOM, trailing randoms].
   // Strip index STRIP_RANDOM_CELLS (18) settles on the MIDDLE row. grid[0]=top /
@@ -9131,8 +9236,9 @@ async function spin() {
 
   audio.spinStart();
   let roll = rollResult(sk, machine.id, slots.lines, betPerLine); // roll the grid, then evaluate the active paylines
-  // WISHING WELL one-shots (manual spins only): JACKPOT SUMMON re-rolls until MEGA+,
-  // JACKPOT FEVER steps the tier up. AFK/attract spins never reach this path.
+  // WISHING WELL one-shots (manual spins only): JACKPOT SUMMON GUARANTEES MEGA+
+  // (the spin is forced when the natural roll falls short), JACKPOT FEVER steps the
+  // tier up. AFK/attract spins never reach this path.
   if (state.well && ((state.well.summon || 0) > 0 || (state.well.fever || 0) > 0)) {
     roll = wellApplySpinOneShots(machine.id, slots.lines, betPerLine, roll);
   }
@@ -9658,7 +9764,7 @@ function renderZones() {
         </div>
       </div>
       <div class="zc-range">Total level ${z.min}–${z.max}</div>
-      <div class="zc-maxbet">Base max bet: ${fmt(maxBetForZone(z))} XP — every line and denomination is open in every zone; only the ceiling moves.</div>
+      <div class="zc-maxbet">Base max bet: ${fmt(maxBetForZone(z))} XP (×8 in the arena) — every line and denomination is open in every zone; only the ceiling moves.</div>
       <div class="zc-desc">${z.desc}</div>
       ${(unlocked || (state.lifetime && state.lifetime[z.id])) && !isCurrent ? `<button class="ir-btn" data-zone="${z.id}">GO TO ${z.name.toUpperCase()}</button>` : ''}
     `;
@@ -10220,9 +10326,11 @@ function renderShop() {
         </div>
         <div class="bc-desc">Toss coins into the well — a coin arcs over the moonlit water, the well answers with a ripple — and a wish rises out of the deep. The gods' attention rises as you offer more — and the exact odds are a secret only the gods keep. Every offering feeds the <b>GODS' FAVOR</b> counter — sink <b>104M</b> coins into the well and buy your way one step closer to <b>godhood</b>. Wishes cost coins only — never XP.</div>
         <div class="well-favor">
-          <div class="well-favor-head">GODS' FAVOR <span class="well-favor-num">${fmt(favorCoins)} / ${fmt(W.FAVOR_TARGET)}</span></div>
+          <div class="well-favor-head">GODS' FAVOR <span class="well-favor-num">${favorFull ? 'FULL' : fmt(favorCoins) + ' / ' + fmt(W.FAVOR_TARGET)}</span></div>
           <div class="well-favor-bar"><div class="well-favor-fill" style="width:${favorPct}%"></div></div>
-          <div class="well-favor-note">${favorFull ? '✨ THE GODS ARE PLEASED — you are one step closer to becoming a god' : 'the gods watch your devotion — ' + fmt(W.FAVOR_TARGET - favorCoins) + ' coins to go… one step closer to becoming a god'}</div>
+          ${favorFull
+            ? '<button type="button" class="well-cashin-btn" id="well-cashin-btn">✨ CASH IN</button>'
+            : '<div class="well-favor-note">the gods watch your devotion — ' + fmt(W.FAVOR_TARGET - favorCoins) + ' coins to go… one step closer to becoming a god</div>'}
         </div>
         <div class="well-shelf">
           <div class="well-shelf-head">ACTIVE WISHES <span class="well-shelf-num${shelfFull ? ' full' : ''}">${activeCount} / ${activeCap}</span></div>
@@ -10281,6 +10389,20 @@ function renderShop() {
       statusEl.textContent = short ? 'Need ' + fmt(c - (state.coins || 0)) + ' more 🪙' : 'the gods await your offering';
       statusEl.className = 'bc-status' + (short ? ' poor' : '');
     };
+    // CASH IN — the favor counter is full: the CASH IN button (which replaces the
+    // running counter) claims the gods' answer with no further offering. The
+    // reveal + skill picker run through the exact wellOpen gods-grant path.
+    const cashBtn = wb.querySelector('#well-cashin-btn');
+    if (cashBtn) cashBtn.addEventListener('click', () => {
+      if (typeof audio !== 'undefined') audio.big();
+      const res = wellCashInFavor();
+      if (res && res.error) {
+        if (res.error === 'notfull') showToast("GODS' FAVOR", 'the counter is not full yet — the gods are still watching');
+        return;
+      }
+      renderShop(); // counter reset — refresh the shop behind the modal
+      openWellCrate(res);
+    });
     slider.addEventListener('input', () => setCost(wellSliderToCost(parseInt(slider.value, 10)), 'slider'));
     input.addEventListener('input', () => {
       const n = parseInt(String(input.value).replace(/[^0-9]/g, ''), 10);
@@ -10359,7 +10481,9 @@ function renderShop() {
     setCost(1000);
     // #30 — the nameplate reads "<invested> / 104M favor" (short — the full 104,273,167
     // was pushing the show/hide button off the plate). #51 — "the big offer" is gone.
-    list.appendChild(shopGroup('wishingwell', '🪣', 'Wishing Well', favorFull ? '✨ ONE STEP CLOSER' : fmt(favorCoins) + ' / ' + Math.round(W.FAVOR_TARGET / 1000000) + 'M favor', wb));
+    // nameplate: the running counter (<invested> / 104M) — replaced by CASH IN
+    // when the track is full (the claim button lives in the favor block below)
+    list.appendChild(shopGroup('wishingwell', '🪣', 'Wishing Well', favorFull ? '✨ CASH IN' : fmt(favorCoins) + ' / ' + Math.round(W.FAVOR_TARGET / 1000000) + 'M favor', wb));
   }
 }
 /* Live countdowns for active boosts (1s cadence; only touches the DOM on the Shop tab) */
@@ -10563,7 +10687,7 @@ function renderHelp() {
           <div class="hb-band"><span class="hb-band-r">🎯 50/50</span><span class="hb-band-m">Call RED or BLUE before one bloom grows — correct pays ×${F.G1_PAYOUT}, a miss loses the stake</span></div>
           <div class="hb-band"><span class="hb-band-r">🎲 ODDS OR EVENS</span><span class="hb-band-m">Call the HOT/COLD side of 3 blooms — 2/3 pays ×${F.G2_BASE}, 3/3 pays ×${F.G2_PERFECT_HC}, and each EXACT colour match compounds ×${F.G2_EXACT_MULT}</span></div>
           <div class="hb-band"><span class="hb-band-r">🃏 FLOWER POKER</span><span class="hb-band-m">Your 5 flowers vs the house's 5 — COLOUR poker: the higher hand pays ×${F.G3_WIN}; if you both have the SAME hand it's a PUSH and your stake comes back. After the bloom, your hand shuffles into place so same-colour flowers sit together</span></div>
-          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Your zone caps your bet in EVERY game — Red Bridge 2.5K · Draynar 5K · Faladar 10K · Varrook 15K · Wildarnas 25K. Higher zones = higher caps. MAX BET upgrades and lifetime zone locks lift the cap further; the seed pack upgrades with your zone (Common → Fine → Mithril → Gilded → Mythic).</span></div>
+          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Your zone caps your bet in EVERY game — Red Bridge 2.5K · Draynar 5K · Faladar 10K · Varrook 15K · Wildarnas 25K (the arena runs 8× higher). Your total max bet = zone base + MAX BET boosts (slots & garden), or zone base × 8 + MAX BET boosts (arena). LIFETIME ZONE locks and Wildarnas keep your highest cap forever (until reset); the seed pack upgrades with your zone (Common → Fine → Mithril → Gilded → Mythic).</span></div>
         </div>
         <div class="hb-legend">🛒 Three shop boosts bend the garden (Shop → FLOWER GARDEN BOOSTS): 🌷 BLOOM BONUS — every win +10%→+50% · 🌑 DARK PETAL — the garden's hidden secret blooms a little more often (each level nudges it) · 🧭 TRUE CALL — 50/50 tips +1→+5 pts toward you · all level to L5, time stacks to 1h</div>
       </div>`;
@@ -10584,9 +10708,9 @@ function renderHelp() {
           <div class="hb-band"><span class="hb-band-r">🗿 TITAN</span><span class="hb-band-m">Fights with your GATHERING group — Mining, Fishing, Woodcutting, Farming, Hunter, Agility, Thieving</span></div>
           <div class="hb-band"><span class="hb-band-r">🐲 FORGEMASTER</span><span class="hb-band-m">Fights with your PROCESSING group — Smithing, Cooking, Firemaking, Herblore, Fletching, Crafting, Construction, Runecraft</span></div>
           <div class="hb-band"><span class="hb-band-r">💪 POWER</span><span class="hb-band-m">Your group's skill LEVELS + their pack items (weighted by tier) + group PETS (heavy) + group CAPES (heaviest). POWER drives the win chance: it starts near ${Math.round(D.WIN_MIN * 100)}% and climbs toward ${Math.round(D.WIN_MAX * 100)}% as you grow. The boss keeps the edge until you earn past 50%</span></div>
-          <div class="hb-band"><span class="hb-band-r">🎯 THE FIGHT</span><span class="hb-band-m">Stake an XP pool across the whole group (your ZONE caps it — Red Bridge ${fmt(D.ZONE_CAPS.redbridge)} · Wildarnas ${fmt(D.ZONE_CAPS.wildarnas)}). A win pays ×${D.PAYOUT}, split EVENLY across the group. A loss loses the FULL stake — no shield, no softening (holy ground). The bout plays over ${D.FIGHT_TICKS} ticks — taps speed it, nothing skips it… yet</span></div>
+          <div class="hb-band"><span class="hb-band-r">🎯 THE FIGHT</span><span class="hb-band-m">Stake an XP pool across the whole group (your max bet = zone base × 8 + MAX BET boosts — Red Bridge ${fmt(CONFIG.ZONE_MAX_BET.redbridge * 8)} · Wildarnas ${fmt(CONFIG.ZONE_MAX_BET.wildarnas * 8)}). A win pays ×${D.PAYOUT}, split EVENLY across the group. A loss loses the FULL stake — no shield, no softening (holy ground). The bout plays over ${D.FIGHT_TICKS} ticks — taps speed it, nothing skips it… yet</span></div>
           <div class="hb-band"><span class="hb-band-r">🩸 BLOODIED TOKENS</span><span class="hb-band-m">1 per WIN (until reset). Bank ${fmt(D.TOKENS_FOR_AUTO)} to unlock ⚡ INSTANT FIGHT — fights snap straight to their result, forever (until reset)</span></div>
-          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Higher zones arm the bosses (watch their gear) and raise the stake cap. MAX BET upgrades and lifetime zone locks lift the cap further</span></div>
+          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Higher zones arm the bosses (watch their gear) and raise the stake cap (zone base × 8 + MAX BET boosts). Lifetime zone locks and Wildarnas keep your highest cap forever (until reset)</span></div>
         </div>
         <div class="hb-legend">🛡 The arena pays XP + coins only — no pack loot comes out of it, so the items you trained for stay exactly where you left them. Train more. Come back stronger.</div>
       </div>`;
@@ -10933,22 +11057,46 @@ function init() {
   if ($('#btn-maxbet')) $('#btn-maxbet').addEventListener('click', (e) => {
     e.stopPropagation();
     if (!state) return;
-    // MAX BET: all paylines × top denomination, then clamp the product down to
-    // min(personal max bet, XP in the selected skill) — step the denomination
-    // down until the TOTAL fits, keeping the lines at max (the real "MAX BET" feel).
-    const LINES = CONFIG.LINE_OPTIONS, DENOMS = CONFIG.BET_PER_LINE_OPTIONS;
+    // MAX BET ⤴: land EXACTLY on your total max bet (zone base + boosts),
+    // clamped to the XP you hold — as the top payline count × a computed
+    // per-line value (the dials keep the real-slot feel; the TOTAL is what's
+    // ruled). Every game's last control = your max bet, slots included.
+    const LINES = CONFIG.LINE_OPTIONS;
     const maxTotal = Math.min(playerMaxBet(), Math.max(1, Math.floor(state.skills[state.selectedSkill].xp)));
     slots.lines = LINES[LINES.length - 1];
-    slots.betPerLine = DENOMS[DENOMS.length - 1];
-    while (slots.lines * slots.betPerLine > maxTotal) {
-      const di = DENOMS.indexOf(slots.betPerLine);
-      if (di <= 0) { slots.betPerLine = DENOMS[0]; break; }
-      slots.betPerLine = DENOMS[di - 1];
-    }
+    slots.betPerLine = Math.max(1, maxTotal / slots.lines);
     audio.big();
     setPaylinesVisible(true); // MAX BET lights every line the player can actually use
     renderSlots();
   });
+
+  // SLOTS — CUSTOM TOTAL BET entry box: type ANY total up to your max bet
+  // (zone base + boosts, clamped to your XP) for granular stakes — the same
+  // granular entry the garden and arena already have. Lands the typed total
+  // exactly (the top lines count that divides it evenly × per-line). Commits
+  // on blur or Enter (mirrors #fg-bet-input / #duel-bet-input).
+  const slotBetInput = $('#slot-total-bet-input');
+  if (slotBetInput) {
+    const commitSlotBet = () => {
+      if (!state) return;
+      const inp = $('#slot-total-bet-input');
+      let v = parseInt(inp.value, 10);
+      const maxTotal = Math.min(playerMaxBet(), Math.max(1, Math.floor(state.skills[state.selectedSkill].xp)));
+      if (isNaN(v) || v < 1) { v = slots.lines * slots.betPerLine; inp.value = v; audio.click(); renderSlots(); return; }
+      v = Math.min(v, maxTotal);
+      const LINES = CONFIG.LINE_OPTIONS;
+      const divisors = LINES.filter(l => v % l === 0);
+      const lines = divisors.length ? divisors[divisors.length - 1] : 1;
+      slots.lines = lines;
+      slots.betPerLine = v / lines; // exact: lines × per-line = the typed total
+      inp.value = v;
+      audio.click();
+      setPaylinesVisible(true);
+      renderSlots();
+    };
+    slotBetInput.addEventListener('change', commitSlotBet);
+    slotBetInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); slotBetInput.blur(); } }); // blur → change → commit
+  }
 
   // ZONE PICKER chip (top-left) — tap to open the full zone list; only unlocked
   // zones are enterable. Tapping anywhere else closes the list.
@@ -11568,18 +11716,19 @@ function init() {
   setInterval(tickBoosts, 1000); // boost countdowns on the Shop tab
 
   // #45 — BACKGROUND PAUSE: the moment the app/tab is hidden (minimized, a
-  // different web page, the window loses focus), the LIVE auto-play loops stop
-  // so nothing keeps spinning/planting in the background. This mirrors the
-  // existing "auto dies when you leave the tab" rule (see switchTab) and
-  // extends it to the app level. The intentional away-gear — the banked AFK
-  // spins (afkSpinsTick / AUTO FAST) and offline earnings — keeps running on
-  // its own timers; those are the designed "spin while away" mechanics, NOT
-  // the live auto loop. When the player returns, live auto-play is OFF and
-  // they re-toggle it, exactly like re-entering a tab.
+  // different web page, a phone-app switch, the window loses focus), NOTHING
+  // live keeps ticking in the background. This mirrors the existing "auto dies
+  // when you leave the tab" rule (see setTab) and extends it to the app level:
+  // auto-play OFF, and any UNSETTLED flower round / duel fight refunds its full
+  // stake (the same "leaving mid-round" contract as switching tabs). The
+  // intentional away-gear — the banked AFK spins (afkSpinsTick / AUTO FAST) and
+  // offline earnings — keeps running on its own timers; those are the designed
+  // "spin while away" mechanics, NOT the live auto loop. When the player
+  // returns, live auto-play is OFF and they re-toggle it, exactly like
+  // re-entering a tab.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
-    if (typeof slots !== 'undefined' && slots && slots.auto) setAutoSpin(false);
-    if (typeof flowers !== 'undefined' && flowers && flowers.auto) setFlowerAuto(false);
+    if (typeof stopLiveGamesOnHide === 'function') stopLiveGamesOnHide();
   });
 
   // first-run welcome (skipped when the welcome-back modal is already on screen)
