@@ -18,7 +18,8 @@ const CONFIG = {
                                 // above the threshold is what's at risk on a loss (the 120-floor protects it).
   // --- Coin economy (shop currency) ---
   COIN_START: 200,              // starting coin balance
-  COIN_RATE_TRAIN: 0.10,        // coins per completed training action = method XP × rate (min 1)
+  COIN_RATE_TRAIN: 0.06,        // coins per completed training action = method XP × rate (min 1)
+                                // was 0.10 — cut 40% across the board (user: training money rewards too generous)
   COIN_RATE_WIN: 0.05,          // bonus coins on a slot win = net win × rate (min 1)
   // --- Shop boosts (temporary; STACKABLE timers; lazily expired by timestamp) ---
   // Each purchase adds `dur` to that boost's active timer (stacks on top of any
@@ -123,7 +124,21 @@ const CONFIG = {
   //     the stars" palette. Absolute - the old save is overwritten, there is no undo.
   //     LEGEND_ENABLED gates only the AUTO-PROMPT; the Help-tab reset button always works.
   LEGEND_ENABLED: true,         // (key kept for save/test compatibility — the feature is GOD TIER / ASCENSION)
-  LEGEND_ACCENT: '#8f7bff',     // the non-gold machine accent (cosmic violet) for the divine skin
+  LEGEND_ACCENT: '#8f7bff',     // the tier-1 divine accent (kept for compatibility — now GOD_SKINS.t1.accent)
+  // --- GOD SKINS (#16) — FIVE divine palettes, one per GOD TIER (1–5). Tier 1
+  //     is the original celestial (cosmic violet); each later ascension unveils
+  //     the next palette. The ORIGINAL GOLD machine (pre-ascension) is always
+  //     selectable by anyone who has ascended at least once (Help-tab skin
+  //     menu — "go back to the old UI"). Each def drives: the CSS variable
+  //     re-skin of the whole app (styles.css reads these ids), the slot
+  //     machine accent override, and the ascension screen-flash color.
+  GOD_SKINS: {
+    t1: { name: 'CELESTIAL', accent: '#8f7bff', accent2: '#b3a6ff', deep: '#5a48d6' },
+    t2: { name: 'SOLARIS',   accent: '#ff8c42', accent2: '#ffb37a', deep: '#c25a14' },
+    t3: { name: 'PRIMAL',    accent: '#34d399', accent2: '#7ce8bb', deep: '#0f9d6a' },
+    t4: { name: 'ABYSSAL',   accent: '#38bdf8', accent2: '#7cd4fb', deep: '#0e7fb8' },
+    t5: { name: 'RADIANT',   accent: '#ff5d7d', accent2: '#ff93a9', deep: '#c22849' },
+  },
   AUTO_SAVE_MS: 5000,
   // Zone max bets — the base ceiling per zone. The frontier, WILDARNAS (2278–2760),
   // tops the table at 50,000. The ceiling is a floor, not a wall: MAX BET +5K
@@ -134,6 +149,39 @@ const CONFIG = {
   // play-coin sites only — refunds, bounties and well payouts are unaffected.
   WILDARNAS_COIN_MULT: 1.25,
   SLOT_MIN_BET: 10,
+  /* ============================================================
+     DUEL ARENA — the third game-hall game (player-vs-boss, 3 selectable
+     bosses). The player bets a POOL of XP summed across the boss's skill
+     group; a win returns PAYOUT × the bet split EVENLY across that group;
+     a loss loses it. Win chance curves 10% → 60% as the player's POWER
+     (items + pets/capes + skill levels for the group) grows. HOLY GROUND:
+     buffs/blessings do NOT affect the win chance (their timers keep
+     counting down normally — they are simply not consulted here). Loot =
+     XP + coins ONLY (no pack loot — the pack stays static so the power
+     calc's item component never shifts mid-fight). All tuning lives here. */
+  DUEL: {
+    PAYOUT: 1.8,        // win multiplier — a win returns bet × 1.8 total (user-approved "1.8")
+    WIN_MIN: 0.10,      // win-chance floor (a brand-new player starts at ~10%)
+    WIN_MAX: 0.60,      // win-chance ceiling (the boss always keeps the edge; the player can flip it past 50%)
+    POWER_K: 50000,     // curve constant: chance = MIN + (MAX−MIN)·(1 − e^(−power/K)); K = power at ~63% of the range
+    PET_WEIGHT: 25000,  // power per group PET owned (rare → heavy)
+    CAPE_WEIGHT: 50000, // power per group CAPE level (rarest → heaviest)
+    TOKENS_FOR_AUTO: 500, // BLOODIED TOKENS to spend on the one-time INSTANT-FIGHT unlock (until reset)
+    FIGHT_TICKS: 30,    // a fight = 30 ticks (≈30s at rest); 1 tap = 1 tick (speed-up, never a skip)
+    TICK_MS: 1000,      // rest interval between ticks (scaled by fxScale() in low-detail)
+    FIGHT_HP: 100,      // both sides start at 100 HP — the choreography pool (not damage math)
+    // ZONE-GATED stakes: the arena's version of the slot/garden cap. Mirrors the FLOWER
+    // table exactly (the user-approved call) — the top chip IS the zone's base cap.
+    // Personal MAX BET upgrades + LIFETIME zone locks lift it (see duelCap()).
+    ZONE_CAPS: { redbridge: 5000, draynar: 50000, faladar: 250000, varrook: 1000000, wildarnas: 5000000 },
+    BETS: { // quick chips per zone — the top chip IS the zone's base cap
+      redbridge: [1, 1000, 5000],
+      draynar:   [1, 1000, 10000, 50000],
+      faladar:   [1, 1000, 10000, 100000, 250000],
+      varrook:   [1, 1000, 10000, 100000, 1000000],
+      wildarnas: [1, 1000, 10000, 100000, 1000000, 5000000],
+    },
+  },
   /* ============================================================
      REAL-SLOT ENGINE — "roll the grid, then evaluate it" (the rework).
      The reels land symbols by REAL per-reel frequency (FREQ below), then
@@ -182,7 +230,7 @@ const CONFIG = {
   // separate from BOOSTS on purpose: boosts are timed tickets, upgrades last the whole run. ---
   UPGRADES: [
     { id: 'autofast',  name: 'AUTO FAST',       icon: '⏩',  price: 1000000,  rarity: 'epic',
-      desc: 'Yours until you reset: every spin snaps straight to the result — no more waiting on the reels. Bonus rounds still play out in full for the tension.' },
+      desc: 'Yours until you reset: every SLOT spin snaps straight to the result — no more waiting on the reels. Bonus rounds still play out in full for the tension. (The Flower Garden has its own GARDEN FAST toggle — same idea, its own switch.)' },
     { id: 'gardenfast', name: 'GARDEN FAST',     icon: '🌸',  price: 1000000,  rarity: 'epic',
       desc: 'Yours until you reset: every Flower Garden round snaps straight to the bloom — no more waiting on the seeds. The garden\u2019s quick-harvest twin of AUTO FAST (same price, same rules).' },
     { id: 'lifetime',  name: 'LIFETIME ZONE',   icon: '🛡️', price: 10000000, rarity: 'legendary',
@@ -285,7 +333,7 @@ const CONFIG = {
     GARDEN_PASS_MS: 3600000,                    // GARDEN PASS: garden bet cap rises one zone tier for 1 hour
     // GARDEN PASS ceilings, keyed by the zone the player is IN (one tier above it;
     // Wildarnas — the frontier — gets half a tier beyond it so the wish still lands).
-    GARDEN_PASS_CAPS: { redbridge: 50000, draynar: 250000, faladar: 1000000, varrook: 5000000, wildarnas: 7500000 },
+    GARDEN_PASS_CAPS: { redbridge: 10000, draynar: 15000, faladar: 25000, varrook: 50000, wildarnas: 75000 },
     STREAK_MAX_MS: 3600000,         // Auto-Clicker: max tap streak for 1 hour
     STREAK_OIL_MS: 1800000,         // Streak Oil: streak bonus ×2 for 30 min
     STREAK_OIL_MULT: 2,
@@ -320,7 +368,7 @@ const CONFIG = {
       ],
       U: [
         { id: 'w_gilded', name: 'SEED OF THE GODS', icon: '🌱', desc: 'your next 5 plantings run the GILDED seed pack' },
-        { id: 'w_godsplant', name: 'THE GODS PLANT', icon: '🌦️', desc: 'one free planting in any garden game at your zone\u2019s MAX BET — the gods foot the bill' },
+        { id: 'w_godsplant', name: 'THE GODS PLANT', icon: '🌦️', desc: 'one free planting in any garden game at your zone\u2019s MAX BET — the gods hand you a seed' },
         { id: 'w_lamp200k', name: 'XP LAMP · 200K', icon: '🏮', desc: '200,000 XP to a skill of your choice', picker: 'skill', xp: 200000 },
         { id: 'w_loan', name: 'THE GODS COVERED YOUR LOAN', icon: '📜', desc: 'your offering back with 5% interest', refund: 1.05 },
         { id: 'w_afk50', name: 'AFK VOUCHER', icon: '🎟️', desc: '50 free SPIN-WHILE-AWAY spins, banked' },
@@ -420,17 +468,17 @@ const CONFIG = {
      can replace any player-planted flower in ANY game and pays BLACK_MULT × the
      bet as a jackpot (the game stops immediately). All tuning lives here. */
   FLOWER: {
-    // ZONE-GATED stakes: the zone you're in caps how much you can plant — higher than the
-    // slot table on purpose, the garden is the volatile one. Your PERSONAL MAX BET +5K
-    // upgrades and LIFETIME zone locks lift the cap (see flowerCap()); dropping a zone
-    // (without a lifetime lock) drops the cap with it.
-    ZONE_CAPS: { redbridge: 5000, draynar: 50000, faladar: 250000, varrook: 1000000, wildarnas: 5000000 },
+    // ZONE-GATED stakes: the zone you're in caps how much you can plant — the garden now
+    // follows the SLOT table exactly (uniform max bets across games — user call). Your
+    // PERSONAL MAX BET +5K upgrades and LIFETIME zone locks lift the cap (see flowerCap());
+    // dropping a zone (without a lifetime lock) drops the cap with it.
+    ZONE_CAPS: { redbridge: 5000, draynar: 10000, faladar: 15000, varrook: 25000, wildarnas: 50000 },
     BETS: { // quick chips per zone — the top chip IS the zone's base cap
       redbridge: [1, 1000, 5000],
-      draynar:   [1, 1000, 10000, 50000],
-      faladar:   [1, 1000, 10000, 100000, 250000],
-      varrook:   [1, 1000, 10000, 100000, 1000000],
-      wildarnas: [1, 1000, 10000, 100000, 1000000, 5000000],
+      draynar:   [1, 1000, 10000],
+      faladar:   [1, 1000, 10000, 15000],
+      varrook:   [1, 1000, 10000, 25000],
+      wildarnas: [1, 1000, 10000, 25000, 50000],
     },
     TIERS: { redbridge: 'common', draynar: 'fine', faladar: 'mithril', varrook: 'gilded', wildarnas: 'mythic' }, // seed-pack quality — visual + name only, NO math delta
     BLACK_DIV: 500,            // black flower odds per player-planted seed = 1/500 (0.2%)
@@ -484,9 +532,10 @@ const CONFIG = {
       { id: 'purple', name: 'PURPLE', hex: '#9b5de5', hot: false },
     ],
     BLACK_HEX: '#1b1b22',    // the hidden black flower
-    // Flower Poker (COLOUR-ONLY): ordinal value of each bloom for tie-breaks.
-    // PURPLE is the highest bloom, RED the lowest — a pair of PURPLE beats a pair
-    // of TEAL, and so on. (A fixed scale, so "which colour wins" never changes.)
+    // Flower Poker (COLOUR-ONLY): ordinal value of each bloom — used to COUNT the
+    // colour groups in a hand and to group same-colour flowers for the reveal.
+    // PURPLE is the highest bloom, RED the lowest. (A fixed scale, so the hand
+    // categories never change.)
     COLOR_VALUE: { red: 1, orange: 2, yellow: 3, blue: 4, teal: 5, purple: 6 },
     // Flower-Poker hand names (cat 1 low → 7 high) for the G3 dropdown + result
     // readout. Colours only — no straights, no flushes, no card ranks.
@@ -848,6 +897,28 @@ const PETS = {
   construction:{ name: 'Mason Mouse',          icon: '🐹' },
   hunter:      { name: 'Track Tiger',          icon: '🐯' },
 };
+/* ---------------- DUEL ARENA — the three bosses (static data) ---------------- */
+// The third game-hall game: player-vs-boss duels. Each boss draws its power from
+// a FIXED GROUP of the player's skills (and their items / pets / capes); a win
+// splits its payout EVENLY across that group. Slayer counts for COMBAT only
+// (user ruling: not gathering). The groups are the user-approved spec — do not
+// re-order or re-group without a ruling. `load()` (state merge) references this
+// table, so it must stay a top-level const in the core slice (above the slot-
+// spin marker) and must never be removed from old saves' expectations.
+const DUEL_BOSSES = [
+  { id: 'combat',     name: 'WARLORD',     icon: '👹',
+    sub: 'COMBAT',
+    desc: 'A war-hardened tyrant who feeds on the blade. Draws power from your COMBAT skills: Attack, Strength, Defence, Hitpoints, Ranged, Prayer, Magic and Slayer.',
+    skills: ['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'prayer', 'magic', 'slayer'] },
+  { id: 'gathering',  name: 'TITAN',       icon: '🗿',
+    sub: 'GATHERING',
+    desc: 'An ancient colossus of root and rock. Draws power from your GATHERING skills: Mining, Fishing, Woodcutting, Farming, Hunter, Agility and Thieving.',
+    skills: ['mining', 'fishing', 'woodcutting', 'farming', 'hunter', 'agility', 'thieving'] },
+  { id: 'processing', name: 'FORGEMASTER', icon: '🐲',
+    sub: 'PROCESSING',
+    desc: 'A dragon of the great forge. Draws power from your PROCESSING skills: Smithing, Cooking, Firemaking, Herblore, Fletching, Crafting, Construction and Runecraft.',
+    skills: ['smithing', 'cooking', 'firemaking', 'herblore', 'fletching', 'crafting', 'construction', 'runecraft'] },
+];
 
 const METHODS = {
   mining: [
@@ -860,16 +931,16 @@ const METHODS = {
     { id: 'm6', name: 'Vein of runite',   lvl: 50, ticks: 12, xp: 800, produces: ['rune'] },
     { id: 'm7', name: 'Deep runite',      lvl: 70, ticks: 15, xp: 1600, produces: ['rune'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'm8',  name: 'Star ore vein',     lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'm9',  name: 'Astral quarry',     lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'm10', name: 'Celestial mine',    lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'm11', name: 'Void crystal',      lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'm12', name: 'Meteorite core',    lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'm13', name: 'Sunfire deposit',   lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'm14', name: 'Godmetal seam',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'm15', name: 'Primordial ore',    lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'm16', name: 'Genesis deposit',   lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'm17', name: 'Omniverse mine',    lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'm8',  name: 'Star ore vein',     lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'm9',  name: 'Astral quarry',     lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'm10', name: 'Celestial mine',    lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'm11', name: 'Void crystal',      lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'm12', name: 'Meteorite core',    lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'm13', name: 'Sunfire deposit',   lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'm14', name: 'Godmetal seam',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'm15', name: 'Primordial ore',    lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'm16', name: 'Genesis deposit',   lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'm17', name: 'Omniverse mine',    lvl: 115, ticks: 20, xp: 33100 },
   ],
   smithing: [
     { id: 's1', name: 'Forge iron bar',    lvl: 1,  ticks: 6,  xp: 70,  produces: ['bar'],     needs: { iron: 1 } },
@@ -879,16 +950,16 @@ const METHODS = {
     { id: 's5', name: 'Quench runite',     lvl: 48, ticks: 13, xp: 800, produces: ['plate'],   needs: { helm: 1, rune: 1 } },
     { id: 's6', name: 'Masterwork runite', lvl: 65, ticks: 16, xp: 1600, produces: ['plate'],  needs: { plate: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 's7',  name: 'Forge of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 's8',  name: 'Anvil of the dawn',     lvl: 101, ticks: 16, xp: 6400 },
-    { id: 's9',  name: 'Forge of the void',     lvl: 103, ticks: 17, xp: 12800 },
-    { id: 's10', name: 'Starsteel works',       lvl: 105, ticks: 17, xp: 25600 },
-    { id: 's11', name: 'Celestial smithy',      lvl: 107, ticks: 18, xp: 51200 },
-    { id: 's12', name: 'Masterforge of the stars', lvl: 109, ticks: 18, xp: 102400 },
-    { id: 's13', name: 'Forge of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 's14', name: 'Apotheosis of iron',    lvl: 112, ticks: 19, xp: 409600 },
-    { id: 's15', name: 'Smith of eternity',     lvl: 113, ticks: 20, xp: 819200 },
-    { id: 's16', name: 'Infinite anvil',        lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 's7',  name: 'Forge of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 's8',  name: 'Anvil of the dawn',     lvl: 101, ticks: 16, xp: 8300 },
+    { id: 's9',  name: 'Forge of the void',     lvl: 103, ticks: 17, xp: 10000 },
+    { id: 's10', name: 'Starsteel works',       lvl: 105, ticks: 17, xp: 12300 },
+    { id: 's11', name: 'Celestial smithy',      lvl: 107, ticks: 18, xp: 15000 },
+    { id: 's12', name: 'Masterforge of the stars', lvl: 109, ticks: 18, xp: 18300 },
+    { id: 's13', name: 'Forge of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 's14', name: 'Apotheosis of iron',    lvl: 112, ticks: 19, xp: 24600 },
+    { id: 's15', name: 'Smith of eternity',     lvl: 113, ticks: 20, xp: 27100 },
+    { id: 's16', name: 'Infinite anvil',        lvl: 115, ticks: 20, xp: 33100 },
   ],
   fishing: [
     // Fishing is a GATHERING skill — methods never consume items (by design).
@@ -900,16 +971,16 @@ const METHODS = {
     { id: 'f6', name: 'Dragonfish dive', lvl: 50, ticks: 12, xp: 800, produces: ['dragonfish'] },
     { id: 'f7', name: 'Leviathan hunt',  lvl: 70, ticks: 15, xp: 1600, produces: ['dragonfish'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'f8',  name: 'Lure the dawn',     lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'f9',  name: 'Angler of the ancients', lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'f10', name: 'Deep of the void',  lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'f11', name: 'Star leviathan',    lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'f12', name: 'Celestial catch',   lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'f13', name: 'Titan of the depths', lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'f14', name: 'Leviathan of the gods', lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'f15', name: 'Whale of eternity', lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'f16', name: 'Abyss of all waters', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'f17', name: 'Infinite sea',      lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'f8',  name: 'Lure the dawn',     lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'f9',  name: 'Angler of the ancients', lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'f10', name: 'Deep of the void',  lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'f11', name: 'Star leviathan',    lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'f12', name: 'Celestial catch',   lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'f13', name: 'Titan of the depths', lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'f14', name: 'Leviathan of the gods', lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'f15', name: 'Whale of eternity', lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'f16', name: 'Abyss of all waters', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'f17', name: 'Infinite sea',      lvl: 115, ticks: 20, xp: 33100 },
   ],
   cooking: [
     { id: 'c1', name: 'Grill shrimp',     lvl: 1,  ticks: 5,  xp: 70,   produces: ['grilled'],   needs: { shrimp: 1 } },
@@ -919,16 +990,16 @@ const METHODS = {
     { id: 'c5', name: 'Simmer angler stew', lvl: 48, ticks: 13, xp: 700, produces: ['stew'],     needs: { roast: 1, angler: 1 } },
     { id: 'c6', name: 'Dragon banquet',   lvl: 65, ticks: 16, xp: 1000, produces: ['dragonmeal'],needs: { stew: 1, dragonfish: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'c7',  name: 'Feast of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'c8',  name: 'Table of the dawn',     lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'c9',  name: 'Banquet of the void',   lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'c10', name: 'Starlight feast',       lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'c11', name: 'Celestial kitchen',     lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'c12', name: 'Titan\u2019s banquet',  lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'c13', name: 'Feast of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'c14', name: 'Table of eternity',     lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'c15', name: 'Banquet of all worlds', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'c16', name: 'Infinite feast',        lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'c7',  name: 'Feast of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'c8',  name: 'Table of the dawn',     lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'c9',  name: 'Banquet of the void',   lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'c10', name: 'Starlight feast',       lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'c11', name: 'Celestial kitchen',     lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'c12', name: 'Titan\u2019s banquet',  lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'c13', name: 'Feast of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'c14', name: 'Table of eternity',     lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'c15', name: 'Banquet of all worlds', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'c16', name: 'Infinite feast',        lvl: 115, ticks: 20, xp: 33100 },
   ],
   woodcutting: [
     // woodcutting is a GATHERING skill — methods never consume items.
@@ -940,16 +1011,16 @@ const METHODS = {
     { id: 'wc6', name: 'Chop dragonwood', lvl: 50, ticks: 12, xp: 800, produces: ['dragonwood'] },
     { id: 'wc7', name: 'Eldritch dragonwood', lvl: 70, ticks: 15, xp: 1600, produces: ['dragonwood'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'wc8',  name: 'Fell the dawn',     lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'wc9',  name: 'Grove of the ancients', lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'wc10', name: 'Forest of the void', lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'wc11', name: 'Starbark stand',    lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'wc12', name: 'Celestial woods',   lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'wc13', name: 'Titan grove',       lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'wc14', name: 'Grove of the gods', lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'wc15', name: 'Eternal forest',    lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'wc16', name: 'Wood of all worlds', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'wc17', name: 'Infinite grove',    lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'wc8',  name: 'Fell the dawn',     lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'wc9',  name: 'Grove of the ancients', lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'wc10', name: 'Forest of the void', lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'wc11', name: 'Starbark stand',    lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'wc12', name: 'Celestial woods',   lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'wc13', name: 'Titan grove',       lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'wc14', name: 'Grove of the gods', lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'wc15', name: 'Eternal forest',    lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'wc16', name: 'Wood of all worlds', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'wc17', name: 'Infinite grove',    lvl: 115, ticks: 20, xp: 33100 },
   ],
   firemaking: [
     { id: 'fm1', name: 'Burn willow', lvl: 1, ticks: 6, xp: 70, produces: ['charcoal'], needs: { willow: 1 } },
@@ -959,16 +1030,16 @@ const METHODS = {
     { id: 'fm5', name: 'Crown magic wood', lvl: 48, ticks: 13, xp: 700, produces: ['phoenix_flame'], needs: { inferno: 1, magic_log: 1 } },
     { id: 'fm6', name: 'Eternal pyre', lvl: 65, ticks: 16, xp: 1000, produces: ['eternal_pyre'], needs: { phoenix_flame: 1, dragonwood: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'fm7',  name: 'Flame of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'fm8',  name: 'Dawnfire',              lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'fm9',  name: 'Ember of the void',     lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'fm10', name: 'Starflame',             lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'fm11', name: 'Celestial pyre',        lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'fm12', name: 'Titan\u2019s blaze',    lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'fm13', name: 'Inferno of the gods',   lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'fm14', name: 'Eternal flame',         lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'fm15', name: 'Fire of all worlds',    lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'fm16', name: 'Infinite conflagration',lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'fm7',  name: 'Flame of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'fm8',  name: 'Dawnfire',              lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'fm9',  name: 'Ember of the void',     lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'fm10', name: 'Starflame',             lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'fm11', name: 'Celestial pyre',        lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'fm12', name: 'Titan\u2019s blaze',    lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'fm13', name: 'Inferno of the gods',   lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'fm14', name: 'Eternal flame',         lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'fm15', name: 'Fire of all worlds',    lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'fm16', name: 'Infinite conflagration',lvl: 115, ticks: 20, xp: 33100 },
   ],
   farming: [
     // farming is a GATHERING skill — methods never consume items.
@@ -980,16 +1051,16 @@ const METHODS = {
     { id: 'fa6', name: 'Brew bloodvine', lvl: 50, ticks: 12, xp: 800, produces: ['bloodvine'] },
     { id: 'fa7', name: 'Bloodvine grove', lvl: 70, ticks: 15, xp: 1600, produces: ['bloodvine'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'fa8',  name: 'Sow the dawn',      lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'fa9',  name: 'Fields of the ancients', lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'fa10', name: 'Harvest of the void', lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'fa11', name: 'Star crop',         lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'fa12', name: 'Celestial orchard', lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'fa13', name: 'Titan\u2019s fields',  lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'fa14', name: 'Orchard of the gods', lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'fa15', name: 'Harvest of eternity', lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'fa16', name: 'Fields of all worlds', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'fa17', name: 'Infinite garden',   lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'fa8',  name: 'Sow the dawn',      lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'fa9',  name: 'Fields of the ancients', lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'fa10', name: 'Harvest of the void', lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'fa11', name: 'Star crop',         lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'fa12', name: 'Celestial orchard', lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'fa13', name: 'Titan\u2019s fields',  lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'fa14', name: 'Orchard of the gods', lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'fa15', name: 'Harvest of eternity', lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'fa16', name: 'Fields of all worlds', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'fa17', name: 'Infinite garden',   lvl: 115, ticks: 20, xp: 33100 },
   ],
   herblore: [
     { id: 'hb1', name: 'Mash poultice', lvl: 1, ticks: 6, xp: 70, produces: ['poultice'], needs: { potato: 1 } },
@@ -999,16 +1070,16 @@ const METHODS = {
     { id: 'hb5', name: 'Distill philter', lvl: 48, ticks: 13, xp: 700, produces: ['philter'], needs: { draught: 1, mandrake: 1 } },
     { id: 'hb6', name: 'Conjure tincture', lvl: 65, ticks: 16, xp: 1000, produces: ['tincture'], needs: { philter: 1, bloodvine: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'hb7',  name: 'Tonic of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'hb8',  name: 'Brew of the dawn',      lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'hb9',  name: 'Philter of the void',   lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'hb10', name: 'Star tonic',            lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'hb11', name: 'Celestial philter',     lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'hb12', name: 'Titan\u2019s elixir',   lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'hb13', name: 'Tincture of the gods',  lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'hb14', name: 'Tincture of eternity',  lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'hb15', name: 'Brew of all worlds',    lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'hb16', name: 'Infinite draught',      lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'hb7',  name: 'Tonic of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'hb8',  name: 'Brew of the dawn',      lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'hb9',  name: 'Philter of the void',   lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'hb10', name: 'Star tonic',            lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'hb11', name: 'Celestial philter',     lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'hb12', name: 'Titan\u2019s elixir',   lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'hb13', name: 'Tincture of the gods',  lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'hb14', name: 'Tincture of eternity',  lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'hb15', name: 'Brew of all worlds',    lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'hb16', name: 'Infinite draught',      lvl: 115, ticks: 20, xp: 33100 },
   ],
   hunter: [
     // hunter is a GATHERING skill — methods never consume items.
@@ -1020,16 +1091,16 @@ const METHODS = {
     { id: 'hn6', name: 'Hunt a wyvern', lvl: 50, ticks: 12, xp: 800, produces: ['dragon_down'] },
     { id: 'hn7', name: 'Wyvern roost', lvl: 70, ticks: 15, xp: 1600, produces: ['dragon_down'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'hn8',  name: 'Track the dawn',    lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'hn9',  name: 'Trail of the ancients', lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'hn10', name: 'Stalker of the void', lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'hn11', name: 'Star tracker',      lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'hn12', name: 'Celestial hunter',  lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'hn13', name: 'Titan\u2019s prey',    lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'hn14', name: 'Hound of the gods', lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'hn15', name: 'Tracker of eternity', lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'hn16', name: 'Stalker of all worlds', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'hn17', name: 'Infinite trail',    lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'hn8',  name: 'Track the dawn',    lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'hn9',  name: 'Trail of the ancients', lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'hn10', name: 'Stalker of the void', lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'hn11', name: 'Star tracker',      lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'hn12', name: 'Celestial hunter',  lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'hn13', name: 'Titan\u2019s prey',    lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'hn14', name: 'Hound of the gods', lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'hn15', name: 'Tracker of eternity', lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'hn16', name: 'Stalker of all worlds', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'hn17', name: 'Infinite trail',    lvl: 115, ticks: 20, xp: 33100 },
   ],
   fletching: [
     { id: 'fl1', name: 'Fletch arrows', lvl: 1, ticks: 6, xp: 70, produces: ['arrows'], needs: { rod: 1, feather: 1 } },
@@ -1039,16 +1110,16 @@ const METHODS = {
     { id: 'fl5', name: 'Wyvern arrows', lvl: 48, ticks: 13, xp: 700, produces: ['wyvern_arrows'], needs: { eagle_arrows: 1, eagle_feather: 1 } },
     { id: 'fl6', name: 'Dragon arrows', lvl: 65, ticks: 16, xp: 1000, produces: ['dragon_arrows'], needs: { wyvern_arrows: 1, dragon_down: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'fl7',  name: 'Arrows of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'fl8',  name: 'Feather of the dawn',    lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'fl9',  name: 'Shaft of the void',      lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'fl10', name: 'Star arrows',            lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'fl11', name: 'Celestial fletch',       lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'fl12', name: 'Titan\u2019s broadhead', lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'fl13', name: 'Arrows of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'fl14', name: 'Fletch of eternity',     lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'fl15', name: 'Arrows of all worlds',   lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'fl16', name: 'Infinite quiver',        lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'fl7',  name: 'Arrows of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'fl8',  name: 'Feather of the dawn',    lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'fl9',  name: 'Shaft of the void',      lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'fl10', name: 'Star arrows',            lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'fl11', name: 'Celestial fletch',       lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'fl12', name: 'Titan\u2019s broadhead', lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'fl13', name: 'Arrows of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'fl14', name: 'Fletch of eternity',     lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'fl15', name: 'Arrows of all worlds',   lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'fl16', name: 'Infinite quiver',        lvl: 115, ticks: 20, xp: 33100 },
   ],
   ranged: [
     { id: 'rg1', name: 'String a quiver', lvl: 1, ticks: 6, xp: 70, produces: ['quiver'], needs: { arrows: 1 } },
@@ -1058,16 +1129,16 @@ const METHODS = {
     { id: 'rg5', name: 'Wyvern storm', lvl: 48, ticks: 13, xp: 700, produces: ['wyvern_quiver'], needs: { eagle_quiver: 1, wyvern_arrows: 1 } },
     { id: 'rg6', name: 'Dragon arrowstorm', lvl: 65, ticks: 16, xp: 1000, produces: ['dragon_quiver'], needs: { wyvern_quiver: 1, dragon_arrows: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'rg7',  name: 'Volley of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'rg8',  name: 'Rain of the dawn',       lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'rg9',  name: 'Storm of the void',      lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'rg10', name: 'Star volleys',           lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'rg11', name: 'Celestial barrage',      lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'rg12', name: 'Titan\u2019s arrowstorm',lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'rg13', name: 'Volley of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'rg14', name: 'Rain of eternity',       lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'rg15', name: 'Barrage of all worlds',  lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'rg16', name: 'Infinite barrage',       lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'rg7',  name: 'Volley of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'rg8',  name: 'Rain of the dawn',       lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'rg9',  name: 'Storm of the void',      lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'rg10', name: 'Star volleys',           lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'rg11', name: 'Celestial barrage',      lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'rg12', name: 'Titan\u2019s arrowstorm',lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'rg13', name: 'Volley of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'rg14', name: 'Rain of eternity',       lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'rg15', name: 'Barrage of all worlds',  lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'rg16', name: 'Infinite barrage',       lvl: 115, ticks: 20, xp: 33100 },
   ],
   crafting: [
     { id: 'cr1', name: 'Saw planks', lvl: 1, ticks: 6, xp: 70, produces: ['plank'], needs: { willow: 1 } },
@@ -1078,16 +1149,16 @@ const METHODS = {
     { id: 'cr6', name: 'Focus wand', lvl: 50, ticks: 12, xp: 800, produces: ['wand'], needs: { charm: 1, rune: 1 } },
     { id: 'cr7', name: 'Masterwork', lvl: 70, ticks: 15, xp: 1600, produces: ['masterwork'], needs: { wand: 1, diamond: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'cr8',  name: 'Weave of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'cr9',  name: 'Artisan of the dawn',   lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'cr10', name: 'Loom of the void',      lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'cr11', name: 'Starthread craft',      lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'cr12', name: 'Celestial workshop',    lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'cr13', name: 'Masterwork of the stars', lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'cr14', name: 'Craft of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'cr15', name: 'Apotheosis of craft',   lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'cr16', name: 'Artisan of eternity',   lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'cr17', name: 'Infinite workshop',     lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'cr8',  name: 'Weave of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'cr9',  name: 'Artisan of the dawn',   lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'cr10', name: 'Loom of the void',      lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'cr11', name: 'Starthread craft',      lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'cr12', name: 'Celestial workshop',    lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'cr13', name: 'Masterwork of the stars', lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'cr14', name: 'Craft of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'cr15', name: 'Apotheosis of craft',   lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'cr16', name: 'Artisan of eternity',   lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'cr17', name: 'Infinite workshop',     lvl: 115, ticks: 20, xp: 33100 },
   ],
   construction: [
     { id: 'co1', name: 'Raise a hearth', lvl: 1, ticks: 6, xp: 70, produces: ['hearth'], needs: { plank: 1 } },
@@ -1097,16 +1168,16 @@ const METHODS = {
     { id: 'co5', name: 'Raise a citadel', lvl: 48, ticks: 13, xp: 700, produces: ['citadel'], needs: { keep: 1, charm: 1 } },
     { id: 'co6', name: 'Bastion of Red Bridge', lvl: 65, ticks: 16, xp: 1000, produces: ['bastion'], needs: { citadel: 1, wand: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'co7',  name: 'Citadel of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'co8',  name: 'Keep of the dawn',        lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'co9',  name: 'Bastion of the void',     lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'co10', name: 'Star spire',              lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'co11', name: 'Celestial fortress',      lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'co12', name: 'Titan\u2019s stronghold', lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'co13', name: 'Citadel of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'co14', name: 'Bastion of eternity',     lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'co15', name: 'Fortress of all worlds',  lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'co16', name: 'Infinite citadel',        lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'co7',  name: 'Citadel of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'co8',  name: 'Keep of the dawn',        lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'co9',  name: 'Bastion of the void',     lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'co10', name: 'Star spire',              lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'co11', name: 'Celestial fortress',      lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'co12', name: 'Titan\u2019s stronghold', lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'co13', name: 'Citadel of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'co14', name: 'Bastion of eternity',     lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'co15', name: 'Fortress of all worlds',  lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'co16', name: 'Infinite citadel',        lvl: 115, ticks: 20, xp: 33100 },
   ],
   slayer: [
     // slayer is a GATHERING skill — methods never consume items.
@@ -1118,16 +1189,16 @@ const METHODS = {
     { id: 'sl6', name: 'Slay a wyvern', lvl: 50, ticks: 12, xp: 800, produces: ['essence', 'hide'] },
     { id: 'sl7', name: 'Slay the demon lord', lvl: 70, ticks: 15, xp: 1600, produces: ['bones', 'essence', 'hide'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'sl8',  name: 'Slay the dawn',     lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'sl9',  name: 'Trial of the ancients', lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'sl10', name: 'Quest of the void', lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'sl11', name: 'Star slayer',       lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'sl12', name: 'Celestial cull',    lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'sl13', name: 'Titan\u2019s hunt',    lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'sl14', name: 'Slayer of the gods', lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'sl15', name: 'Eternal quest',     lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'sl16', name: 'Hunt of all worlds', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'sl17', name: 'Infinite hunt',     lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'sl8',  name: 'Slay the dawn',     lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'sl9',  name: 'Trial of the ancients', lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'sl10', name: 'Quest of the void', lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'sl11', name: 'Star slayer',       lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'sl12', name: 'Celestial cull',    lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'sl13', name: 'Titan\u2019s hunt',    lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'sl14', name: 'Slayer of the gods', lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'sl15', name: 'Eternal quest',     lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'sl16', name: 'Hunt of all worlds', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'sl17', name: 'Infinite hunt',     lvl: 115, ticks: 20, xp: 33100 },
   ],
   runecraft: [
     { id: 'rc1', name: 'Etch a glyph', lvl: 1, ticks: 6, xp: 70, produces: ['glyph'], needs: { essence: 1 } },
@@ -1137,16 +1208,16 @@ const METHODS = {
     { id: 'rc5', name: 'Earth rune', lvl: 48, ticks: 13, xp: 700, produces: ['earth_rune'], needs: { water_rune: 1, bones: 1 } },
     { id: 'rc6', name: 'Chaos rune', lvl: 65, ticks: 16, xp: 1000, produces: ['chaos_rune'], needs: { earth_rune: 1, essence: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'rc7',  name: 'Rune of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'rc8',  name: 'Glyph of the dawn',    lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'rc9',  name: 'Seal of the void',     lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'rc10', name: 'Star rune',            lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'rc11', name: 'Celestial glyph',      lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'rc12', name: 'Titan\u2019s seal',    lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'rc13', name: 'Rune of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'rc14', name: 'Glyph of eternity',    lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'rc15', name: 'Rune of all worlds',   lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'rc16', name: 'Infinite glyph',       lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'rc7',  name: 'Rune of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'rc8',  name: 'Glyph of the dawn',    lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'rc9',  name: 'Seal of the void',     lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'rc10', name: 'Star rune',            lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'rc11', name: 'Celestial glyph',      lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'rc12', name: 'Titan\u2019s seal',    lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'rc13', name: 'Rune of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'rc14', name: 'Glyph of eternity',    lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'rc15', name: 'Rune of all worlds',   lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'rc16', name: 'Infinite glyph',       lvl: 115, ticks: 20, xp: 33100 },
   ],
   prayer: [
     { id: 'pr1', name: 'String prayer beads', lvl: 1, ticks: 6, xp: 70, produces: ['beads'], needs: { bones: 1 } },
@@ -1156,16 +1227,16 @@ const METHODS = {
     { id: 'pr5', name: 'Aura of grace', lvl: 50, ticks: 13, xp: 700, produces: ['aura_grace'], needs: { blessing: 1, bones: 1 } },
     { id: 'pr6', name: 'Saintly grace', lvl: 70, ticks: 16, xp: 1000, produces: ['saintly_grace'], needs: { aura_grace: 1, essence: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'pr7',  name: 'Grace of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'pr8',  name: 'Blessing of the dawn',  lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'pr9',  name: 'Aura of the void',      lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'pr10', name: 'Starlight grace',       lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'pr11', name: 'Celestial blessing',    lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'pr12', name: 'Titan\u2019s prayer',   lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'pr13', name: 'Grace of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'pr14', name: 'Blessing of eternity',  lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'pr15', name: 'Grace of all worlds',   lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'pr16', name: 'Infinite blessing',     lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'pr7',  name: 'Grace of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'pr8',  name: 'Blessing of the dawn',  lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'pr9',  name: 'Aura of the void',      lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'pr10', name: 'Starlight grace',       lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'pr11', name: 'Celestial blessing',    lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'pr12', name: 'Titan\u2019s prayer',   lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'pr13', name: 'Grace of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'pr14', name: 'Blessing of eternity',  lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'pr15', name: 'Grace of all worlds',   lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'pr16', name: 'Infinite blessing',     lvl: 115, ticks: 20, xp: 33100 },
   ],
   magic: [
     { id: 'mg1', name: 'Spark', lvl: 1, ticks: 6, xp: 70, produces: ['spark'], needs: { glyph: 1, essence: 1 } },
@@ -1175,16 +1246,16 @@ const METHODS = {
     { id: 'mg5', name: 'Storm call', lvl: 50, ticks: 13, xp: 700, produces: ['storm_call'], needs: { lightning: 1, earth_rune: 1, essence: 1 } },
     { id: 'mg6', name: 'Meteor', lvl: 70, ticks: 16, xp: 1000, produces: ['meteor'], needs: { storm_call: 1, chaos_rune: 1, essence: 1 } },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'mg7',  name: 'Spell of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'mg8',  name: 'Bolt of the dawn',      lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'mg9',  name: 'Hex of the void',       lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'mg10', name: 'Star spell',            lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'mg11', name: 'Celestial bolt',        lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'mg12', name: 'Titan\u2019s storm',    lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'mg13', name: 'Spell of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'mg14', name: 'Bolt of eternity',      lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'mg15', name: 'Magic of all worlds',   lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'mg16', name: 'Infinite tempest',      lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'mg7',  name: 'Spell of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'mg8',  name: 'Bolt of the dawn',      lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'mg9',  name: 'Hex of the void',       lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'mg10', name: 'Star spell',            lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'mg11', name: 'Celestial bolt',        lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'mg12', name: 'Titan\u2019s storm',    lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'mg13', name: 'Spell of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'mg14', name: 'Bolt of eternity',      lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'mg15', name: 'Magic of all worlds',   lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'mg16', name: 'Infinite tempest',      lvl: 115, ticks: 20, xp: 33100 },
   ],
   agility: [
     // agility is a GATHERING skill — methods never consume items.
@@ -1196,16 +1267,16 @@ const METHODS = {
     { id: 'ag6', name: 'Bungee jump', lvl: 50, ticks: 12, xp: 800, produces: ['bungee'] },
     { id: 'ag7', name: 'Sky vault', lvl: 70, ticks: 15, xp: 1600, produces: ['bungee'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'ag8',  name: 'Course of the dawn', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'ag9',  name: 'Gym of the ancients', lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'ag10', name: 'Trial of the void',  lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'ag11', name: 'Star sprint',        lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'ag12', name: 'Celestial leap',     lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'ag13', name: 'Titan\u2019s gauntlet', lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'ag14', name: 'Course of the gods', lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'ag15', name: 'Eternal race',       lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'ag16', name: 'Sprint of all worlds', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'ag17', name: 'Infinite course',    lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'ag8',  name: 'Course of the dawn', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'ag9',  name: 'Gym of the ancients', lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'ag10', name: 'Trial of the void',  lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'ag11', name: 'Star sprint',        lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'ag12', name: 'Celestial leap',     lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'ag13', name: 'Titan\u2019s gauntlet', lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'ag14', name: 'Course of the gods', lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'ag15', name: 'Eternal race',       lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'ag16', name: 'Sprint of all worlds', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'ag17', name: 'Infinite course',    lvl: 115, ticks: 20, xp: 33100 },
   ],
   thieving: [
     // thieving is a GATHERING skill — methods never consume items.
@@ -1217,16 +1288,16 @@ const METHODS = {
     { id: 'th6', name: 'King\u0027s treasury', lvl: 50, ticks: 12, xp: 800, produces: ['diamond'] },
     { id: 'th7', name: 'Dragon\u0027s hoard', lvl: 70, ticks: 15, xp: 1600, produces: ['diamond'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'th8',  name: 'Heist of the dawn',  lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'th9',  name: 'Vault of the ancients', lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'th10', name: 'Safe of the void',   lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'th11', name: 'Star vault run',     lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'th12', name: 'Celestial heist',    lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'th13', name: 'Titan\u2019s treasury', lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'th14', name: 'Vault of the gods',  lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'th15', name: 'Treasury of eternity', lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'th16', name: 'Hoard of all worlds', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'th17', name: 'Infinite vault',     lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'th8',  name: 'Heist of the dawn',  lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'th9',  name: 'Vault of the ancients', lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'th10', name: 'Safe of the void',   lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'th11', name: 'Star vault run',     lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'th12', name: 'Celestial heist',    lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'th13', name: 'Titan\u2019s treasury', lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'th14', name: 'Vault of the gods',  lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'th15', name: 'Treasury of eternity', lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'th16', name: 'Hoard of all worlds', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'th17', name: 'Infinite vault',     lvl: 115, ticks: 20, xp: 33100 },
   ],
   attack: [
     // attack is a GATHERING skill — methods never consume items.
@@ -1238,16 +1309,16 @@ const METHODS = {
     { id: 'at6', name: 'Champion trials', lvl: 50, ticks: 12, xp: 800, produces: ['champion_crest'] },
     { id: 'at7', name: 'Grandmaster gauntlet', lvl: 70, ticks: 15, xp: 1600, produces: ['champion_crest'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'at8',  name: 'Duel the shadows',    lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'at9',  name: 'Phantom tournament',  lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'at10', name: 'War of legends',      lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'at11', name: 'Champion\u2019s crucible', lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'at12', name: 'Warlord trials',      lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'at13', name: 'Battle of titans',    lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'at14', name: 'Conqueror\u2019s gauntlet', lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'at15', name: 'War of the gods',     lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'at16', name: 'Doomsday duel',       lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'at17', name: 'Eternal war',         lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'at8',  name: 'Duel the shadows',    lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'at9',  name: 'Phantom tournament',  lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'at10', name: 'War of legends',      lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'at11', name: 'Champion\u2019s crucible', lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'at12', name: 'Warlord trials',      lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'at13', name: 'Battle of titans',    lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'at14', name: 'Conqueror\u2019s gauntlet', lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'at15', name: 'War of the gods',     lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'at16', name: 'Doomsday duel',       lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'at17', name: 'Eternal war',         lvl: 115, ticks: 20, xp: 33100 },
   ],
   strength: [
     // Strength is a COMBAT GRIND skill — methods never consume items (by design).
@@ -1259,16 +1330,16 @@ const METHODS = {
     { id: 'st6', name: 'Titan lift',        lvl: 50, ticks: 12, xp: 800,  produces: ['titan_bar'] },
     { id: 'st7', name: 'Godforge press',    lvl: 70, ticks: 15, xp: 1600, produces: ['titan_bar'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'st8',  name: 'Atlas lifts',       lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'st9',  name: 'Volcanic press',    lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'st10', name: 'Titan forge',       lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'st11', name: 'Seismic carries',   lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'st12', name: 'Leviathan haul',    lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'st13', name: 'Mountain crush',    lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'st14', name: 'Colossus bench',    lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'st15', name: 'Godforge gauntlet', lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'st16', name: 'World-breaker press', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'st17', name: 'Infinity lift',     lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'st8',  name: 'Atlas lifts',       lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'st9',  name: 'Volcanic press',    lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'st10', name: 'Titan forge',       lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'st11', name: 'Seismic carries',   lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'st12', name: 'Leviathan haul',    lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'st13', name: 'Mountain crush',    lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'st14', name: 'Colossus bench',    lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'st15', name: 'Godforge gauntlet', lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'st16', name: 'World-breaker press', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'st17', name: 'Infinity lift',     lvl: 115, ticks: 20, xp: 33100 },
   ],
   defence: [
     // Defence is a COMBAT GRIND skill — methods never consume items (by design).
@@ -1280,16 +1351,16 @@ const METHODS = {
     { id: 'df6', name: 'Aegis trials',         lvl: 50, ticks: 12, xp: 800,  produces: ['aegis_core'] },
     { id: 'df7', name: 'Bulwark of Red Bridge',lvl: 70, ticks: 15, xp: 1600, produces: ['aegis_core'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'df8',  name: 'Wall of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'df9',  name: 'Aegis of storms',    lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'df10', name: 'Bulwark of legends', lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'df11', name: 'Dragonstone keep',   lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'df12', name: 'Citadel of the void', lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'df13', name: 'Titan\u2019s bulwark',  lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'df14', name: 'Guardian\u2019s last stand', lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'df15', name: 'Ward of the gods',   lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'df16', name: 'Eternity\u2019s wall', lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'df17', name: 'Unbreakable',        lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'df8',  name: 'Wall of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'df9',  name: 'Aegis of storms',    lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'df10', name: 'Bulwark of legends', lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'df11', name: 'Dragonstone keep',   lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'df12', name: 'Citadel of the void', lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'df13', name: 'Titan\u2019s bulwark',  lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'df14', name: 'Guardian\u2019s last stand', lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'df15', name: 'Ward of the gods',   lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'df16', name: 'Eternity\u2019s wall', lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'df17', name: 'Unbreakable',        lvl: 115, ticks: 20, xp: 33100 },
   ],
   hitpoints: [
     // Hitpoints is a COMBAT GRIND skill — nourishment methods, no inputs consumed.
@@ -1301,16 +1372,16 @@ const METHODS = {
     { id: 'hp6', name: 'Feast of gods',      lvl: 50, ticks: 12, xp: 800,  produces: ['god_feast'] },
     { id: 'hp7', name: 'Divine banquet',     lvl: 70, ticks: 15, xp: 1600, produces: ['god_feast'] },
     // MASTERY TIERS (Lv 100–115): pure-XP endgame grind — no materials, just the grind.
-    { id: 'hp8',  name: 'Mortar of the ancients', lvl: 100, ticks: 16, xp: 3200 },
-    { id: 'hp9',  name: 'Brew of the seraphim',   lvl: 101, ticks: 16, xp: 6400 },
-    { id: 'hp10', name: 'Nectar of legends',      lvl: 103, ticks: 17, xp: 12800 },
-    { id: 'hp11', name: 'Ambrosia',               lvl: 105, ticks: 17, xp: 25600 },
-    { id: 'hp12', name: 'Draught of the void',    lvl: 107, ticks: 18, xp: 51200 },
-    { id: 'hp13', name: 'Vitality of the titans', lvl: 109, ticks: 18, xp: 102400 },
-    { id: 'hp14', name: 'Elixir of the gods',     lvl: 111, ticks: 19, xp: 204800 },
-    { id: 'hp15', name: 'Potion of eternity',     lvl: 112, ticks: 19, xp: 409600 },
-    { id: 'hp16', name: 'Nectar of all worlds',   lvl: 113, ticks: 20, xp: 819200 },
-    { id: 'hp17', name: 'Elixir of infinity',     lvl: 115, ticks: 20, xp: 1638400 },
+    { id: 'hp8',  name: 'Mortar of the ancients', lvl: 100, ticks: 16, xp: 7500 },
+    { id: 'hp9',  name: 'Brew of the seraphim',   lvl: 101, ticks: 16, xp: 8300 },
+    { id: 'hp10', name: 'Nectar of legends',      lvl: 103, ticks: 17, xp: 10000 },
+    { id: 'hp11', name: 'Ambrosia',               lvl: 105, ticks: 17, xp: 12300 },
+    { id: 'hp12', name: 'Draught of the void',    lvl: 107, ticks: 18, xp: 15000 },
+    { id: 'hp13', name: 'Vitality of the titans', lvl: 109, ticks: 18, xp: 18300 },
+    { id: 'hp14', name: 'Elixir of the gods',     lvl: 111, ticks: 19, xp: 22300 },
+    { id: 'hp15', name: 'Potion of eternity',     lvl: 112, ticks: 19, xp: 24600 },
+    { id: 'hp16', name: 'Nectar of all worlds',   lvl: 113, ticks: 20, xp: 27100 },
+    { id: 'hp17', name: 'Elixir of infinity',     lvl: 115, ticks: 20, xp: 33100 },
   ],
 };
 
@@ -1843,13 +1914,13 @@ const ZONES = [
   { id: 'redbridge', name: 'Red Bridge', emoji: '🏘', min: 1,    max: 250,
     desc: 'Your starting slum. A grimy dockside where the first bets are small and the slots are forgiving. Slot max bet 5,000 XP · Garden cap 5,000 XP.' },
   { id: 'draynar',   name: 'Draynar',   emoji: '🏯', min: 251,  max: 600,
-    desc: 'The trading district. Lantern-lit market halls, bigger fish, and nerves of steel. Slot max bet 10,000 XP · Garden cap 50,000 XP.' },
+    desc: 'The trading district. Lantern-lit market halls, bigger fish, and nerves of steel. Slot max bet 10,000 XP · Garden cap 10,000 XP.' },
   { id: 'faladar',   name: 'Faladar',   emoji: '🏰', min: 601,  max: 1500,
-    desc: 'The gilded keep. Gilded cages and gilded stakes. Slot max bet 15,000 XP · Garden cap 250,000 XP.' },
+    desc: 'The gilded keep. Gilded cages and gilded stakes. Slot max bet 15,000 XP · Garden cap 15,000 XP.' },
   { id: 'varrook',   name: 'Varrook',   emoji: '🌋', min: 1501, max: 2277,
-    desc: 'The forbidden spire. Where legends go to ruin themselves at the biggest table in the realm. Slot max bet 25,000 XP · Garden cap 1,000,000 XP.' },
+    desc: 'The forbidden spire. Where legends go to ruin themselves at the biggest table in the realm. Slot max bet 25,000 XP · Garden cap 25,000 XP.' },
   { id: 'wildarnas', name: 'Wildarnas', emoji: '🌌', min: 2278, max: 2760,
-    desc: 'The frontier. Where the realm ends and the sky begins — the biggest stakes ever offered. Slot max bet 50,000 XP · Garden cap 5,000,000 XP.' },
+    desc: 'The frontier. Where the realm ends and the sky begins — the biggest stakes ever offered. Slot max bet 50,000 XP · Garden cap 50,000 XP.' },
 ];
 function zoneForTotal(totalLvl) {
   for (let i = ZONES.length - 1; i >= 0; i--) if (totalLvl >= ZONES[i].min) return ZONES[i];
@@ -1901,6 +1972,11 @@ function freshState() {
     freeSpins: 0,                 // banked free slot spins (✨ Free Spin Storm blessing; cap FREE_SPIN_CAP)
     pets: {},                     // skill id -> true, when that skill's pet is discovered (each = +5% XP & loot)
     capes: {},                    // MASTERY CAPE: skill id -> cape LEVEL (1 = earned at 99 → +1% winnings, 2 = upgraded at 120 → +2%). XP locks at 120. Legacy `true` reads as L1.
+    // DUEL ARENA — the 3rd game-hall game (player-vs-boss). `boss` = the last-selected
+    // boss (runtime memory, like flowers.game). `tokens` = BLOODIED TOKENS banked (1 per
+    // fight, win or lose) — a per-run currency: a reset wipes them. `autoOwned` = the
+    // one-time INSTANT-FIGHT unlock (500 tokens) — "yours until reset", like autofast/gardenfast.
+    duel: { boss: 'combat', tokens: 0, autoOwned: false },
     blessUnlocks: {},             // ROGUELITE BLESSINGS: blessing id -> true, one-time shop unlocks that join the pool of 3
     // WISHING WELL (the Shop coin-sinker crate). `well` = the GODS' FAVOR counter
     // (coins sunk toward the 104.27M godhood grant), the one-shot/timed grants it hands out, and the two
@@ -1942,12 +2018,15 @@ function freshState() {
     stats: { spins: 0, wins: 0, losses: 0, biggestWin: 0, biggestLoss: 0, coinsEarned: 0, actionsTrained: 0, gambles: 0, gambleWins: 0, crafts: 0, totalWinnings: 0, xpGambled: 0,
             jackpots: { MINOR: 0, MAJOR: 0, MEGA: 0, JACKPOT: 0 }, // lifetime jackpots landed, per tier (Help → Your Record)
             wellOpened: 0, wellSunk: 0, wellBest: 0, wellLegendary: 0, wellEpic: 0, // WISHING WELL lifetime (survive reset)
-            flowerWins: 0, flowerLosses: 0, flowerBlack: 0, flowerBest: 0, flowerGambled: 0, flowerWinnings: 0 }, // FLOWER GARDEN lifetime (survive reset)
+            flowerWins: 0, flowerLosses: 0, flowerBlack: 0, flowerBest: 0, flowerGambled: 0, flowerWinnings: 0, // FLOWER GARDEN lifetime (survive reset)
+            flowerWinsG1: 0, flowerLossesG1: 0, flowerWinsG2: 0, flowerLossesG2: 0, flowerWinsG3: 0, flowerLossesG3: 0, // #17 per-game W/L (50/50 · odds/evens · poker); black-flower jackpots count NEITHER — they stay in flowerBlack (keeps wins+losses+black = games played)
+            duelFights: 0, duelWins: 0, duelBest: 0, duelGambled: 0 }, // DUEL ARENA lifetime (survive reset)
     achievements: {},               // unlocked achievement id -> unlock timestamp
-    ui: { gridCollapsed: null, haptics: true, shopCollapsed: {}, tutGames: false, tutTrain: false, tutSlots: false, tutFlower: false, lowDetail: false },  // gridCollapsed null = decide at boot; haptics on by default; shopCollapsed: shop group id -> collapsed; tutGames/tutTrain/tutSlots/tutFlower = first-run tutorials seen; lowDetail off by default (FX on) — an opt-in perf escape hatch
+    ui: { gridCollapsed: null, haptics: true, shopCollapsed: {}, tutGames: false, tutTrain: false, tutSlots: false, tutFlower: false, tutDuel: false, lowDetail: false },  // gridCollapsed null = decide at boot; haptics on by default; shopCollapsed: shop group id -> collapsed; tutGames/tutTrain/tutSlots/tutFlower/tutDuel = first-run tutorials seen; lowDetail off by default (FX on) — an opt-in perf escape hatch
     legend: false,            // DIVINE MARK: earned by resetting from an all-120 state; PERMANENT, drives the divine (non-gold) machine skin
     legendPromptShown: false, // the all-120 "become a god" prompt has fired (once per crossing; reset to false after a wipe so a future all-120 re-triggers it)
     godTier: 0,               // GOD TIER (replayability): total ASCENSIONS performed. God Tier X = X all-120 resets; a normal reset keeps the current tier. Survives every wipe (it IS the counter).
+    godSkin: 'gold',          // GOD SKIN (#16): the ACTIVE UI palette — 'gold' (the original machine) or 't1'–'t5' (unlocked by reaching that god tier). Persists across wipes; a locked/invalid value falls back to 'gold'.
   };
 }
 function load() {
@@ -2078,6 +2157,7 @@ function load() {
         tutTrain: (s.ui.tutTrain === true),
         tutSlots: (s.ui.tutSlots === true),
         tutFlower: (s.ui.tutFlower === true),
+        tutDuel: (s.ui.tutDuel === true),
         lowDetail: (s.ui.lowDetail === true),
       };
     }
@@ -2088,6 +2168,8 @@ function load() {
     // GOD TIER (replayability counter): persists across saves AND resets. Old saves
     // never had the key -> 0 (not yet ascended). Additive/optional — no migration risk.
     f.godTier = Math.max(0, Math.round((typeof s.godTier === 'number' && isFinite(s.godTier)) ? s.godTier : 0));
+    // GOD SKIN (#16): only accept a known palette id — anything else falls back to the original gold.
+    f.godSkin = (typeof s.godSkin === 'string' && (s.godSkin === 'gold' || CONFIG.GOD_SKINS[s.godSkin])) ? s.godSkin : 'gold';
     // WISHING WELL — defensive in-place merge (NEVER reassign f.well / f.coinEdge:
     // load()'s try/catch silently discards the ENTIRE save on any throw).
     if (s.well && typeof s.well === 'object' && f.well) {
@@ -2146,6 +2228,14 @@ function load() {
     if (typeof s.coinEdge === 'number' && isFinite(s.coinEdge)) {
       f.coinEdge = Math.max(0, Math.min(CONFIG.WISHING_WELL.COIN_EDGE_CAP, Math.round(s.coinEdge)));
     }
+    // DUEL ARENA — defensive in-place merge (NEVER reassign f.duel: load()'s try/catch
+    // silently discards the ENTIRE save on any throw). Old saves have no key → defaults hold.
+    if (s.duel && typeof s.duel === 'object' && f.duel) {
+      const dn = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
+      if (DUEL_BOSSES.some(b => b.id === s.duel.boss)) f.duel.boss = s.duel.boss;
+      f.duel.tokens = Math.max(0, Math.min(100000000, Math.round(dn(s.duel.tokens))));
+      f.duel.autoOwned = s.duel.autoOwned === true;
+    }
     if (s.stats && typeof s.stats === 'object') {
       const wn = v => (typeof v === 'number' && isFinite(v) && v >= 0) ? Math.round(v) : 0;
       f.stats.wellOpened = wn(s.stats.wellOpened);
@@ -2160,6 +2250,18 @@ function load() {
       f.stats.flowerBest = wn(s.stats.flowerBest);
       f.stats.flowerGambled = wn(s.stats.flowerGambled);
       f.stats.flowerWinnings = wn(s.stats.flowerWinnings);
+      // #17 per-game W/L (additive — old saves simply start at 0, nothing lost)
+      f.stats.flowerWinsG1 = wn(s.stats.flowerWinsG1);
+      f.stats.flowerLossesG1 = wn(s.stats.flowerLossesG1);
+      f.stats.flowerWinsG2 = wn(s.stats.flowerWinsG2);
+      f.stats.flowerLossesG2 = wn(s.stats.flowerLossesG2);
+      f.stats.flowerWinsG3 = wn(s.stats.flowerWinsG3);
+      f.stats.flowerLossesG3 = wn(s.stats.flowerLossesG3);
+      // DUEL ARENA lifetime (survive reset) — the stats object is the lifetime layer
+      f.stats.duelFights = wn(s.stats.duelFights);
+      f.stats.duelWins = wn(s.stats.duelWins);
+      f.stats.duelBest = wn(s.stats.duelBest);
+      f.stats.duelGambled = wn(s.stats.duelGambled);
     }
     // WILDARNAS CATCH-UP — a save can already sit at/above the frontier threshold
     // (totals were always allowed to climb to 2760 even before the zone existed),
@@ -2315,6 +2417,24 @@ const ACHIEVEMENTS = [
   { id: 'fl_best_100k', cat: 'flBest', icon: '🌟', name: 'Colossus Bloom',    desc: 'Win 100,000 XP in a single Flower Garden game',    at: 100000,   reward: 200,  stat: 'flowerBest' },
   { id: 'fl_best_1m',   cat: 'flBest', icon: '🌟', name: 'Garden of Eden',    desc: 'Win 1,000,000 XP in a single Flower Garden game',  at: 1000000,  reward: 750,  stat: 'flowerBest' },
   { id: 'fl_best_10m',  cat: 'flBest', icon: '🌟', name: 'World Tree',        desc: 'Win 10,000,000 XP in a single Flower Garden game', at: 10000000, reward: 2500, stat: 'flowerBest' },
+  // DUEL ARENA — 3 families × 5 milestones (victories / stakes / greatest spoils).
+  // Each tracks its OWN lifetime stat via `stat` (duelWins / duelGambled /
+  // duelBest) — the arena's record survives a reset, like every other lifetime line.
+  { id: 'du_c_1',      cat: 'duWin',   icon: '⚔️', name: 'First Blood',    desc: 'Defeat your first boss in the Duel Arena',  at: 1,        reward: 25,   stat: 'duelWins' },
+  { id: 'du_c_10',     cat: 'duWin',   icon: '⚔️', name: 'Arena Regular',  desc: 'Defeat 10 bosses in the Duel Arena',      at: 10,       reward: 50,   stat: 'duelWins' },
+  { id: 'du_c_100',    cat: 'duWin',   icon: '🛡️', name: 'Champion',       desc: 'Defeat 100 bosses in the Duel Arena',     at: 100,      reward: 150,  stat: 'duelWins' },
+  { id: 'du_c_1k',     cat: 'duWin',   icon: '🏵️', name: 'Warlord Slayer', desc: 'Defeat 1,000 bosses in the Duel Arena',   at: 1000,     reward: 500,  stat: 'duelWins' },
+  { id: 'du_c_10k',    cat: 'duWin',   icon: '👑', name: 'Arena Legend',   desc: 'Defeat 10,000 bosses in the Duel Arena',  at: 10000,    reward: 2500, stat: 'duelWins' },
+  { id: 'du_s_1k',     cat: 'duStake', icon: '🩸', name: 'First Stake',    desc: 'Stake 1,000 XP in the Duel Arena',        at: 1000,     reward: 25,   stat: 'duelGambled' },
+  { id: 'du_s_10k',    cat: 'duStake', icon: '🩸', name: 'Committed',      desc: 'Stake 10,000 XP total in the arena',      at: 10000,    reward: 50,   stat: 'duelGambled' },
+  { id: 'du_s_100k',   cat: 'duStake', icon: '💥', name: 'All In',         desc: 'Stake 100,000 XP total in the arena',     at: 100000,   reward: 200,  stat: 'duelGambled' },
+  { id: 'du_s_1m',     cat: 'duStake', icon: '☄️', name: 'Ride or Die',    desc: 'Stake 1,000,000 XP total in the arena',   at: 1000000,  reward: 750,  stat: 'duelGambled' },
+  { id: 'du_s_10m',    cat: 'duStake', icon: '☄️', name: 'Sacrifice',      desc: 'Stake 10,000,000 XP total in the arena',  at: 10000000, reward: 2500, stat: 'duelGambled' },
+  { id: 'du_b_1k',     cat: 'duSpoil', icon: '🏆', name: 'First Spoils',   desc: 'Win 1,000 XP in a single arena bout',     at: 1000,     reward: 25,   stat: 'duelBest' },
+  { id: 'du_b_10k',    cat: 'duSpoil', icon: '🏆', name: 'Big Kill',       desc: 'Win 10,000 XP in a single arena bout',    at: 10000,    reward: 50,   stat: 'duelBest' },
+  { id: 'du_b_100k',   cat: 'duSpoil', icon: '🌟', name: 'Titanfall',      desc: 'Win 100,000 XP in a single arena bout',   at: 100000,   reward: 200,  stat: 'duelBest' },
+  { id: 'du_b_1m',     cat: 'duSpoil', icon: '🌟', name: 'Godslayer',      desc: 'Win 1,000,000 XP in a single arena bout', at: 1000000,  reward: 750,  stat: 'duelBest' },
+  { id: 'du_b_10m',    cat: 'duSpoil', icon: '🌟', name: 'Mythic Kill',    desc: 'Win 10,000,000 XP in a single arena bout',at: 10000000, reward: 2500, stat: 'duelBest' },
 ];
 const ACH_CATS = [
   { cat: 'crafts',   icon: '⚒️', label: 'CRAFTED ITEMS' },
@@ -2326,6 +2446,9 @@ const ACH_CATS = [
   { cat: 'flSown', icon: '🌱', label: 'SEEDS SOWN' },
   { cat: 'flDark', icon: '🌑', label: 'DARK BLOOMS' },
   { cat: 'flBest', icon: '🏆', label: 'GREATEST BLOOM' },
+  { cat: 'duWin',   icon: '⚔️', label: 'BOSS VICTORIES' },
+  { cat: 'duStake', icon: '🩸', label: 'ARENA STAKES' },
+  { cat: 'duSpoil', icon: '🏆', label: 'GREATEST SPOILS' },
 ];
 function achValue(cat) {
   const s = (state && state.stats) ? state.stats : null;
@@ -2901,7 +3024,7 @@ let buffDropOpen = false;
 const BUFF_EMPTY_HTML =
   '<div class="bd-empty">' +
   '<div class="bd-empty-ico">⚡</div>' +
-  '<div class="bd-empty-text">No active effects —<br><b>let\'s get some</b></div>' +
+  '<div class="bd-empty-text">No active buffs —<br><b>let\'s get some</b></div>' +
   '<button class="bd-empty-shop" id="buff-empty-shop" type="button">🛒 Go to Shop</button>' +
   '</div>';
 /* DROP-DOWN REWORK — the bar STAYS (same slot under the topbar, same height),
@@ -3208,8 +3331,11 @@ function toggleAutofast() {
   if (!state) return;
   if (!state.autofast) { showToast('NOT OWNED', 'Buy AUTO FAST in the Shop to enable it.'); return; }
   state.autofastOn = (state.autofastOn === false);
+  /* #40 — the text names WHERE it applies: the SLOTS table. The Flower Garden's
+     fast-snap lives under its own GARDEN FAST toggle (same idea, separate switch). */
   showToast(state.autofastOn ? '⏩ AUTO FAST ON' : '🎰 AUTO FAST OFF',
-            state.autofastOn ? 'Spins snap straight to the result.' : 'Full reel spins restored — take the tension back.');
+            state.autofastOn ? 'SLOT spins snap straight to the result. (The garden has its own GARDEN FAST toggle.)'
+                            : 'SLOTS: full reel spins restored — take the tension back.');
   renderShop();
   scheduleSave();
 }
@@ -3225,8 +3351,11 @@ function toggleGardenFast() {
   if (!state) return;
   if (!state.gardenfast) { showToast('NOT OWNED', 'Buy GARDEN FAST in the Shop to enable it.'); return; }
   state.gardenfastOn = (state.gardenfastOn === false);
+  /* #40 — the text names WHERE it applies: the FLOWER GARDEN. The slots' fast-snap
+     lives under its own AUTO FAST toggle (same idea, separate switch). */
   showToast(state.gardenfastOn ? '⏩ GARDEN FAST ON' : '🌸 GARDEN FAST OFF',
-            state.gardenfastOn ? 'Every garden round snaps straight to the bloom.' : 'Full blooms restored — let the seeds take their time.');
+            state.gardenfastOn ? 'FLOWER GARDEN rounds snap straight to the bloom. (Slots have their own AUTO FAST toggle.)'
+                              : 'GARDEN: full blooms restored — let the seeds take their time.');
   renderShop();
   scheduleSave();
 }
@@ -3415,7 +3544,7 @@ function onLevelUps(skill, newLvl, ups = 0) {
     if (locks > 0) state.coins = Math.max(0, (state.coins | 0) + locks * 10000000); // silent refund — no toast, no stat, no copy
     save();
     confetti(120);
-    screenFlash(CONFIG.LEGEND_ACCENT || '#8f7bff');
+    screenFlash((typeof godAccent === 'function') ? godAccent() : (CONFIG.LEGEND_ACCENT || '#8f7bff'));
     showToast('🌌 WILDARNAS', 'The frontier opens — the greatest stakes in the realm are yours.');
   }
   // 99 MASTERY — the first time this skill hits level 99, unlock its cape (big reward).
@@ -3725,6 +3854,8 @@ function doReset() {
     ? JSON.parse(JSON.stringify(state.achievements)) : null;
   const keepLegend = !!state.legend || earned; // the divine mark, once earned, is forever
   const keepTier = Math.max(0, Math.round(state.godTier || 0)); // GOD TIER counter — captured BEFORE the wipe
+  const keepSkin = (state.godSkin === 'gold' || (state.godSkin && CONFIG.GOD_SKINS[state.godSkin]))
+    ? state.godSkin : 'gold'; // GOD SKIN (#16) — captured BEFORE the wipe; invalid -> gold
   // The GODS' ODDS LOG is a lifetime discovery codex (like lifetime stats) — it
   // survives the wipe so the player's revealed cells are never lost; the
   // ephemeral reveal-flash marker is cleared.
@@ -3737,6 +3868,9 @@ function doReset() {
   if (keepSeen) state.well.seen = keepSeen;
   state.legend = keepLegend;
   state.godTier = earned ? keepTier + 1 : keepTier; // God Tier rises ONLY on an all-120 ascension; a normal reset keeps your tier
+  // GOD SKIN (#16): ascending instantly unveils the NEWLY EARNED tier's palette (tier 6+ keeps
+  // RADIANT — the 5th and final one); a normal reset keeps the player's chosen skin.
+  state.godSkin = earned ? 't' + Math.min(5, keepTier + 1) : keepSkin;
   state.legendPromptShown = false; // a future all-120 (next run) re-triggers the prompt
   // Reset the live engine (these runtime globals live outside `state`): a clean slate.
   slots.lines = 5; slots.betPerLine = 10; slots.spinning = false; slots.auto = false;
@@ -3744,11 +3878,16 @@ function doReset() {
     flowers.auto = false; clearTimeout(flowers._autoT); flowers._round = null;
     flowers.phase = 'setup'; flowers._finished = false; flowers.busyToken++;
   }
+  if (typeof duel !== 'undefined') { // the DUEL ARENA's live engine (declared later in the file)
+    duel.fighting = false; clearTimeout(duel._tickT); duel._fight = null;
+    duel.busyToken++; // invalidate every pending fight-tick timeout
+  }
   slots.gamble = { active: false, win: 0, streak: 0, flipping: false };
   train.skill = null; train.selectedMethod = null; train.progress = 0;
   // Absolute: destroy the old save, then persist the fresh one.
   try { localStorage.removeItem(SAVE_KEY); } catch {}
   save(false);
+  applyGodSkin(); // (#16) stamp the active divine palette before the first paint
   renderAll(); // re-skins the machine (legend) + every tab
   celebrateLegend(earned);
 }
@@ -3756,13 +3895,21 @@ function doReset() {
 function celebrateLegend(earned) {
   confetti(260);
   if (typeof coinRain === 'function') coinRain(44);
-  screenFlash(CONFIG.LEGEND_ACCENT || '#8f7bff');
+  // (#16) the flash carries the NEWLY EARNED tier's light (or the active skin's accent on a normal reset)
+  let flash = CONFIG.LEGEND_ACCENT || '#8f7bff';
+  if (earned) {
+    const t = Math.min(5, ((state && state.godTier) || 1));
+    const d = CONFIG.GOD_SKINS['t' + t];
+    if (d) flash = d.accent;
+  } else if (typeof godAccent === 'function') flash = godAccent();
+  screenFlash(flash);
   if (typeof audio !== 'undefined' && audio && audio.master99) audio.master99();
   else if (typeof audio !== 'undefined' && audio && audio.jackpot) audio.jackpot();
   vibrate([80, 60, 140, 60, 220, 60, 320]);
   if (earned) {
     const tier = (state && state.godTier) || 1; // doReset() has already counted this ascension
-    showToast('A NEW GOD IS BORN', 'God Tier ' + tier + ' — ascended, your machine now shines amongst the stars ✦');
+    const nm = godTierName(tier);
+    showToast('A NEW GOD IS BORN', 'God Tier ' + tier + (nm ? ' · ' + nm : '') + ' — ascended, your machine now shines with divine light ✦');
   } else {
     showToast('A FRESH START', 'God Tier unchanged — the stars are waiting');
   }
@@ -3777,9 +3924,111 @@ function renderGodTier() {
   if (!el) return;
   const tier = (state && state.godTier) || 0;
   const mark = (state && state.legend) ? ' · ✦ DIVINE MARK' : '';
+  let tierName = '';
+  if (tier > 0) {
+    const def = CONFIG.GOD_SKINS['t' + Math.min(5, tier)]; // 5 is the top palette; tier 6+ keeps RADIANT
+    if (def) tierName = ' · ' + def.name;
+  }
   el.textContent = tier > 0
-    ? '👑 GOD TIER ' + tier + mark
+    ? '👑 GOD TIER ' + tier + tierName + mark
     : '👑 GOD TIER — · not yet ascended' + mark;
+  renderSkinMenu(); // the skin selector lives directly under this line
+}
+/* ---------------- GOD SKINS (#16) — five divine palettes + the original gold ----------------
+   The player's ACTIVE skin is state.godSkin ('gold' | 't1'–'t5'). Availability is
+   tier-gated: 'gold' (the original UI) needs at least one ascension, tier-N needs
+   godTier >= N. Nothing is ever re-locked (godTier never decreases), so a chosen
+   skin stays reachable across future wipes. applyGodSkin() stamps <html data-god-skin>
+   and styles.css re-tints the entire gold layer of the app at once. */
+function godTierOf() { return Math.max(0, Math.round((state && state.godTier) || 0)); }
+function unlockedGodSkins() {
+  const t = godTierOf();
+  const out = [];
+  if (t >= 1) out.push('gold'); // the original UI — offered only to those who have ascended
+  for (let i = 1; i <= 5; i++) if (t >= i) out.push('t' + i);
+  return out;
+}
+function currentGodSkin() {
+  const s = (state && state.godSkin) || 'gold';
+  return unlockedGodSkins().indexOf(s) >= 0 ? s : 'gold'; // locked/invalid -> the original gold
+}
+function godAccent() {
+  const def = CONFIG.GOD_SKINS[currentGodSkin()];
+  return def ? def.accent : '#f5c542'; // 'gold' skin -> the original gold accent
+}
+function godTierName(tier) {
+  const def = CONFIG.GOD_SKINS['t' + Math.min(5, Math.max(1, tier | 0))];
+  return def ? def.name : '';
+}
+/* The accent the MACHINE FRAME should wear right now: the active divine skin's
+   accent when one is in play, otherwise the machine's own identity color
+   (classic gold / voltage violet / fortune crimson). One helper so the
+   renderSlots / demo-spin / live-spin sites all agree. */
+function machineAccentFor(machine) {
+  const cur = (typeof currentGodSkin === 'function') ? currentGodSkin()
+             : ((state && state.legend) ? 't1' : 'gold');
+  if (cur !== 'gold' && CONFIG.GOD_SKINS[cur]) return CONFIG.GOD_SKINS[cur].accent;
+  return machine ? machine.accent : '#f5c542';
+}
+/* Re-skin the whole app: one attribute on <html> drives the CSS variable
+   overrides in styles.css (every gold surface follows). Headless-safe no-op. */
+function applyGodSkin() {
+  const root = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset)
+    ? document.documentElement : null;
+  if (root) root.dataset.godSkin = currentGodSkin();
+  if (root) root.setAttribute('data-god-skin', currentGodSkin());
+}
+/* Player picks a skin from the Help-tab menu. Refuses locked/unknown ids.
+   Headless-safe (showToast/audio are stubbed or guarded in the test sandbox). */
+function selectGodSkin(id) {
+  if (!state || typeof id !== 'string') return false;
+  if (unlockedGodSkins().indexOf(id) < 0) return false; // not unlocked (or invalid)
+  if (state.godSkin === id) { applyGodSkin(); return true; } // already active — just make sure it's painted
+  state.godSkin = id;
+  applyGodSkin();
+  save();
+  renderGodTier(); // refresh the menu's selection marker
+  if (typeof audio !== 'undefined' && audio && audio.click) audio.click();
+  showToast('DIVINE SKIN', id === 'gold'
+    ? 'You return to the original gold machine.'
+    : 'Your machine now wears the light of ' + (CONFIG.GOD_SKINS[id] ? CONFIG.GOD_SKINS[id].name : '') + '.');
+  return true;
+}
+/* The Help-tab skin selector (visible only after the first ascension):
+   the original gold machine + every divine palette the player has unlocked,
+   with the active one marked. Rendered fresh each pass — cheap (<= 6 rows). */
+function renderSkinMenu() {
+  const wrap = $('#skin-menu-wrap');
+  if (!wrap) return;
+  const unlocked = unlockedGodSkins();
+  wrap.hidden = unlocked.length === 0; // no ascension -> no menu (gold is the only look)
+  const cur = currentGodSkin();
+  const swatch = $('#skin-swatch');
+  if (swatch) {
+    const def = CONFIG.GOD_SKINS[cur];
+    swatch.style.background = def ? 'linear-gradient(135deg,' + def.accent2 + ',' + def.accent + ',' + def.deep + ')'
+                                  : 'linear-gradient(135deg,#ffd97a,#f5c542,#b8860b)';
+  }
+  const label = $('#skin-label');
+  if (label) label.textContent = cur === 'gold' ? 'GOLD (ORIGINAL)' : (CONFIG.GOD_SKINS[cur] ? CONFIG.GOD_SKINS[cur].name : cur.toUpperCase());
+  const list = $('#skin-list');
+  if (!list) return;
+  list.innerHTML = unlocked.map(id => {
+    const def = id === 'gold' ? null : CONFIG.GOD_SKINS[id];
+    const nm = id === 'gold' ? 'GOLD · ORIGINAL MACHINE' : (def ? def.name : id);
+    const sub = id === 'gold' ? 'the pre-ascension look' : ('god tier ' + id.slice(1) + ' palette');
+    const dot = id === 'gold' ? '#f5c542' : (def ? def.accent : '#f5c542');
+    return `<button class="skin-opt${id === cur ? ' active' : ''}" type="button" data-skin="${id}">`+
+      `<span class="skin-dot" style="background:${dot}"></span>`+
+      `<span class="skin-opt-name">${nm}</span>`+
+      `<span class="skin-opt-sub">${sub}</span>`+
+      (id === cur ? '<span class="skin-check">✓</span>' : '')+
+      `</button>`;
+  }).join('');
+  list.querySelectorAll('[data-skin]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (selectGodSkin(b.dataset.skin)) list.hidden = true;
+  }));
 }
 /* COLLECTED PETS board (Pack tab). One cell per skill: owned pets glow green and show
    UNLOCKED; locked ones show how to earn them. The summary line reads the running total
@@ -3821,7 +4070,7 @@ function renderCapes() {
   const bonusPct = Math.round(capeWinFraction() * 100);
   const l2 = SKILLS.filter(sk => capeLevel(sk) === 2).length;
   const sum = $('#cape-summary');
-  if (sum) sum.textContent = `${owned}/${SKILLS.length} mastered (${l2} × L2) · +${bonusPct}% slot winnings · XP locks at 120`;
+  if (sum) sum.textContent = `${owned}/${SKILLS.length} mastered (${l2} × L2) · +${bonusPct}% slot winnings · Lv 99 = Cape L1 · Lv 120 = Cape L2`;
   grid.innerHTML = '';
   const perPct = Math.round(CONFIG.CAPE_WIN_BONUS_PER * 100);
   for (const sk of SKILLS) {
@@ -3833,7 +4082,7 @@ function renderCapes() {
     cell.innerHTML = `
       <span class="cape-ico">🧣</span>
       <span class="cape-name">${meta.name}</span>
-      <span class="cape-tag">${lv === 2 ? 'Lv 120 · L2' : lv === 1 ? 'Lv 99 · L1' : 'Lv 99'}`;
+      <span class="cape-tag">${lv === 2 ? 'Lv 120 · L2' : lv === 1 ? 'Lv 99 · L1' : 'Lv 99 → L1'}`;
     cell.title = lv === 2
       ? `${meta.name} cape (L2) — worth +${perPct * 2}% to slot winnings. Its XP is locked at 120 (the max).`
       : lv === 1
@@ -4086,9 +4335,30 @@ function showToast(title, sub) {
   showToast._t = setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.classList.add('hidden'), 420); }, 1800);
 }
 function flashSaved() {
-  const b = $('#btn-save');
-  b.classList.add('saving'); $('#save-label').textContent = 'Saved ✓';
-  setTimeout(() => { b.classList.remove('saving'); $('#save-label').textContent = 'Save'; }, 900);
+  // #46 — the Save action now lives in the burger menu row (#bm-save); the
+  // transient "Saved ✓" confirmation shows in that row's state slot.
+  const b = $('#bm-save');
+  if (!b) return;
+  b.classList.add('saved');
+  const st = $('#bm-save-state');
+  if (st) st.textContent = 'Saved ✓';
+  setTimeout(() => { b.classList.remove('saved'); if (st) st.textContent = ''; }, 900);
+}
+/* #46 — burger menu: keep the SOUND / VIBRATE rows' ON-OFF labels + dim state in
+   sync with the underlying flags. Called whenever either toggles and whenever the
+   menu opens, so the labels are always honest. Headless-safe ($ may return a stub). */
+function refreshBurgerStates() {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  const sndOn = !!(state && state.sound);
+  const sndState = $('#bm-sound-state');
+  if (sndState) sndState.textContent = sndOn ? 'ON' : 'OFF';
+  const sndRow = $('#bm-sound');
+  if (sndRow) sndRow.classList.toggle('off', !sndOn);
+  const hapOn = !!(state && !(state.ui && state.ui.haptics === false));
+  const hapState = $('#bm-haptic-state');
+  if (hapState) hapState.textContent = hapOn ? 'ON' : 'OFF';
+  const hapRow = $('#bm-haptic');
+  if (hapRow) hapRow.classList.toggle('off', !hapOn);
 }
 /* LOW DETAIL MODE (Help tab): when the player opts in for a weak device, the
    graphic-heavy spawners no-op so no DOM nodes / GPU passes are created at all.
@@ -4297,16 +4567,17 @@ function renderBarGameName() {
   let name = '';
   if (currentTab === 'slots') name = '🎰 SLOTS';
   else if (currentTab === 'games' && typeof flowers !== 'undefined' && flowers.view === 'garden') name = '🌸 FLOWER GARDEN';
+  else if (currentTab === 'duel') name = '⚔️ DUEL ARENA';
   el.textContent = name;
 }
 function setTab(id) {
   currentTab = id;
   $$('.tab').forEach(t => t.classList.add('hidden'));
   $(`#tab-${id}`).classList.remove('hidden');
-  // The SLOTS view has no nav button of its own — it is reached from the GAME HALL —
-  // so while the player is inside the machine the GAMES button stays lit (entry point
-  // AND exit: tapping it is the way back to the launcher — there is no back button).
-  const navId = (id === 'slots') ? 'games' : id;
+  // The SLOTS and DUEL ARENA views have no nav button of their own — both are reached
+  // from the GAME HALL — so while the player is inside either, the GAMES button stays
+  // lit (entry point AND exit: tapping it is the way back to the launcher).
+  const navId = (id === 'slots' || id === 'duel') ? 'games' : id; // slots + duel are entered from the GAME HALL — its button is the entry AND exit
   $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === navId));
   // AUTO-START (open tab = training begins): switching to the Train tab should
   // immediately train the skill you have SELECTED (state.selectedSkill) at its
@@ -4324,8 +4595,19 @@ function setTab(id) {
   // offline grant — SPIN WHILE AWAY — which is a separate, presence-gated feature).
   if (id !== 'slots') { if (slots.auto) setAutoSpin(false); cancelDemo(); }
   if (id !== 'games' && typeof flowers !== 'undefined' && flowers.auto) setFlowerAuto(false);
+  // IN-FLIGHT ROUND ON LEAVE (template rule: "a round in progress when the user
+  // leaves refunds the bet"): the garden deducts its stake at PLANT and settles
+  // at bloom — if the player leaves in between (nav button, the bar game-name
+  // tap, replay routing — all funnel through setTab), the round never resolves,
+  // so the stake goes back in full. Arriving on the GAMES tab with the garden
+  // open IS a leave (closeFlowerGarden below shows the launcher), so the refund
+  // covers that path too. The slots need no refund: they deduct at SETTLE, so
+  // an in-flight spin still pays out or loses normally after the player leaves.
+  if (typeof refundFlowerInflight === 'function') refundFlowerInflight();
+  if (typeof refundDuelInflight === 'function') refundDuelInflight(); // ARENA: a fight in flight refunds the stake (template rule)
   if (id === 'zones') renderZones();
   if (id === 'inv') renderInv();
+  if (id === 'duel') renderDuel(); // the arena control surface (idempotent; no-op-safe when hidden)
   if (id === 'games') {
     // Arriving on the GAMES tab IS navigating back to the game hall: close the
     // open garden (if any) so the launcher cards are what the player sees.
@@ -4339,16 +4621,8 @@ function setTab(id) {
   if (id !== 'help' && typeof hideAchPop === 'function') hideAchPop();
   renderBarGameName(); // app-bar game name: 🎰 SLOTS / 🌸 FLOWER GARDEN / blank
   renderGrid();
-  // FIRST-RUN COACH — once per tab, once per life. Skipped automatically once seen.
-  if (state && !state.ui.tutGames && typeof startCoach === 'function' && coachIdle()) {
-    if (id === 'games') startCoach('games');
-  }
-  if (state && !state.ui.tutTrain && typeof startCoach === 'function' && coachIdle()) {
-    if (id === 'train') startCoach('train');
-  }
-  if (state && !state.ui.tutSlots && typeof startCoach === 'function' && coachIdle()) {
-    if (id === 'slots') startCoach('slots');
-  }
+  // First-run coach tours no longer auto-fire (user decision): the quick tours are
+  // OPTIONAL now — replay them any time from the Help tab (📖 TUTORIALS).
 }
 
 /* ---------------- FIRST-RUN TUTORIALS (spotlight coach) ----------------
@@ -4388,6 +4662,13 @@ const TUTORIALS = {
     { hl: '#fg-bets', text: 'SET YOUR BET — your ZONE caps it (Red Bridge 5K → Wildarnas 5M) and MAX BET ⤴ fills it to the top of what you can pay. Make the game\u2019s call, then plant.' },
     { hl: '#btn-plant', text: 'TAP PLANT to play. And keep your eyes open — the garden keeps secrets. Good luck, gardener!' },
     { hl: null, text: 'TAP THE GAMES TAB (bottom bar) ANYTIME TO HEAD BACK TO THE GAME HALL.' },
+  ],
+  duel: [
+    { hl: null, text: 'THE DUEL ARENA ⚔️ — HOLY GROUND. No shop buffs, no blessings, no well wishes: what wins here is TRAINING alone. Your skills, your items, your pets and capes.' },
+    { hl: '#duel-boss-row', text: 'CHOOSE YOUR OPPONENT: 👹 WARLORD (combat skills), 🗿 TITAN (gathering), 🐲 FORGEMASTER (processing). Each one fights a WHOLE GROUP of your skills at once — and your zone arms them.' },
+    { hl: '#duel-power', text: 'POWER IS THE ONLY CURRENCY: skill levels + pack items + pets + capes for that boss\u2019s group raise your POWER — and your win chance (it starts near 10% and climbs toward 60%). Level up mid-arena and the arena notices.' },
+    { hl: '#duel-bets', text: 'SET YOUR STAKE from the XP pool across the boss\u2019s whole group (your zone caps it; MAX BET ⤴ fills it). A win pays ×1.8, split evenly across the group. A loss loses it all — the XP shield still softens the blow.' },
+    { hl: '#btn-fight', text: 'TAP FIGHT — the bout plays out over 30 ticks, and every tap speeds it. Earn 500 🩸 BLOODIED TOKENS (one per fight) to unlock ⚡ INSTANT FIGHT. Good luck, challenger!' },
   ],
 };
 let coachState = { key: null, step: 0 };
@@ -4491,6 +4772,7 @@ function coachFinish() {
   if (key === 'slots' && state) state.ui.tutSlots = true;
   if (key === 'games' && state) state.ui.tutGames = true;
   if (key === 'flowers' && state) state.ui.tutFlower = true;
+  if (key === 'duel' && state) state.ui.tutDuel = true;
   if (state) scheduleSave();
 }
 /* REPLAY (Help tab) — jump to the tab and run the tour on demand. The seen-flags
@@ -4501,6 +4783,7 @@ function replayCoach(key) {
   if (coachState.key) coachFinish(); // another tour is up — dismiss it first
   if (key === 'train') setTab('train');
   else if (key === 'flowers') { setTab('games'); openFlowerGarden(); } // the garden lives inside the Games tab
+  else if (key === 'duel') openDuelArena(); // the arena is its own tab
   else if (key === 'games') { if (typeof closeFlowerGarden === 'function') closeFlowerGarden(); setTab('games'); } // spotlight the launcher
   else setTab('slots');
   setTimeout(() => {
@@ -4523,6 +4806,9 @@ function selectSkill(skill) {
   // in sync when the skill changes while the garden is open (it only re-rendered
   // on open/finish before, so it could show a stale level).
   if (typeof flowers !== 'undefined' && flowers.view === 'garden') renderFlowers();
+  // DUEL ARENA: the group's pool / power / chance depend on the selected skill's
+  // neighbours — keep the arena readout honest when the skill changes mid-arena.
+  if (currentTab === 'duel' && typeof renderDuel === 'function') renderDuel();
 }
 function renderGrid() {
   const grid = $('#skill-grid');
@@ -4540,7 +4826,7 @@ function renderGrid() {
     const capeTitle = mastered
       ? (capeLevel(s) === 2 ? 'Mastered 120 — L2 cape: +2% winnings, XP locked at 120' : 'Mastered 99 — L1 cape: +1% winnings (upgrades to L2 at 120)')
       : '';
-    d.innerHTML = `<span class="sc-icon">${meta.icon}</span>${mastered ? `<span class="sg-cape" title="${capeTitle}">🧣</span>` : ''}<span class="sc-name">${meta.name}</span><span class="sc-lvl">${lvl}</span>`;
+    d.innerHTML = `<span class="sc-icon">${meta.icon}</span>${mastered ? `<span class="sg-cape" title="${capeTitle}">🧣</span>` : ''}<span class="sc-name">${meta.name}</span><span class="sc-lvl${lvl >= CONFIG.MAX_LEVEL ? ' sc-lvl-max' : ''}">${lvl}</span>`;
     d.dataset.skill = s;
     // click handling is delegated on #skill-grid in init() — one tap selects + shows XP
     grid.appendChild(d);
@@ -5136,7 +5422,7 @@ async function demoSpin() {
   const sk = state.selectedSkill;
   const el = $('#machine');
   el.classList.add('spinning', 'demo');
-  el.style.setProperty('--accent', machine.accent);
+  el.style.setProperty('--accent', machineAccentFor(machine)); // (#16) divine skin wins over the machine identity
   renderSlots();
   $('#result-banner').classList.remove('show');
   hideWinLine();
@@ -5260,8 +5546,13 @@ function setZone(id) {
     save();
     renderAll();
   }
-  const box = $('#zone-menu');
-  if (box) box.hidden = true;
+  // #46 — the zone list is now an in-flow section INSIDE the burger menu, so
+  // picking a zone must close the MENU (and reset the burger's expanded state),
+  // not the zone list itself.
+  const menu = $('#burger-menu');
+  if (menu) menu.hidden = true;
+  const burger = $('#burger-btn');
+  if (burger) burger.setAttribute('aria-expanded', 'false');
   showToast('ZONE', `You are now in ${z.name} — base max bet ${fmt(CONFIG.ZONE_MAX_BET[z.id] || 0)} XP open.`);
   audio.big();
   return true;
@@ -5507,7 +5798,9 @@ function renderSlots() {
   if (mEl) {
     // One shared reel set, but each machine gets its own BODY tint + top light bar
     // (classic gold / voltage violet / fortune crimson) so switching is obvious.
-    const mAccent = state.legend ? CONFIG.LEGEND_ACCENT : activeMachine().accent;
+    // (#16) DIVINE SKIN: any active divine palette tints the machine too; the
+    // original gold skin keeps each machine's own identity accent.
+    const mAccent = machineAccentFor(activeMachine());
     mEl.style.setProperty('--accent', mAccent);
     mEl.style.setProperty('--mach-bg', mAccent);
     mEl.classList.toggle('legend', !!state.legend);
@@ -5642,6 +5935,13 @@ function showWelcome(grant, awayMs) {
     particleBurst(30, '#ffd97a');
     m.classList.add('hidden');
     showToast('WELCOME BACK', `+${fmt(grant.xp)} XP · ${(SKILL_META[grant.skill] || {}).name || ''}`);
+  };
+  // HELP TAB shortcut (item: welcome message → help): dismiss + jump to the Help tab.
+  const helpBtn = $('#wb-help');
+  if (helpBtn) helpBtn.onclick = () => {
+    audio.click();
+    m.classList.add('hidden');
+    setTab('help');
   };
 }
 /* COMBO meter on the Train tab — fast-tap chain with its live bonus. The chain persists
@@ -6416,8 +6716,8 @@ function openWellCrate(res) {
   if (res.nibble) d.push(fmt(res.nibble.xp) + ' XP → ' + ((SKILL_META[res.nibble.sk] || { name: res.nibble.sk }).name).toUpperCase());
   if (res.pets && res.pets.length) d.push(res.pets.map(sk => (SKILL_META[sk] || { name: sk }).name).join(', ') + ' — a new ' + (res.pets.length > 1 ? 'companions join' : 'companion joins') + ' you');
   if (res.allOwned) d.push('you have a funny feeling like you would have been followed');
-  if (res.scrap && res.scrap.length) d.push(res.scrap.length + ' raw ' + (res.scrap.length > 1 ? 'items' : 'item') + ' land in your pack');
-  if (res.maxtime) d.push('a Shop boost is set to MAX LEVEL + MAX TIME — see the Shop');
+  if (res.scrap && res.scrap.length) d.push(res.scrap.length === 1 ? '1 raw item lands in your pack.' : res.scrap.length + ' raw items from a random skill land in your pack. I guess you\u2019ll never know.'); // #35/#36
+  if (res.maxtime) { const _b = (CONFIG.BOOSTS || []).find(x => x.id === res.maxtime); d.push((_b ? _b.name : 'A Shop boost') + ' is set to MAX LEVEL + MAX TIME — the countdown resumes as usual'); } // #33 — name the item the blessing was applied to
   if (res.pending === 'skill') d.push('choose a skill to receive the lamp');
   if (res.pending === 'godskill') d.push('choose a skill — the gods will raise it to level ' + CONFIG.MAX_LEVEL);
   if (res.pending === 'ticket') d.push('claim a free item from the Shop');
@@ -6426,7 +6726,7 @@ function openWellCrate(res) {
   if (res.gardenRainPct != null) d.push(res.gardenRainPct + '% of each garden stake spills back as coins — your next ' + W.GARDEN_RAIN_WINS + ' garden wins');
   if (reward.id === 'w_tilt') d.push('your next 3 50/50 wins pay ×' + W.TILT_MULT + ' instead of ×1.5');
   if (reward.id === 'w_gilded') d.push('your next ' + W.GILDED_PLANTINGS + ' plantings wear the GILDED pack');
-  if (reward.id === 'w_godsplant') d.push('one free planting at your zone MAX BET — the gods foot the bill');
+  if (reward.id === 'w_godsplant') d.push('one free planting at your zone MAX BET — the gods hand you a seed');
   if (reward.id === 'w_gardenauto') d.push('GARDEN FAST for an hour — every round snaps to the bloom');
   if (reward.id === 'w_handfate') d.push('your next poker hand steps up one better hand');
   if (reward.id === 'w_darksurge') d.push('your hidden-bloom odds reach their rarest setting for ' + W.DARK_SURGE_PLANTINGS + ' plantings');
@@ -6446,10 +6746,10 @@ function openWellCrate(res) {
   if (takeBtn) { takeBtn.disabled = !!res.capBlocked; takeBtn.classList.toggle('blocked', !!res.capBlocked); }
   if (walkBtn) walkBtn.classList.remove('hidden');
   // GO USE NOW — shown only when the wish is spent inside a specific game
-  // (wellRouteFor): a third, PRIMARY button that accepts the wish AND routes
-  // the player to that game. TAKE IT stays available (accept, stay here) and
-  // WALK AWAY is unchanged. When the primary slot is taken, TAKE IT drops to
-  // a pill so the visual hierarchy reads: GO USE NOW > TAKE IT > WALK AWAY.
+  // (wellRouteFor): a third button that accepts the wish AND routes the
+  // player to that game. TAKE IT stays available (accept, stay here) and
+  // WALK AWAY is unchanged. #37/#43: all three share ONE size and width —
+  // gold marks the accept pair, the neutral tone marks the decline.
   res.__route = wellRouteFor(reward.id);
   const goBtn = modal.querySelector('#well-gousenow');
   if (goBtn) {
@@ -6457,7 +6757,6 @@ function openWellCrate(res) {
     goBtn.disabled = !!res.capBlocked;
     goBtn.classList.toggle('blocked', !!res.capBlocked);
   }
-  if (takeBtn) takeBtn.classList.toggle('minor', !!res.__route);
   // Restart the animation sequence from a clean state. The whole toss → splash
   // → reveal chain runs on tracked timers so SKIP (or a tap on the well) can
   // cancel the suspense and jump straight to the wish.
@@ -6522,7 +6821,9 @@ function closeWellCrate(res) {
   else if (res.pending === 'godskill') openWellSkillPicker('god');
   else if (res.pending === 'ticket') openWellTicketPicker(res.cost || 0);
   else {
-    if (res.__route) wellNavigate(res.__route); // GO USE NOW — the wish is banked + saved first
+    // #38/#44 — TAKE IT NEVER routes. The wish is banked, saved and every tab
+    // refreshes, and the player stays exactly where they are. Only GO USE NOW
+    // (wellGoUseNow) performs navigation — after the bank is complete.
     renderAll(); // coins / loot / pets / boosts all landed — refresh every tab
   }
 }
@@ -6596,7 +6897,9 @@ function wellNavigate(route) {
 function wellGoUseNow(res) {
   if (!res) return;
   res.__route = wellRouteFor(res.reward && res.reward.id);
-  closeWellCrate(res);
+  const route = res.__route;
+  closeWellCrate(res); // bank + save + refresh (TAKE IT path, no navigation)
+  if (route) wellNavigate(route); // #38/#44 — the ONLY path that routes the player
 }
 /* Finalise the GODS' GRANT — the chosen skill becomes LEVEL 120 (its XP set to
    at least the level-120 threshold; a skill already at 120 simply stays put).
@@ -6625,7 +6928,7 @@ function openWellSkillPicker(mode = 'lamp') {
     : fmt(xp) + ' XP to ONE skill of your choice';
   if (note) note.textContent = god
     ? 'a skill already at level ' + CONFIG.MAX_LEVEL + ' simply stays there — the gods do not break what is whole.'
-    : '99-locked skills can receive XP too — the lamp knows no ceiling.';
+    : CONFIG.MAX_LEVEL + '-locked skills can receive XP too — the lamp knows no ceiling.'; // #32 — the lamp knows the new max (120), not the old 99
   const list = modal.querySelector('#well-skill-list');
   list.innerHTML = '';
   const confirmBtn = modal.querySelector('#well-skill-confirm');
@@ -6775,9 +7078,9 @@ function flowerBlackP() {
 }
 
 /* Flower-zone cap — the garden's version of the slot max bet. The BASE is the zone's
-   FLOWER cap (higher than the slot table on purpose), lifted by your PERSONAL MAX BET +5K
-   upgrades (tied to you, never lost) and your LIFETIME zone locks. Drop a zone and its
-   cap goes with it (unless a lifetime lock holds it). */
+   FLOWER cap (the garden now mirrors the SLOT table exactly — uniform max bets), lifted
+   by your PERSONAL MAX BET +5K upgrades (tied to you, never lost) and your LIFETIME zone
+   locks. Drop a zone and its cap goes with it (unless a lifetime lock holds it). */
 function flowerCap() {
   let base = CONFIG.FLOWER.ZONE_CAPS.redbridge; // floor = Red Bridge
   if (state) {
@@ -6864,35 +7167,33 @@ function flowerG3Player(rng = Math.random) {
   for (let i = 0; i < 5; i++) if (rng() < flowerBlackP()) return { black: true, blackAt: i, cards: null };
   return { black: false, blackAt: -1, cards };
 }
-/* COLOUR-ONLY poker → { cat 1..7, tie[] }. The hand is the COUNT PATTERN of the
-   5 blooms (colours are i.i.d., so every pattern below is reachable):
+/* COLOUR-ONLY poker → { cat 1..7 }. The hand is the COUNT PATTERN of the 5 blooms
+   (colours are i.i.d., so every pattern below is reachable):
    1 HIGHEST BLOOM (5 distinct) · 2 ONE PAIR · 3 TWO PAIR · 4 THREE OF A KIND ·
    5 FULL HOUSE (3+2) · 6 FOUR OF A KIND · 7 FIVE OF A KIND (the top hand).
-   `tie` = tie-breaker VALUES (CONFIG.FLOWER.COLOR_VALUE, PURPLE=6 highest → RED=1
-   lowest), best group first — a pair of PURPLE beats a pair of TEAL. */
+   A hand's STRENGTH is its category alone — there is NO colour tie-break. Two hands
+   of the SAME category (both a pair, both a full house, …) are a PUSH: the stake
+   comes back and nobody wins. (Simpler, fairer, more predictable than real poker.) */
 function evaluatePokerHand(cards) {
   const vals = cards.map(c => CONFIG.FLOWER.COLOR_VALUE[c]);
   const counts = {};
   for (const v of vals) counts[v] = (counts[v] || 0) + 1;
   const groups = Object.keys(counts).map(v => [parseInt(v, 10), counts[v]])
     .sort((a, b) => (b[1] - a[1]) || (b[0] - a[0]));
-  let cat, tie;
-  if (groups[0][1] === 5) { cat = 7; tie = [groups[0][0]]; }
-  else if (groups[0][1] === 4) { cat = 6; tie = groups.map(g => g[0]); }
-  else if (groups[0][1] === 3 && groups[1][1] === 2) { cat = 5; tie = groups.map(g => g[0]); }
-  else if (groups[0][1] === 3) { cat = 4; tie = groups.map(g => g[0]); }
-  else if (groups[0][1] === 2 && groups[1][1] === 2) { cat = 3; tie = groups.map(g => g[0]); }
-  else if (groups[0][1] === 2) { cat = 2; tie = groups.map(g => g[0]); }
-  else { cat = 1; tie = vals.slice().sort((a, b) => b - a); }
-  return { cat, tie };
+  const top = groups[0][1], second = groups[1] ? groups[1][1] : 0;
+  if (top === 5) return { cat: 7 };
+  if (top === 4) return { cat: 6 };
+  if (top === 3 && second === 2) return { cat: 5 };
+  if (top === 3) return { cat: 4 };
+  if (top === 2 && second === 2) return { cat: 3 };
+  if (top === 2) return { cat: 2 };
+  return { cat: 1 };
 }
 function comparePoker(a, b) {
   if (a.cat !== b.cat) return a.cat > b.cat ? 1 : -1;
-  for (let i = 0; i < Math.min(a.tie.length, b.tie.length); i++)
-    if (a.tie[i] !== b.tie[i]) return a.tie[i] > b.tie[i] ? 1 : -1;
-  return 0;
+  return 0; // the SAME hand (same category) is a PUSH — the stake comes back
 }
-/* Player vs house. win → ×G3_WIN (1.8) · tie → push (×1, stake back) · loss → 0. */
+/* Player vs house. win → ×G3_WIN (1.8) · same hand → push (×1, stake back) · loss → 0. */
 function flowerG3Resolve(playerCards, houseCards) {
   const player = evaluatePokerHand(playerCards);
   const house = evaluatePokerHand(houseCards);
@@ -7011,6 +7312,9 @@ const GAMES = [
   { id: 'flowers', name: 'FLOWER GARDEN', icon: '🌸', sub: '50/50 · ODDS OR EVENS · FLOWER POKER',
     desc: 'Plant seeds and call the bloom — three quick games of pure chance. Your zone caps the bet (5K → 1M). Risk only your selected skill\u2019s XP.',
     open() { openFlowerGarden(); } },
+  { id: 'duel', name: 'DUEL ARENA', icon: '⚔️', sub: 'WARLORD · TITAN · FORGEMASTER',
+    desc: 'HOLY GROUND: no buffs, no blessings — just your training. Bet a pool of XP across a boss\u2019s WHOLE skill group, out-train the beast, split the spoils evenly. 1 🩸 bloodied token per fight.',
+    open() { openDuelArena(); } },
 ];
 function renderGames() {
   const box = $('#games-cards');
@@ -7044,12 +7348,7 @@ function openFlowerGarden() {
   renderGames();
   renderFlowers();
   resetFlowerStage();
-  // FIRST-RUN FLOWER TOUR — once per life, on the first time the garden opens.
-  if (state && !state.ui.tutFlower && typeof startCoach === 'function' && coachIdle()) {
-    setTimeout(() => {
-      if (state && !state.ui.tutFlower && coachIdle() && flowers.view === 'garden') startCoach('flowers');
-    }, 300); // let the garden view settle before spotlighting
-  }
+  // The flower tour no longer auto-fires — replay it from the Help tab (📖 TUTORIALS).
 }
 function closeFlowerGarden() {
   flowers.view = 'launcher';
@@ -7057,6 +7356,571 @@ function closeFlowerGarden() {
   if (flowers.auto) setFlowerAuto(false); // leaving the garden kills the auto loop
   renderGames();
 }
+/* IN-FLIGHT REFUND (the template's "leaving mid-round" rule, garden edition):
+   a round that is STILL BLOOMING when the player leaves the garden — any way of
+   leaving (nav button, the bar game-name tap, replay routing — they all funnel
+   through setTab) — never resolved, so the stake is returned IN FULL.
+   Design (documented per the layout template): the XP SHIELD does NOT apply to
+   an unresolved round — the shield only softens a RESOLVED loss. This is the
+   single choke point: setTab() is the one canonical navigation hook, so the
+   refund can't be bypassed by any exit path.
+   Save-safe: the refund is bounded by ctx.stakeLost (what the 120-floor actually
+   let leave, so a maxed skill refunds exactly what it lost) and by CONFIG.MAX_XP
+   (it can never mint XP past the cap). Direct XP addition — never addXP() — so
+   the deduct→refund dip can't re-trigger level-ups, pet drops or bounties.
+   Returns true when a refund actually happened (tests + callers). */
+function refundFlowerInflight() {
+  if (!state || typeof flowers === 'undefined') return false;
+  if (flowers.phase !== 'busy' || flowers._finished) return false;
+  const ctx = flowers._round;
+  // Cancel the round FIRST: invalidate every pending bloom timeout (the stale-
+  // token guard already exists — bump the token so nothing late can settle),
+  // stop the auto loop, and clear the round context.
+  flowers.busyToken++;
+  flowers._finished = true;
+  flowers._round = null;
+  if (flowers.auto) setFlowerAuto(false);
+  flowers.phase = 'setup';
+  const back = (ctx && typeof ctx.stakeLost === 'number' && ctx.stakeLost > 0 && ctx.skill)
+    ? Math.min(ctx.stakeLost, Math.max(0, CONFIG.MAX_XP - (state.skills[ctx.skill] ? state.skills[ctx.skill].xp : 0)))
+    : 0;
+  if (back > 0 && ctx.skill && state.skills[ctx.skill]) {
+    state.skills[ctx.skill].xp += back;
+    scheduleSave();
+    if (typeof showToast === 'function') showToast('ROUND ABANDONED', 'The bloom never finished — your full stake is back.');
+  }
+  // LIVE SKILL BAR: the XP is back on the skill — refresh the bottom bar now
+  // (same idiom as the plant/settle renderGrid() calls).
+  if (typeof renderGrid === 'function') renderGrid();
+  if (typeof renderFlowers === 'function') renderFlowers();
+  return back > 0;
+}
+
+/* ============================================================
+   DUEL ARENA — the third game-hall game (player-vs-boss duels).
+   Three bosses (WARLORD / TITAN / FORGEMASTER), each fighting a
+   WHOLE GROUP of the player's skills at once. The player bets a POOL
+   of XP (summed across the group, zone-capped); the outcome is ROLLED
+   AT FIGHT START against a win chance that curves 10% → 60% with the
+   player's POWER (group items + pets + capes + skill levels). A win
+   pays ×1.8 split EVENLY across the group; a loss loses the stake
+   (the XP shield still softens it, like every other game). The 30-tick
+   bout is choreography — taps speed it, but NOTHING skips it until the
+   player spends 500 BLOODIED TOKENS on the one-time INSTANT FIGHT
+   unlock (until reset). 1 bloodied token is earned per fight, win or
+   lose.
+
+   HOLY GROUND (user ruling): buffs/blessings do NOT affect the win
+   chance (their timers keep counting down — they are simply not
+   consulted here) and the payout is EXACTLY ×1.8 — no Wishing Well
+   Lucky/Golden multipliers, no well-charge consumption, no bloom
+   boost. Training is the only currency in this arena.
+
+   The runtime `duel` object is referenced by doReset()'s guard, so it
+   MUST expose exactly: fighting (bool) · _tickT (timer handle) ·
+   _fight (ctx|null) · busyToken (number).
+   ============================================================ */
+/* Boss GEAR by zone — the bosses visibly arm up as the player climbs:
+   zone 1 = a bare blade … zone 5 (Wildarnas) = full plate and a crown. */
+const DUEL_BOSS_GEAR = {
+  redbridge: '⚔️',
+  draynar:   '⚔️🛡️',
+  faladar:   '⚔️🛡️🪖',
+  varrook:   '⚔️🛡️🪖🦺',
+  wildarnas: '⚔️🛡️🪖🦺👑',
+};
+function duelBossGear() {
+  const z = state ? effectiveZone() : ZONES[0];
+  return DUEL_BOSS_GEAR[z.id] || DUEL_BOSS_GEAR.redbridge;
+}
+/* THE LIVE ENGINE (runtime memory — the canonical boss selection lives on
+   state.duel; the bet preset lives here, like flowers.bet). */
+const duel = {
+  bet: 1000,        // selected preset stake (the XP pool across the group)
+  fighting: false,  // a fight is in progress (doReset reads this)
+  _fight: null,     // the LIVE fight context (outcome rolled at start)
+  _tickT: null,     // the pending tick timer handle (doReset clears it)
+  busyToken: 0,     // stale-timeout guard (doReset bumps it)
+  _tickLeft: 0,     // remaining choreography ticks
+  _finished: false, // a fight already settled (stops late tick timeouts)
+};
+/* ---------------- POWER / CHANCE / PAY (pure math — testable) ---------------- */
+function duelBossById(id) {
+  return (DUEL_BOSSES.find(b => b.id === id) || DUEL_BOSSES[0]);
+}
+function duelBossGroup(bossId) {
+  return duelBossById(bossId || (state && state.duel && state.duel.boss) || 'combat').skills.slice();
+}
+function duelGroupXP(bossId) {
+  if (!state) return 0;
+  return duelBossGroup(bossId).reduce((a, sk) => a + (state.skills[sk] ? Math.max(0, Math.floor(state.skills[sk].xp)) : 0), 0);
+}
+/* ZONE-GATED cap (mirrors flowerCap exactly, on the DUEL table): the player's
+   zone sets the floor/ceiling, LIFETIME zone locks lift it, and the personal
+   MAX BET bonus stacks on top. */
+function duelCap() {
+  let base = CONFIG.DUEL.ZONE_CAPS.redbridge;
+  if (state) {
+    base = Math.max(base, CONFIG.DUEL.ZONE_CAPS[effectiveZone().id] || 0);
+    if (state.lifetime) for (const zid in state.lifetime) if (state.lifetime[zid]) base = Math.max(base, CONFIG.DUEL.ZONE_CAPS[zid] || 0);
+    if (typeof state.maxBetBonus === 'number' && state.maxBetBonus > 0) base += state.maxBetBonus;
+  }
+  return base;
+}
+function duelBets() {
+  const eff = state ? effectiveZone() : ZONES[0];
+  const chips = (CONFIG.DUEL.BETS[eff.id] || CONFIG.DUEL.BETS.redbridge).slice();
+  const cap = duelCap();
+  if (cap > chips[chips.length - 1]) chips.push(cap);
+  return chips;
+}
+/* POWER = what the player actually BRINGS to this boss. Three components,
+   all scoped to the boss's skill group (Slayer = combat only, by user ruling):
+   1) PACK ITEMS — every item whose skill or chain touches the group, weighted
+      by its tier value (ITEMS[id].xp: coal 35 … dragon-tier 1600) × how many
+      the player holds. Higher training-source items grant more power — the
+      built-in incentive to hoard the good stuff.
+   2) PETS + CAPES — heavy weights (they are rare): PET_WEIGHT per group pet,
+      CAPE_WEIGHT per group cape LEVEL.
+   3) SKILL LEVELS — the raw training: the sum of the group's levels.
+      (Levels, not raw XP: stable, readable, and "train more = stronger".) */
+function duelItemPower(bossId) {
+  const group = new Set(duelBossGroup(bossId));
+  let p = 0;
+  for (const id in ITEMS) {
+    const it = ITEMS[id];
+    if (!it || !it.xp) continue;
+    const hits = group.has(it.skill) || (it.chain || []).some(c => group.has(c));
+    if (hits) {
+      const n = (typeof invCount === 'function') ? invCount(id) : ((state && state.inv && state.inv[id]) || 0);
+      if (n > 0) p += it.xp * n;
+    }
+  }
+  return p;
+}
+function duelPetCapePower(bossId) {
+  const group = duelBossGroup(bossId);
+  let p = 0;
+  if (!state) return 0;
+  for (const sk of group) {
+    if (typeof ownsPet === 'function' && ownsPet(sk)) p += CONFIG.DUEL.PET_WEIGHT;
+    const cl = (typeof capeLevel === 'function') ? capeLevel(sk) : 0;
+    if (cl > 0) p += cl * CONFIG.DUEL.CAPE_WEIGHT;
+  }
+  return p;
+}
+function duelSkillLevelPower(bossId) {
+  if (!state) return 0;
+  return duelBossGroup(bossId).reduce((a, sk) => a + (state.skills[sk] ? levelFromXP(state.skills[sk].xp) : 0), 0);
+}
+function duelPower(bossId) {
+  return duelItemPower(bossId) + duelPetCapePower(bossId) + duelSkillLevelPower(bossId);
+}
+/* WIN CHANCE — a smooth saturation curve between the user-approved endpoints:
+   chance = MIN + (MAX−MIN)·(1 − e^(−power/K)). K = the power at which the
+   player has captured ~63% of the range. Hard-clamped to [10%, 60%] — the
+   boss keeps the edge until the player earns past 50%, then the player leads.
+   Pure (no rolls inside) so tests can assert the curve. */
+function duelWinChance(bossId) {
+  const lo = CONFIG.DUEL.WIN_MIN, hi = CONFIG.DUEL.WIN_MAX, k = Math.max(1, CONFIG.DUEL.POWER_K);
+  const c = lo + (hi - lo) * (1 - Math.exp(-duelPower(bossId) / k));
+  return Math.max(lo, Math.min(hi, c));
+}
+/* PAYOUT — ×1.8 the stake. HOLY GROUND: no well/buff multipliers here, ever. */
+function duelPay(stake) {
+  return Math.max(0, Math.round((stake || 0) * CONFIG.DUEL.PAYOUT));
+}
+/* Even split of `total` across the group; the last skill takes the remainder
+   so the shares sum EXACTLY to the total (no rounding drift). */
+function splitDuelAmount(total, group) {
+  const n = Math.max(1, group.length);
+  const base = Math.floor(total / n);
+  let rem = total - base * n;
+  const out = {};
+  for (const sk of group) {
+    out[sk] = base + (rem > 0 ? 1 : 0);
+    if (rem > 0) rem--;
+  }
+  return out;
+}
+
+/* ---------------- FLOW (open / boss select / stage / fight loop) ---------------- */
+function openDuelArena() {
+  if (currentTab === 'duel') { renderDuel(); return; }
+  setTab('duel'); // the first-run coach fires from setTab (single coach site)
+}
+function setDuelBoss(id) {
+  if (!state) return;
+  if (duel.fighting) { showToast('ONE MOMENT', 'Let the fight finish first.'); return; }
+  if (!DUEL_BOSSES.some(b => b.id === id)) return;
+  state.duel.boss = id;
+  clampDuelBetFor(id);
+  if (typeof audio !== 'undefined') audio.click();
+  renderDuel();
+  resetDuelStage();
+}
+/* Keep the preset bet legal for the (possibly new) group pool + zone cap. */
+function clampDuelBetFor(bossId) {
+  const maxBet = Math.min(duelCap(), duelGroupXP(bossId));
+  if (maxBet < 1) { duel.bet = 1; return; }
+  if (duel.bet > maxBet) {
+    const usable = duelBets().filter(v => v >= 1 && v <= maxBet);
+    duel.bet = usable.length ? usable[usable.length - 1] : 1;
+  }
+  duel.bet = Math.max(1, Math.min(duel.bet, maxBet));
+}
+/* THE STAGE (two fighters + HP bars — flow-owned; renderAll never rebuilds it).
+   Rebuilt on open / boss-switch / fight start so the boss's face + gear match
+   the current selection + zone. */
+function resetDuelStage() {
+  if (typeof document === 'undefined' || !$('#duel-stage')) return;
+  const boss = duelBossById(state && state.duel && state.duel.boss);
+  $('#duel-fighters').innerHTML =
+    `<div class="duel-fighter you">
+       <div class="duel-avatar">🥷</div>
+       <div class="duel-fname">YOU</div>
+       <div class="duel-hp"><i id="duel-you-hp" style="width:100%"></i></div>
+     </div>
+     <div class="duel-vs">VS</div>
+     <div class="duel-fighter boss">
+       <div class="duel-avatar">${boss.icon}</div>
+       <div class="duel-gear">${duelBossGear()}</div>
+       <div class="duel-fname">${boss.name}</div>
+       <div class="duel-hp"><i id="duel-boss-hp" style="width:100%"></i></div>
+     </div>`;
+}
+/* TAP HINT (mirrors the garden's .tap-hint): idle = FIGHT · busy = SPEED UP.
+   The label always says what the NEXT tap will do. */
+function renderDuelTapHint() {
+  const st = $('#duel-stage');
+  const h = $('#duel-tap-hint');
+  if (!st || !h) return;
+  const busy = duel.fighting;
+  st.classList.toggle('busy', busy);
+  h.textContent = busy ? 'TAP TO SPEED THE FIGHT' : 'TAP THE ARENA TO FIGHT';
+}
+/* RENDER (control surface only): stats · boss cards · power/chance · bet
+   chips · cap + custom bet · FIGHT + INSTANT buttons · token panel. */
+function renderDuel() {
+  if (!state) return;
+  renderDuelTapHint();
+  const boss = (state.duel && state.duel.boss) || 'combat';
+  const S = state.stats || {};
+  const st = $('#duel-stats');
+  if (st) {
+    st.innerHTML =
+      `<span class="fgstat">⚔️ ${fmt(S.duelWins || 0)} W</span>` +
+      `<span class="fgstat">💔 ${fmt(Math.max(0, (S.duelFights || 0) - (S.duelWins || 0)))} L</span>` +
+      `<span class="fgstat">🏆 BEST ${fmt(S.duelBest || 0)} XP</span>`;
+  }
+  const br = $('#duel-boss-row');
+  if (br) {
+    const gear = duelBossGear();
+    br.innerHTML = DUEL_BOSSES.map(b =>
+      `<button type="button" class="bcard${boss === b.id ? ' sel' : ''}" data-boss="${b.id}">
+         <span class="bc-icon">${b.icon}</span>
+         <span class="bc-gear">${gear}</span>
+         <span class="bc-name">${b.name}</span>
+         <span class="bc-sub">${b.sub}</span>
+       </button>`).join('');
+  }
+  const binfo = $('#duel-boss-info');
+  if (binfo) {
+    const b = duelBossById(boss);
+    const skills = b.skills.map(sk => (SKILL_META[sk] ? SKILL_META[sk].name : sk)).join(' · ');
+    binfo.innerHTML = `<b>${b.name}</b> — ${b.desc}<div class="duel-skills">${skills}</div>`;
+  }
+  // POWER + WIN CHANCE (the meta readout — "how to get stronger" lives here)
+  const pw = $('#duel-power');
+  if (pw) {
+    pw.innerHTML = `POWER <b>${fmt(Math.round(duelPower(boss)))}</b> · WIN CHANCE <b>${Math.round(duelWinChance(boss) * 100)}%</b>`;
+  }
+  // betting pool (the group's summed XP) + zone cap + MAX BET landing spot
+  const pool = duelGroupXP(boss);
+  const cap = duelCap();
+  const maxBet = Math.max(1, Math.min(cap, pool));
+  const capEl = $('#duel-cap');
+  if (capEl) capEl.textContent = `ZONE MAX ${fmt(cap)} XP · POOL ${fmt(pool)} XP`;
+  const mbEl = $('#duel-maxbet-val');
+  if (mbEl) mbEl.textContent = `${fmt(maxBet)} XP`;
+  if (duel.bet > maxBet || duel.bet < 1) {
+    const usable = duelBets().filter(v => v >= 1 && v <= maxBet);
+    duel.bet = usable.length ? usable[usable.length - 1] : 1;
+  }
+  const biEl = $('#duel-bet-input');
+  if (biEl) {
+    if (document.activeElement !== biEl) biEl.value = duel.bet;
+    biEl.max = maxBet;
+  }
+  const chips = $('#duel-bets');
+  if (chips) {
+    const bets = duelBets();
+    chips.innerHTML = bets.map(v => {
+      const off = v > maxBet;
+      const label = v >= 1000 ? fmt(v / 1000) + 'K' : String(v);
+      return `<button type="button" class="bet-chip${duel.bet === v ? ' active' : ''}${off ? ' off' : ''}" data-duelbet="${v}"${off ? ' disabled' : ''}>${label}</button>`;
+    }).join('');
+  }
+  const fb = $('#btn-fight');
+  if (fb) fb.classList.toggle('fighting', duel.fighting);
+  // BLOODIED TOKENS panel (the 500-token INSTANT FIGHT progress)
+  const tk = $('#duel-tokens');
+  if (tk) {
+    const t = (state.duel && typeof state.duel.tokens === 'number') ? state.duel.tokens : 0;
+    const owned = !!(state.duel && state.duel.autoOwned);
+    const need = CONFIG.DUEL.TOKENS_FOR_AUTO;
+    const pct = Math.max(0, Math.min(100, (t / need) * 100));
+    tk.innerHTML = owned
+      ? `<div class="tok-head">🩸 BLOODIED TOKENS <b>${fmt(t)}</b></div>
+         <div class="tok-note">⚡ INSTANT FIGHT <b>UNLOCKED</b> — every fight snaps to its result. Yours until reset.</div>`
+      : `<div class="tok-head">🩸 BLOODIED TOKENS <b>${fmt(t)} / ${fmt(need)}</b></div>
+         <div class="tokbar"><i style="width:${pct}%"></i></div>
+         <div class="tok-note">Earn 1 per fight, win or lose. Bank <b>${fmt(need)}</b> to unlock <b>⚡ INSTANT FIGHT</b> (until reset).</div>`;
+  }
+  const ab = $('#btn-duel-auto');
+  if (ab) {
+    const t = (state.duel && typeof state.duel.tokens === 'number') ? state.duel.tokens : 0;
+    const owned = !!(state.duel && state.duel.autoOwned);
+    ab.disabled = !!(owned || t < CONFIG.DUEL.TOKENS_FOR_AUTO);
+    ab.innerHTML = owned ? '⚡ INSTANT<br>OWNED' : `⚡ INSTANT<br>${fmt(CONFIG.DUEL.TOKENS_FOR_AUTO)} 🩸`;
+    ab.classList.toggle('active', !!owned);
+  }
+}
+/* CELEBRATION — a win lights the EDGE of the arena window (like the garden's
+   fgCelebrate): one soft rim pulse behind the fighters, never over the UI.
+   Headless-safe (stub classList no-ops). */
+function duelCelebrate() {
+  const st = $('#duel-stage');
+  if (!st || !st.classList) return;
+  st.classList.remove('celebrate');
+  void st.offsetWidth;
+  st.classList.add('celebrate');
+  clearTimeout(st._celebrateT);
+  st._celebrateT = setTimeout(() => { st.classList.remove('celebrate'); }, 1600);
+}
+/* THE RESULT PLATE (standard template: head row, LEFT, across from MAX BET).
+   2 lines: line 1 = WIN/LOST + amount · line 2 = "Loot: +N 🪙 · split across
+   K skills". Persistent like the other plates (opacity/visibility only). */
+function showDuelBanner(ctx, payout, winCoins) {
+  const b = $('#duel-banner');
+  if (!b) return;
+  const tierEl = $('#duelb-tier'), winEl = $('#duelb-win');
+  const parts = [];
+  if (winCoins > 0) parts.push('+' + fmt(winCoins) + ' 🪙');
+  if (winEl) {
+    winEl.className = 'fgb-win';
+    winEl.textContent = parts.length ? 'Loot: ' + parts.join('  ') + ' · split across ' + (ctx.group || []).length + ' skills' : '';
+  }
+  if (ctx.win) {
+    if (tierEl) { tierEl.className = 'fgb-tier win'; plateLine1(tierEl, 'WIN', ': +' + fmt(payout) + ' XP'); }
+  } else {
+    if (tierEl) { tierEl.className = 'fgb-tier lose'; plateLine1(tierEl, 'LOST', ': −' + fmt(ctx.stakeLost || 0) + ' XP'); }
+  }
+  b.classList.add('show');
+}
+
+/* ---------------- THE FIGHT (roll now → choreograph → settle) ---------------- */
+/* HP choreography: both bars drain with the tick progress (pure theatre —
+   the outcome was already rolled). Jitter keeps it alive; both fighters are
+   guaranteed to stand until the final tick. */
+function paintDuelHP(tick, total) {
+  const set = (el) => { if (el && el.style) el.style.width = Math.max(2, Math.min(100, el._hp || 100)) + '%'; };
+  const jitter = () => Math.round((Math.random() * 2 - 1) * 6);
+  const p = total > 0 ? tick / total : 0;
+  const you = $('#duel-you-hp'), bossEl = $('#duel-boss-hp');
+  if (you) you._hp = Math.max(2, Math.min(100, 100 * (1 - p) + jitter()));
+  if (bossEl) bossEl._hp = Math.max(2, Math.min(100, 100 * (1 - p) + jitter()));
+  set(you); set(bossEl);
+}
+/* One tick of the bout. Called by the rest-timer OR by a tap (speed-up).
+   When the last tick lands, the fight settles (finishDuelFight). */
+function stepDuelTick(ctx) {
+  if (duel.busyToken !== ctx.token || !duel.fighting || duel._finished) return;
+  const N = CONFIG.DUEL.FIGHT_TICKS;
+  if (--duel._tickLeft <= 0) {
+    paintDuelHP(N, N);
+    finishDuelFight(ctx.token, ctx);
+    return;
+  }
+  paintDuelHP(N - duel._tickLeft, N);
+  if (typeof audio !== 'undefined' && audio.tick) audio.tick();
+  duel._tickT = setTimeout(() => stepDuelTick(ctx), CONFIG.DUEL.TICK_MS);
+}
+/* TAP-TO-SPEED (1 tap = 1 tick advance). Taps can NEVER skip to the result
+   before the INSTANT FIGHT unlock — the bout always plays out. */
+function duelTapAdvance() {
+  if (!duel.fighting || duel._finished) return;
+  const ctx = duel._fight;
+  if (!ctx) return;
+  clearTimeout(duel._tickT);
+  stepDuelTick(ctx); // runs the tick NOW and re-arms the rest-timer (or settles)
+}
+/* THE FIGHT START — the ONLY place the outcome is decided. The roll happens
+   HERE (before any choreography), the stake is deducted per-skill (the
+   120-floor honoured: a maxed skill sheds nothing), and the actual stake
+   (what really left) is what the ×1.8 win pays off. */
+function startDuelFight() {
+  if (!state || duel.fighting) return false;
+  const boss = (state.duel && state.duel.boss) || 'combat';
+  const group = duelBossGroup(boss);
+  const pool = duelGroupXP(boss);
+  if (pool < 1) {
+    showToast('NOT ENOUGH XP', 'Train your skills first — the arena needs XP to stake.');
+    return false;
+  }
+  const bet = Math.max(1, Math.min(duel.bet || 1, duelCap(), pool));
+  // ROLL THE OUTCOME NOW (HOLY GROUND: buffs/blessings are not consulted)
+  const win = Math.random() < duelWinChance(boss);
+  // DEDUCT per skill (even split; the 120-floor absorbs what it absorbs)
+  const shares = splitDuelAmount(bet, group);
+  const perSkillLost = {};
+  let stakeLost = 0;
+  for (const sk of group) {
+    const lost = removeXP(sk, shares[sk] || 0);
+    if (lost > 0) { perSkillLost[sk] = lost; stakeLost += lost; }
+  }
+  if (stakeLost < 1) {
+    showToast('ALREADY GODLIKE', 'Every skill in this group is locked at 120 — the arena has nothing to take.');
+    return false;
+  }
+  statBump('duelGambled', stakeLost);
+  statBump('duelFights', 1);
+  const ctx = { boss, group, bet: stakeLost, perSkill: perSkillLost, stakeLost, win, token: ++duel.busyToken };
+  duel._fight = ctx;
+  duel.fighting = true;
+  duel._finished = false;
+  duel._tickLeft = CONFIG.DUEL.FIGHT_TICKS;
+  resetDuelStage();
+  renderDuel();
+  if (typeof renderGrid === 'function') renderGrid();
+  if (typeof audio !== 'undefined') audio.click();
+  // INSTANT FIGHT (500 bloodied tokens, until reset): snap straight to the
+  // already-rolled result — no choreography at all.
+  if (state.duel && state.duel.autoOwned) {
+    resolveDuelInstant(ctx);
+    return true;
+  }
+  paintDuelHP(0, CONFIG.DUEL.FIGHT_TICKS);
+  duel._tickT = setTimeout(() => stepDuelTick(ctx), CONFIG.DUEL.TICK_MS);
+  return true;
+}
+function resolveDuelInstant(ctx) {
+  finishDuelFight(ctx.token, ctx);
+}
+/* SETTLEMENT — the one and only pay-out. Win: ×1.8 the real stake, split
+   evenly across the group (addXP handles pet bonus + level-ups + pet drops,
+   exactly like every other game) + the standard coin grant (5% of the win,
+   wildarnas ×1.25, gated when every group skill is maxed). Loss: the XP
+   shield refunds its level-ramped share (any game, like slots + garden).
+   BLOODIED TOKENS +1 every fight, win or lose. */
+function finishDuelFight(token, ctx) {
+  if (duel.busyToken !== token) return;
+  duel._finished = true;
+  duel.fighting = false;
+  duel._fight = null;
+  clearTimeout(duel._tickT);
+  const group = ctx.group || [];
+  let payout = 0, winCoins = 0;
+  if (ctx.win) {
+    payout = duelPay(ctx.stakeLost);
+    const shares = splitDuelAmount(payout, group);
+    let paid = 0;
+    for (const sk of group) {
+      const amt = shares[sk] || 0;
+      if (amt > 0) { addXP(sk, amt); paid += amt; }
+    }
+    if (paid > 0 && group.some(sk => !skillIsMaxed(sk))) {
+      winCoins = Math.max(1, Math.round(paid * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
+      addCoins(winCoins);
+    }
+    statBump('duelWins', 1);
+    statMax('duelBest', payout);
+    if (typeof fxEnabled === 'function' && fxEnabled()) { duelCelebrate(); confetti(60); }
+    if (typeof audio !== 'undefined') audio.big();
+    if (typeof vibrate === 'function') vibrate([25, 25, 60]);
+  } else {
+    if (typeof audio !== 'undefined') audio.lose();
+    if (typeof vibrate === 'function') vibrate(30);
+    // XP SHIELD (any game, like the slots + garden): a lost stake costs only the
+    // level-ramped fraction. Bounded per-skill by what actually left (perSkill),
+    // direct XP addition (not addXP) so the dip can't re-trigger level-ups.
+    const keep = 1 - shieldLostFraction();
+    if (keep > 0 && ctx.perSkill) {
+      for (const sk of Object.keys(ctx.perSkill)) {
+        const lost = ctx.perSkill[sk] || 0;
+        if (lost > 0 && state.skills[sk]) {
+          const back = Math.max(1, Math.round(lost * keep));
+          state.skills[sk].xp = Math.min(CONFIG.MAX_XP, Math.max(0, state.skills[sk].xp + back));
+        }
+      }
+      scheduleSave();
+    }
+  }
+  // BLOODIED TOKENS — 1 per fight, win or lose (the arena keeps score)
+  if (state.duel && typeof state.duel.tokens === 'number') {
+    state.duel.tokens = Math.min(100000000, state.duel.tokens + 1);
+  }
+  if (typeof checkAchievements === 'function') checkAchievements();
+  showDuelBanner(ctx, payout, winCoins);
+  renderDuel();
+  if (typeof renderGrid === 'function') renderGrid();
+  scheduleSave();
+}
+/* IN-FLIGHT REFUND (the template's "leaving mid-round" rule, arena edition):
+   a fight STILL RUNNING when the player leaves the tab — any way of leaving
+   (nav, bar game-name tap, replay routing — they all funnel through setTab) —
+   never settled, so the stake goes back IN FULL (per-skill, bounded by what
+   actually left and by the 200M cap; direct addition, never addXP). The
+   shield does NOT apply to an unresolved fight (it only softens a RESOLVED
+   loss). doReset() independently kills the engine via its own guard. */
+function refundDuelInflight() {
+  if (!state || typeof duel === 'undefined') return false;
+  if (!duel.fighting || duel._finished) return false;
+  const ctx = duel._fight;
+  duel.busyToken++;                 // invalidate every pending tick timeout
+  clearTimeout(duel._tickT);
+  duel._fight = null;
+  duel.fighting = false;
+  duel._finished = true;
+  let back = 0;
+  if (ctx && ctx.perSkill) {
+    for (const sk of Object.keys(ctx.perSkill)) {
+      const lost = ctx.perSkill[sk] || 0;
+      if (lost > 0 && state.skills[sk]) {
+        const r = Math.min(lost, Math.max(0, CONFIG.MAX_XP - state.skills[sk].xp));
+        if (r > 0) { state.skills[sk].xp += r; back += r; }
+      }
+    }
+  }
+  if (back > 0) {
+    scheduleSave();
+    if (typeof showToast === 'function') showToast('FIGHT ABANDONED', 'The boss lets you go — your full stake is back.');
+  }
+  if (typeof renderGrid === 'function') renderGrid();
+  if (typeof renderDuel === 'function') renderDuel();
+  return back > 0;
+}
+/* INSTANT FIGHT — the 500-token one-time unlock (until reset). Spends the
+   tokens, flips the flag; from then on every fight snaps to its rolled
+   result the moment it starts. */
+function buyDuelAuto() {
+  if (!state || !state.duel) return false;
+  if (state.duel.autoOwned) return true;
+  if (state.duel.tokens < CONFIG.DUEL.TOKENS_FOR_AUTO) {
+    showToast('NOT YET', `Bank ${fmt(CONFIG.DUEL.TOKENS_FOR_AUTO)} BLOODIED TOKENS to unlock INSTANT FIGHT.`);
+    return false;
+  }
+  state.duel.tokens -= CONFIG.DUEL.TOKENS_FOR_AUTO;
+  state.duel.autoOwned = true;
+  if (typeof audio !== 'undefined') audio.big();
+  if (typeof fxEnabled === 'function' && fxEnabled()) confetti(80);
+  if (typeof vibrate === 'function') vibrate([40, 40, 100]);
+  showToast('⚡ INSTANT FIGHT UNLOCKED', `${fmt(CONFIG.DUEL.TOKENS_FOR_AUTO)} bloodied tokens spent. Fights now snap to their result — until reset.`);
+  scheduleSave();
+  renderDuel();
+  return true;
+}
+
 function selectFlowerGame(id) {
   if (flowers.phase === 'busy') { showToast('ONE MOMENT', 'Let the garden finish blooming.'); return; }
   flowers.game = id;
@@ -7161,7 +8025,7 @@ function showFlowerBanner(res, bet, why, rainCoins, winCoins) {
   const payout = flowerPay(bet, res.mult || 0);
   /* STANDARD 2-LINE PLATE (identical model to the slots plate):
        line 1 = label + amount   ("WIN — +12 XP" / "LOST — −12 XP" /
-                                 "🌑 BLACK FLOWER — JACKPOT — +5,000 XP")
+                                 "WIN — +5,000 XP" in purple when the black flower blooms)
        line 2 = "Loot: <resources> <coins>" (hidden when empty).
      `why` is still accepted for signature stability but no longer rendered. */
   const tierEl = $('#fgb-tier'), winEl = $('#fgb-win');
@@ -7175,8 +8039,11 @@ function showFlowerBanner(res, bet, why, rainCoins, winCoins) {
   }
   // LINE 1 — "<LABEL> — <AMOUNT>"
   if (res.black) {
+    // #34 — the black flower reads EXACTLY like any other win ("WIN — +5,000 XP"),
+    // only the color is purple. No emoji, no "black flower" text — it stays the
+    // easter egg it is (the blooms on the stage are the tell).
     tierEl.className = 'fgb-tier black';
-    plateLine1(tierEl, '🌑 BLACK FLOWER — JACKPOT', ': +' + fmt(payout) + ' XP');
+    plateLine1(tierEl, 'WIN', ': +' + fmt(payout) + ' XP');
   } else if ((res.mult || 0) > 0) {
     tierEl.className = 'fgb-tier win';
     plateLine1(tierEl, 'WIN', ': +' + fmt(payout) + ' XP');
@@ -7311,7 +8178,7 @@ function renderFlowers() {
         `<div class="fg-pick-label">YOUR 5 vs THE HOUSE'S 5 — BEST COLOUR HAND WINS</div>
          <details class="fg-hands"><summary>🌸 COLOUR HAND RANKINGS (what beats what)</summary>
            <ol>${hands.map(n => `<li>${n}</li>`).join('')}</ol>
-           <div class="fg-hands-note">No numbers, no suits — just the colours that bloom. Ties break on the stronger colour: PURPLE &gt; TEAL &gt; BLUE &gt; YELLOW &gt; ORANGE &gt; RED.</div>
+           <div class="fg-hands-note">No numbers, no suits — just the colours that bloom. The higher hand wins; if you both have the SAME hand (e.g. both a pair), it's a PUSH and your stake comes back.</div>
          </details>
          <div class="fg-pay-note">Beat the house = <b>×${CONFIG.FLOWER.G3_WIN}</b> · tie = your stake back (a push)</div>`;
     }
@@ -7504,12 +8371,46 @@ function flowerPlayG2(token, bet, ctx) {
       if (slots[i]) slots[i].innerHTML = flowerSVG(c.hex, 64);
       audio.bloom();
       if (i === last) {
-        paintRoundFinal(ctx); // verdict chips under every slot (the settle step is shared)
-        const out = computeFlowerOutcome(ctx);
-        finishFlower(out.res, token, bet, out.why, 'g2', ctx);
+        // A beat of suspense: all three colours sit on the table BEFORE the verdict
+        // lands (the result used to fire in the same frame as the 3rd bloom).
+        // Abort-safe: a SKIP / abandon / game-switch during the beat settles the
+        // round on its own (token bump) and this late call becomes a no-op.
+        const settle = () => {
+          paintRoundFinal(ctx); // verdict chips under every slot (the settle step is shared)
+          const out = computeFlowerOutcome(ctx);
+          finishFlower(out.res, token, bet, out.why, 'g2', ctx);
+        };
+        if (s === 1) setTimeout(() => {
+          if (flowers.busyToken !== token || flowers._finished) return;
+          settle();
+        }, 420); // low-detail keeps the snappy instant settle
+        else settle();
       }
     }, Math.round((860 + i * 720) * s));
   }
+}
+/* G3 REVEAL — sort a hand by bloom value (PURPLE first, RED last) so same-colour
+   flowers sit TOGETHER. JS sort is stable, so equal colours keep their order. This
+   is a purely visual re-order: the outcome only ever depends on the hand's
+   CATEGORY (a multiset of colours), never on the order they bloom in. */
+function g3Sorted(cards) {
+  return (cards || []).slice().sort((a, b) =>
+    (CONFIG.FLOWER.COLOR_VALUE[b] || 0) - (CONFIG.FLOWER.COLOR_VALUE[a] || 0));
+}
+/* Fast "shuffle into place": re-render BOTH hands in grouped order with a quick
+   flip. The CSS animation (.fg-shuffle) plays once per element. */
+function g3GroupSlots(youEls, houseEls, youSorted, houseSorted) {
+  const paint = (els, sorted) => {
+    sorted.forEach((c, i) => {
+      if (!els[i]) return;
+      els[i].innerHTML = pokerFace(c, 58);
+      els[i].classList.remove('fg-shuffle');
+      void els[i].offsetWidth; // force reflow so the animation re-triggers
+      els[i].classList.add('fg-shuffle');
+    });
+  };
+  paint(youEls, youSorted);
+  paint(houseEls, houseSorted);
 }
 function flowerPlayG3(token, bet, ctx) {
   // Player's 5 (rolled at plant) + the house's 5 (rolled at plant, never black).
@@ -7535,7 +8436,9 @@ function flowerPlayG3(token, bet, ctx) {
       audio.bloom();
     }, T0 + i * PSTEP);
   }
-  if (lastP < 0) { // no black — the house lays down its 5, then the hand is judged
+  if (lastP < 0) { // no black — the house lays down its 5, the hands shuffle into place, then the hand is judged
+    const youSorted = g3Sorted(ctx.player.cards);
+    const houseSorted = g3Sorted(ctx.house);
     for (let i = 0; i < 5; i++) {
       setTimeout(() => {
         if (flowers.busyToken !== token || flowers._finished) return;
@@ -7543,11 +8446,19 @@ function flowerPlayG3(token, bet, ctx) {
         audio.sprout();
       }, T0 + 5 * PSTEP + Math.round(260 * s) + i * HSTEP);
     }
+    // SHUFFLE INTO PLACE: a fast flip groups same-colour flowers together in BOTH
+    // hands — the player sees each hand "settle" before the result lands.
+    setTimeout(() => {
+      if (flowers.busyToken !== token || flowers._finished) return;
+      g3GroupSlots(you, house, youSorted, houseSorted);
+    }, T0 + 5 * PSTEP + Math.round(260 * s) + 5 * HSTEP + Math.round(120 * s));
+    // SETTLE after the shuffle-into-place has had time to play (the flip is ~340ms
+    // at full detail; the extra 240ms keeps a comfortable beat before the result).
     setTimeout(() => {
       if (flowers.busyToken !== token || flowers._finished) return;
       const out = computeFlowerOutcome(ctx);
       finishFlower(out.res, token, bet, out.why, 'g3', ctx);
-    }, T0 + 5 * PSTEP + Math.round(260 * s) + 5 * HSTEP + Math.round(240 * s));
+    }, T0 + 5 * PSTEP + Math.round(260 * s) + 5 * HSTEP + Math.round(120 * s) + Math.round(560 * s));
   }
 }
 /* ---------------- SKIP / GARDEN FAST — settle the ALREADY-ROLLED round instantly ---------------- */
@@ -7611,8 +8522,10 @@ function paintRoundFinal(ctx) {
     const b = you[ctx.player.blackAt];
     if (b) { b.classList.add('sprout', 'blackflower'); b.innerHTML = flowerSVG(BLACK, 58); }
   } else {
-    ctx.player.cards.forEach((c, i) => { if (you[i]) { you[i].classList.add('sprout'); you[i].innerHTML = pokerFace(c, 58); } });
-    ctx.house.forEach((c, i) => { if (house[i]) { house[i].classList.remove('seed'); house[i].classList.add('sprout'); house[i].innerHTML = pokerFace(c, 58); } });
+    // SKIP / GARDEN FAST — the hands land ALREADY GROUPED (same-colour flowers
+    // together), no shuffle animation: tapping to complete just places the cards.
+    g3Sorted(ctx.player.cards).forEach((c, i) => { if (you[i]) { you[i].classList.add('sprout'); you[i].innerHTML = pokerFace(c, 58); } });
+    g3Sorted(ctx.house).forEach((c, i) => { if (house[i]) { house[i].classList.remove('seed'); house[i].classList.add('sprout'); house[i].innerHTML = pokerFace(c, 58); } });
   }
 }
 /* The settled result of a rolled round: the payout object + the banner line. Pure
@@ -7711,6 +8624,9 @@ function finishFlower(res, token, bet, why, game, ctx) {
   if (flowers.busyToken !== token) return;
   flowers._finished = true;
   const skill = state.selectedSkill;
+  // #17 — which garden game settled ('g1' | 'g2' | 'g3'); used only to route the
+  // per-game W/L bump below. A non-matching value (defensive) just skips the bump.
+  const gN = /g([123])$/.exec(String(game || ''));
   const payout = flowerPay(bet, res.mult || 0);
   if (payout > 0) addXP(skill, payout);
   // GARDEN RAIN (well) — a garden WIN also spills a portion of the STAKE back as coins.
@@ -7746,13 +8662,17 @@ function finishFlower(res, token, bet, why, game, ctx) {
     showToast('🌑 BLACK FLOWER — JACKPOT', `+${fmt(payout)} XP · 5× the bet`);
   } else if ((res.mult || 0) > 0) {
     statBump('flowerWins');
-    // WIN LIGHT — the green celebration is now a subtle edge-glow on the game
-    // window itself (behind the plants, edges only), not a full-screen flash.
-    if (fxEnabled()) { fgCelebrate(); confetti(60); }
+    if (gN) statBump('flowerWinsG' + gN[1]); // #17 per-game win (black-flower jackpot above counts neither — see freshState)
+    // WIN LIGHT — the green celebration is a subtle edge-glow on the game
+    // window itself (behind the plants, edges only). NO confetti on ordinary
+    // wins (user: "confetti doesn't drop every single win") — confetti is
+    // reserved for the BLACK FLOWER jackpot above (confetti(140)).
+    if (fxEnabled()) { fgCelebrate(); }
     audio.flowerWin();
     vibrate([25, 25, 60]);
   } else {
     statBump('flowerLosses');
+    if (gN) statBump('flowerLossesG' + gN[1]); // #17 per-game loss
     audio.lose();
     vibrate(30);
     // XP SHIELD (any game, like the slots): a lost stake costs only the level-ramped
@@ -8119,7 +9039,7 @@ async function spin() {
   const machine = activeMachine();
   const el = $('#machine');
   el.classList.add('spinning');
-  el.style.setProperty('--accent', machine.accent); // machine theme carries the spin
+  el.style.setProperty('--accent', machineAccentFor(machine)); // machine theme carries the spin (#16) divine skin wins
   renderSlots();
   $('#result-banner').classList.remove('show'); // reserved slot stays put; only the content hides
   hideWinLine();
@@ -8208,7 +9128,8 @@ async function spin() {
     const net = gross - staked;
     applyNetXP(sk, net);
     const lootId = slotLootDrop(sk, levelFromXP(state.skills[sk].xp));
-    if (lootId) addItem(lootId, slotLootQty(sk, lootId, staked, true));
+    const lootN = lootId ? slotLootQty(sk, lootId, staked, true) : 0; // the EXACT quantity added — the banner prints the same number
+    if (lootId) addItem(lootId, lootN);
     // maxed (120) skill: NO coins (XP + loot only) — it can't be used as a coin farm
     const maxedWin = skillIsMaxed(sk);
     const winCoins = maxedWin ? 0 : Math.max(0, Math.round(Math.max(0, net) * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
@@ -8288,7 +9209,8 @@ async function spin() {
     applyNetXP(sk, netApplied); // adds if >= 0, removes (120-floored) if < 0
     if (potPay > 0) addXP(sk, potPay);
     const lootId = slotLootDrop(sk, levelFromXP(state.skills[sk].xp));
-    if (lootId) addItem(lootId, slotLootQty(sk, lootId, staked, false));
+    const lootN = lootId ? slotLootQty(sk, lootId, staked, false) : 0; // the EXACT quantity added — the banner prints the same number
+    if (lootId) addItem(lootId, lootN);
     // maxed (120) skill: NO coins (XP + loot only) — it can't be used as a coin farm
     const maxedWin = skillIsMaxed(sk);
     const winCoins = maxedWin ? 0 : Math.max(0, Math.round(Math.max(0, net + potPay) * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
@@ -8719,6 +9641,29 @@ function buildChains() {
   out.sort((a, b) => (b.holdsFinal - a.holdsFinal) || (b.heldCount - a.heldCount) || ITEMS[a.final].name.localeCompare(ITEMS[b.final].name));
   return out;
 }
+/* #52 — JUMP-TO-METHOD now needs a SECOND TAP to confirm. A single tap just ARMS
+   the stage (a highlight + a "tap again to jump" toast); a second tap within 3 s
+   commits the jump. Tapping a different stage, or letting the 3 s lapse, re-arms
+   / disarms it. This stops an accidental tab-leave from a stray tap on the pack.
+   State is keyed by ITEM ID (not the DOM node), so a background re-render that
+   rebuilds the list simply re-paints the armed highlight via paintChainArm(). */
+let chainJumpArm = { id: null, expires: 0, timer: null };
+function paintChainArm() {
+  const list = $('#inv-chains');
+  if (!list) return;
+  list.querySelectorAll('[data-chain-jump]').forEach(st => {
+    const armed = chainJumpArm.id === st.dataset.chainJump;
+    st.classList.toggle('chain-armed', armed);
+    const j = st.querySelector('.cs-jump');
+    if (j) j.textContent = armed ? '⚡⚡' : '⚡';
+  });
+}
+function disarmChainJump() {
+  if (chainJumpArm.timer) { clearTimeout(chainJumpArm.timer); chainJumpArm.timer = null; }
+  const was = chainJumpArm.id;
+  chainJumpArm = { id: null, expires: 0, timer: null };
+  if (was) paintChainArm();
+}
 function renderChains() {
   const list = $('#inv-chains'), badge = $('#chains-count');
   if (!list) return;
@@ -8750,10 +9695,27 @@ function renderChains() {
       e.stopPropagation();
       const id = st.dataset.chainJump;
       if (!id) return;
+      const now = Date.now();
+      // SECOND tap within the 3-s window → commit the jump.
+      if (chainJumpArm.id === id && now < chainJumpArm.expires) {
+        disarmChainJump();
+        jumpToSource(id);
+        return;
+      }
+      // FIRST tap → arm it (highlight + toast), don't jump yet.
       audio.click();
-      jumpToSource(id);
+      if (chainJumpArm.timer) clearTimeout(chainJumpArm.timer);
+      chainJumpArm = { id, expires: now + 3000, timer: null };
+      paintChainArm();
+      const prods = (typeof findProducers === 'function') ? findProducers(id) : [];
+      const t = prods[0];
+      showToast('TAP AGAIN TO JUMP',
+        t ? `→ ${SKILL_META[t.skill].name.toUpperCase()} · ${t.method.name.toUpperCase()}`
+          : '→ the training method that makes this item');
+      chainJumpArm.timer = setTimeout(disarmChainJump, 3000);
     });
   });
+  paintChainArm(); // re-apply any armed highlight after a rebuild
 }
 
 /* One pack row (raw or finished) — shared by the raw dropdown and the finished list. */
@@ -8779,6 +9741,7 @@ function invRow(id) {
   return row;
 }
 let invRawOpen = false; // RAW INGREDIENTS dropdown state (closed by default; survives re-renders)
+let invFinOpen = false; // FINISHED GOODS dropdown state (closed by default; survives re-renders) — #53
 function renderInv() {
   const box = $('#inv-groups');
   box.innerHTML = '';
@@ -8814,11 +9777,30 @@ function renderInv() {
   // ---- FINISHED GOODS — always visible (the end of each recipe chain) ----
   if (finalRows.length) {
     anyAtAll = true;
-    const head = document.createElement('div');
-    head.className = 'inv-group-head';
-    head.textContent = 'FINISHED GOODS';
-    box.appendChild(head);
-    for (const id of finalRows) box.appendChild(invRow(id));
+    // #53 — finished goods now wrap in a drop-down, the same as RAW INGREDIENTS,
+    // so the pack stays uncluttered either way. Closed by default, matching raw.
+    const toggle = document.createElement('button');
+    toggle.className = 'chains-btn raw-toggle';
+    toggle.type = 'button';
+    toggle.id = 'fin-toggle';
+    toggle.setAttribute('aria-expanded', invFinOpen ? 'true' : 'false');
+    const finTotal = finalRows.reduce((a, id) => a + invCount(id), 0);
+    toggle.innerHTML = `📦 FINISHED GOODS<span class="chains-count"> (${fmt(finTotal)})</span><span class="chains-caret">${invFinOpen ? '▴' : '▾'}</span>`;
+    toggle.addEventListener('click', () => {
+      invFinOpen = !invFinOpen;
+      const list = $('#inv-fin');
+      if (list) list.classList.toggle('hidden', !invFinOpen);
+      toggle.setAttribute('aria-expanded', invFinOpen ? 'true' : 'false');
+      const caret = toggle.querySelector('.chains-caret');
+      if (caret) caret.textContent = invFinOpen ? '▴' : '▾';
+      audio.click();
+    });
+    box.appendChild(toggle);
+    const list = document.createElement('div');
+    list.className = 'chains-list' + (invFinOpen ? '' : ' hidden');
+    list.id = 'inv-fin';
+    for (const id of finalRows) list.appendChild(invRow(id));
+    box.appendChild(list);
   }
   if (!anyAtAll) {
     box.innerHTML = '<div class="inv-empty">Your pack is empty.<br>Win raw ingredients on the <b>Slots</b>, or train on <b>Train</b> to produce your first materials.</div>';
@@ -8949,10 +9931,12 @@ function renderShop() {
     const inCooldown = isAddTime && Date.now() < cdUntil;
     const cdLeft = inCooldown ? cdUntil - Date.now() : 0;
     const lvlTag = (maxLvl > 1) ? `<span class="bc-lvl ${active ? 'on' : ''}" title="Level ${curLvl || 0} of ${maxLvl}">${curLvl ? `L${curLvl}` : '—'}/${maxLvl}</span>` : '';
+    /* #39/#50 — compact labels so BOTH buy buttons hold the same footprint
+       (the 🪙 icon never wraps to a second line): */
     const btnLabel = atCap ? 'MAXED'
-      : inCooldown ? `⏳ TOP-UP IN ${fmtDur(cdLeft)}`
+      : inCooldown ? `⏳ ${fmtDur(cdLeft)}`
       : isAddTime ? `⏰ ADD TIME · ${fmt(price)} 🪙`
-      : active ? `⬆ LEVEL UP → L${nextLvl} · ${fmt(price)} 🪙`
+      : active ? `⬆ L${nextLvl} · ${fmt(price)} 🪙`
       : `BUY · L1 · ${fmt(price)} 🪙`;
     // BUY MAX quote (current level + remaining time → max level + max time).
     // The price shown is the EXACT total of the sequential path — never a range.
@@ -9074,11 +10058,14 @@ function renderShop() {
     }
     const afford = (state.coins || 0) >= u.price;
     const fastOwnedToggle = (isFast && owned);
+    /* #40 — the toggle names the GAME it drives: AUTO FAST = SLOTS, GARDEN FAST =
+       the FLOWER GARDEN. Each card says where its switch reaches. */
+    const fastGame = (u.id === 'autofast') ? 'SLOTS' : 'GARDEN';
     const upgBtn = fastOwnedToggle
-      ? `<button class="bc-buy ${fastOn ? 'af-on' : 'af-off'}" data-fast-toggle="${u.id}">⏩ ${fastOn ? 'ON' : 'OFF'} · TOGGLE</button>`
+      ? `<button class="bc-buy ${fastOn ? 'af-on' : 'af-off'}" data-fast-toggle="${u.id}">⏩ ${fastGame} · ${fastOn ? 'ON' : 'OFF'}</button>`
       : `<button class="bc-buy" data-upg="${u.id}" ${btnDisabled ? 'disabled' : ''}>${owned ? '✓ OWNED' : `BUY · ${fmt(u.price)} 🪙`}</button>`;
     const upgStatus = fastOwnedToggle
-      ? ((u.id === 'autofast') ? (fastOn ? 'fast spins on' : 'full reels on') : (fastOn ? 'fast blooms on' : 'full blooms on'))
+      ? ((u.id === 'autofast') ? (fastOn ? 'SLOTS · fast spins on' : 'SLOTS · full reels on') : (fastOn ? 'GARDEN · fast blooms on' : 'GARDEN · full blooms on'))
       : (owned ? 'yours until reset' : (afford ? 'Ready' : `Need ${fmt(u.price - (state.coins || 0))} more 🪙`));
     const card = document.createElement('div');
     card.className = 'boost-card upgrade rarity-' + u.rarity + (owned ? ' maxed' : '');
@@ -9147,7 +10134,7 @@ function renderShop() {
         <div class="bc-top">
           <span class="bc-icon">🪣</span>
           <span class="bc-name">THE WISHING WELL</span>
-          <span class="bc-dur upgrade-tag">COIN SINK · THE BIG OFFER</span>
+          <span class="bc-dur upgrade-tag">COIN SINK</span>
         </div>
         <div class="bc-desc">Toss coins into the well — a coin arcs over the moonlit water, the well answers with a ripple — and a wish rises out of the deep. The gods' attention rises as you offer more — and the exact odds are a secret only the gods keep. Every offering feeds the <b>GODS' FAVOR</b> counter — sink <b>104M</b> coins into the well and buy your way one step closer to <b>godhood</b>. Wishes cost coins only — never XP.</div>
         <div class="well-favor">
@@ -9288,7 +10275,9 @@ function renderShop() {
       renderOdds();
     }
     setCost(1000);
-    list.appendChild(shopGroup('wishingwell', '🪣', 'Wishing Well · the big offer', favorFull ? '✨ ONE STEP CLOSER' : fmt(favorCoins) + ' / ' + fmt(W.FAVOR_TARGET) + ' favor', wb));
+    // #30 — the nameplate reads "<invested> / 104M favor" (short — the full 104,273,167
+    // was pushing the show/hide button off the plate). #51 — "the big offer" is gone.
+    list.appendChild(shopGroup('wishingwell', '🪣', 'Wishing Well', favorFull ? '✨ ONE STEP CLOSER' : fmt(favorCoins) + ' / ' + Math.round(W.FAVOR_TARGET / 1000000) + 'M favor', wb));
   }
 }
 /* Live countdowns for active boosts (1s cadence; only touches the DOM on the Shop tab) */
@@ -9491,12 +10480,35 @@ function renderHelp() {
         <div class="hb-bands">
           <div class="hb-band"><span class="hb-band-r">🎯 50/50</span><span class="hb-band-m">Call RED or BLUE before one bloom grows — correct pays ×${F.G1_PAYOUT}, a miss loses the stake</span></div>
           <div class="hb-band"><span class="hb-band-r">🎲 ODDS OR EVENS</span><span class="hb-band-m">Call the HOT/COLD side of 3 blooms — 2/3 pays ×${F.G2_BASE}, 3/3 pays ×${F.G2_PERFECT_HC}, and each EXACT colour match compounds ×${F.G2_EXACT_MULT}</span></div>
-          <div class="hb-band"><span class="hb-band-r">🃏 FLOWER POKER</span><span class="hb-band-m">Your 5 flowers vs the house's 5 — COLOUR poker: best hand pays ×${F.G3_WIN}, a tie pushes your stake back. Ties break on the stronger colour (PURPLE is the highest bloom)</span></div>
-          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Your zone caps the garden bet — Red Bridge 5K · Draynar 50K · Faladar 250K · Varrook 1M · Wildarnas 5M. Higher zones = higher caps. MAX BET upgrades and lifetime zone locks lift the cap further; the seed pack upgrades with your zone (Common → Fine → Mithril → Gilded → Mythic).</span></div>
+          <div class="hb-band"><span class="hb-band-r">🃏 FLOWER POKER</span><span class="hb-band-m">Your 5 flowers vs the house's 5 — COLOUR poker: the higher hand pays ×${F.G3_WIN}; if you both have the SAME hand it's a PUSH and your stake comes back. After the bloom, your hand shuffles into place so same-colour flowers sit together</span></div>
+          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Your zone caps the garden bet — Red Bridge 5K · Draynar 10K · Faladar 15K · Varrook 25K · Wildarnas 50K. Higher zones = higher caps. MAX BET upgrades and lifetime zone locks lift the cap further; the seed pack upgrades with your zone (Common → Fine → Mithril → Gilded → Mythic).</span></div>
         </div>
         <div class="hb-legend">🛒 Three shop boosts bend the garden (Shop → FLOWER GARDEN BOOSTS): 🌷 BLOOM BONUS — every win +10%→+50% · 🌑 DARK PETAL — the garden's hidden secret blooms a little more often (each level nudges it) · 🧭 TRUE CALL — 50/50 tips +1→+5 pts toward you · all level to L5, time stacks to 1h</div>
       </div>`;
     box.appendChild(fg);
+  }
+  // DUEL ARENA — the third table (GAMES tab). Compact card: the 3 bosses,
+  // the power rule, the holy-ground rule and the bloodied-token economy.
+  {
+    const D = CONFIG.DUEL;
+    const da = document.createElement('div');
+    da.className = 'help-bless';
+    da.innerHTML = `
+      <div class="hb-head">⚔️ DUEL ARENA <span class="hb-tag">GAMES TAB · 3 BOSSES</span></div>
+      <div class="hb-body">
+        <p>The arena is <b>HOLY GROUND</b>: no shop buffs, no blessings, no Wishing Well wishes — their timers keep counting down, but none of it tips a fight. What you bring is <b>TRAINING</b> — your skills, your items, your pets and capes.</p>
+        <div class="hb-bands">
+          <div class="hb-band"><span class="hb-band-r">👹 WARLORD</span><span class="hb-band-m">Fights with your COMBAT group — Attack, Strength, Defence, Hitpoints, Ranged, Prayer, Magic, Slayer</span></div>
+          <div class="hb-band"><span class="hb-band-r">🗿 TITAN</span><span class="hb-band-m">Fights with your GATHERING group — Mining, Fishing, Woodcutting, Farming, Hunter, Agility, Thieving</span></div>
+          <div class="hb-band"><span class="hb-band-r">🐲 FORGEMASTER</span><span class="hb-band-m">Fights with your PROCESSING group — Smithing, Cooking, Firemaking, Herblore, Fletching, Crafting, Construction, Runecraft</span></div>
+          <div class="hb-band"><span class="hb-band-r">💪 POWER</span><span class="hb-band-m">Your group's skill LEVELS + their pack items (weighted by tier) + group PETS (heavy) + group CAPES (heaviest). POWER drives the win chance: it starts near ${Math.round(D.WIN_MIN * 100)}% and climbs toward ${Math.round(D.WIN_MAX * 100)}% as you grow. The boss keeps the edge until you earn past 50%</span></div>
+          <div class="hb-band"><span class="hb-band-r">🎯 THE FIGHT</span><span class="hb-band-m">Stake an XP pool across the whole group (your ZONE caps it — Red Bridge ${fmt(D.ZONE_CAPS.redbridge)} · Wildarnas ${fmt(D.ZONE_CAPS.wildarnas)}). A win pays ×${D.PAYOUT}, split EVENLY across the group. A loss loses the stake (the XP shield still softens it). The bout plays over ${D.FIGHT_TICKS} ticks — taps speed it, nothing skips it… yet</span></div>
+          <div class="hb-band"><span class="hb-band-r">🩸 BLOODIED TOKENS</span><span class="hb-band-m">1 per fight, win or lose (until reset). Bank ${fmt(D.TOKENS_FOR_AUTO)} to unlock ⚡ INSTANT FIGHT — fights snap straight to their result, forever (until reset)</span></div>
+          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Higher zones arm the bosses (watch their gear) and raise the stake cap. MAX BET upgrades and lifetime zone locks lift the cap further</span></div>
+        </div>
+        <div class="hb-legend">🛡 The arena pays XP + coins only — no pack loot comes out of it, so the items you trained for stay exactly where you left them. Train more. Come back stronger.</div>
+      </div>`;
+    box.appendChild(da);
   }
   // WISHING WELL — the Shop's coin-sinker crate (the big offer). The player
   // understands the mood bands + favor before spending a coin. Structured like
@@ -9510,7 +10522,7 @@ function renderHelp() {
     const wc = document.createElement('div');
     wc.className = 'help-well';
     wc.innerHTML = `
-      <div class="hb-head">🪣 WISHING WELL <span class="hb-tag">SHOP TAB · THE BIG OFFER</span></div>
+      <div class="hb-head">🪣 WISHING WELL <span class="hb-tag">SHOP TAB</span></div>
       <div class="hb-body">
         <p>A <b>coin sink</b>: toss <b>${wellShort(W.MIN_COST)} – ${wellShort(W.MAX_COST)}</b> coins into the well — the coin arcs over the water, the well answers — and a wish rises out of the deep. The odds are <b>hidden — the gods keep them</b>. What you can see is their attention:</p>
         <div class="hb-bands">
@@ -9530,7 +10542,12 @@ function renderHelp() {
   }
 }
 
-/* ---------------- HELP : YOUR RECORD (lifetime stats) ---------------- */
+/* ---------------- HELP : YOUR RECORD (lifetime stats, GROUPED PER GAME) ----------------
+   Each game family lives in its own OPENABLE window (the same dropdown look as the
+   paytable cards): SLOTS · FLOWER GARDEN · DUEL ARENA · TRAINING · WELLS. All start
+   tucked away (the help tab stays compact); tap the header to open one. The
+   JACKPOTS LANDED lifetime strip lives INSIDE the SLOTS window (no per-machine
+   breakdown — just the four tiers landed, lifetime). */
 function renderHelpStats() {
   const box = $('#help-stats');
   if (!box || !state) return;
@@ -9538,26 +10555,9 @@ function renderHelpStats() {
   const spins = s.spins || 0;
   const wins = s.wins || 0;
   const wr = spins ? Math.round((wins / spins) * 100) : 0;
-  const cells = [
-    ['SPINS', fmt(spins)],
-    ['WIN RATE', spins ? wr + '%' : '—'],
-    ['BIGGEST WIN', spins && (s.biggestWin || 0) > 0 ? '+' + fmt(s.biggestWin) + ' XP' : '—'],
-    ['BIGGEST LOSS', (s.biggestLoss || 0) > 0 ? '−' + fmt(s.biggestLoss) + ' XP' : '—'],
-    ['ACTIONS TRAINED', fmt(s.actionsTrained || 0)],
-    ['COINS EARNED', fmt(s.coinsEarned || 0) + ' 🪙'],
-    ['WELL OPENED', fmt(s.wellOpened || 0)],
-    ['COINS SUNK INTO THE WELL', fmt(s.wellSunk || 0) + ' 🪙'],
-    ['BEST WISH', (s.wellBest || 0) > 0 ? '≈ ' + fmt(s.wellBest) + ' worth' : '—'],
-    ['EPIC WISHES', fmt(s.wellEpic || 0)],
-    ['LEGENDARY WISHES', fmt(s.wellLegendary || 0)],
-    ['DOUBLE UPS', fmt(s.gambles || 0) + (s.gambles ? ` · ${Math.round(((s.gambleWins || 0) / s.gambles) * 100)}% heads` : '—')],
-    ['TOTAL LEVEL', fmt(totalLevels())],
-  ];
   // LIFETIME JACKPOTS LANDED — per-tier counts, single source of truth = JACKPOT_TIERS.
   // Just the four tier cards (icon / name / lifetime count) — no total count and no
-  // empty-state message. The cards span the full width of the record grid (the
-  // .help-stats box is a 2-col grid, so .hs-jk-head/.hs-jk-grid are set to span both
-  // columns — see styles.css) instead of being dropped into a single left column.
+  // empty-state message. The cards span the full width of the grid they sit in.
   const jk = (s.jackpots && typeof s.jackpots === 'object') ? s.jackpots : {};
   const jkRows = (JACKPOT_TIERS || []).map(t => {
     const c = jk[t.name] | 0;
@@ -9567,9 +10567,80 @@ function renderHelpStats() {
       `<span class="hs-jk-val">${fmt(c)}</span>` +
       `</div>`;
   }).join('');
-  box.innerHTML = cells.map(([k, v]) => `<div class="hs-cell"><span class="hs-k">${k}</span><span class="hs-v">${v}</span></div>`).join('')
-    + `<div class="hs-jk-head">JACKPOTS LANDED · LIFETIME</div>`
-    + `<div class="hs-jk-grid">${jkRows}</div>`;
+  const groups = [
+    {
+      icon: '🎰', name: 'SLOTS',
+      cells: [
+        ['SPINS', fmt(spins)],
+        ['WIN RATE', spins ? wr + '%' : '—'],
+        ['BIGGEST WIN', spins && (s.biggestWin || 0) > 0 ? '+' + fmt(s.biggestWin) + ' XP' : '—'],
+        ['BIGGEST LOSS', (s.biggestLoss || 0) > 0 ? '−' + fmt(s.biggestLoss) + ' XP' : '—'],
+        ['DOUBLE UPS', fmt(s.gambles || 0) + (s.gambles ? ` · ${Math.round(((s.gambleWins || 0) / s.gambles) * 100)}% heads` : '—')],
+      ],
+      extra: `<div class="hs-jk-head">JACKPOTS LANDED · LIFETIME</div><div class="hs-jk-grid">${jkRows}</div>`,
+    },
+    {
+      icon: '🌸', name: 'FLOWER GARDEN',
+      cells: [
+        ['🎯 50/50 · W / L', `${fmt(s.flowerWinsG1 || 0)} / ${fmt(s.flowerLossesG1 || 0)}`],
+        ['🎲 ODDS OR EVENS · W / L', `${fmt(s.flowerWinsG2 || 0)} / ${fmt(s.flowerLossesG2 || 0)}`],
+        ['🃏 FLOWER POKER · W / L', `${fmt(s.flowerWinsG3 || 0)} / ${fmt(s.flowerLossesG3 || 0)}`],
+        ['GAMES WON (ALL)', fmt(s.flowerWins || 0)],
+        ['BEST WIN', (s.flowerBest || 0) > 0 ? '+' + fmt(s.flowerBest) + ' XP' : '—'],
+        ['XP STAKED', fmt(s.flowerGambled || 0)],
+        ['TOTAL WON', fmt(s.flowerWinnings || 0) + ' XP'],
+        ['🌑 BLACK FLOWERS FOUND', fmt(s.flowerBlack || 0)],
+      ],
+    },
+    {
+      icon: '⚔️', name: 'DUEL ARENA',
+      cells: [
+        ['FIGHTS', fmt(s.duelFights || 0)],
+        ['WINS', fmt(s.duelWins || 0) + ((s.duelFights || 0) ? ` · ${Math.round((s.duelWins / s.duelFights) * 100)}%` : '—')],
+        ['BEST WIN', (s.duelBest || 0) > 0 ? '+' + fmt(s.duelBest) + ' XP' : '—'],
+        ['XP STAKED', fmt(s.duelGambled || 0)],
+      ],
+    },
+    {
+      icon: '🛠️', name: 'TRAINING',
+      cells: [
+        ['ACTIONS TRAINED', fmt(s.actionsTrained || 0)],
+        ['ITEMS CRAFTED', fmt(s.crafts || 0)],
+        ['COINS EARNED', fmt(s.coinsEarned || 0) + ' 🪙'],
+        ['TOTAL LEVEL', fmt(totalLevels())],
+      ],
+    },
+    {
+      icon: '🪣', name: 'WELLS',
+      cells: [
+        ['WELLS OPENED', fmt(s.wellOpened || 0)],
+        ['COINS SUNK INTO THE WELL', fmt(s.wellSunk || 0) + ' 🪙'],
+        ['BEST WISH', (s.wellBest || 0) > 0 ? '≈ ' + fmt(s.wellBest) + ' worth' : '—'],
+        ['EPIC WISHES', fmt(s.wellEpic || 0)],
+        ['LEGENDARY WISHES', fmt(s.wellLegendary || 0)],
+      ],
+    },
+  ];
+  box.innerHTML = groups.map(g => `
+    <div class="hs-group">
+      <button class="hs-group-head" type="button" aria-expanded="false">
+        <span class="hs-group-ico">${g.icon}</span> ${g.name}
+        <span class="hs-group-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="hs-group-body hidden">
+        ${g.cells.map(([k, v]) => `<div class="hs-cell"><span class="hs-k">${k}</span><span class="hs-v">${v}</span></div>`).join('')}
+        ${g.extra || ''}
+      </div>
+    </div>`).join('');
+  $$('#help-stats .hs-group-head').forEach(btn => btn.addEventListener('click', () => {
+    const g = btn.closest('.hs-group');
+    if (!g) return;
+    const body = g.querySelector('.hs-group-body');
+    const open = g.classList.toggle('open');
+    body.classList.toggle('hidden', !open);
+    btn.setAttribute('aria-expanded', String(open));
+    if (typeof audio !== 'undefined' && audio && audio.click) audio.click();
+  }));
 }
 
 /* ---------------- HELP : ACHIEVEMENTS (milestones + progress) ---------------- */
@@ -9641,8 +10712,9 @@ function hideAchPop() {
 function renderAll() {
   renderGrid();
   renderSlots();
-  renderGames(); // the GAMES tab launcher (Slots + Flower Garden cards)
+  renderGames(); // the GAMES tab launcher (Slots + Flower Garden + Duel Arena cards)
   renderFlowers(); // the Flower Garden control surface (idempotent; no-op-safe when hidden)
+  renderDuel(); // the Duel Arena control surface (idempotent; no-op-safe when hidden)
   renderTrain();
   renderZones();
   renderInv();
@@ -9696,6 +10768,7 @@ function init() {
   }
   applyGridCollapsed(state.ui && state.ui.gridCollapsed);
 
+  applyGodSkin(); // (#16) stamp the active divine palette (or the original gold) before first paint
   renderAll();
   renderAfkBadge();
   renderBlessTimer();
@@ -9733,7 +10806,7 @@ function init() {
   // blank (not inside a game), a tap does nothing.
   const barName = $('#bar-gamename');
   if (barName) barName.addEventListener('click', () => {
-    const inside = (currentTab === 'slots') ||
+    const inside = (currentTab === 'slots') || (currentTab === 'duel') ||
       (currentTab === 'games' && typeof flowers !== 'undefined' && flowers.view === 'garden');
     if (!inside) return; // name is blank → there is no game to leave
     if (typeof setBuffDrop === 'function' && typeof getBuffDropOpen === 'function' && getBuffDropOpen()) {
@@ -9799,18 +10872,42 @@ function init() {
   // zones are enterable. Tapping anywhere else closes the list.
   // ZONE PICKER — THE STANDARD SPOT: the top-left brand button in the topbar.
   // One selector for the whole game, visible on every tab. Tap elsewhere to close.
-  const zpBtn = $('#brand-zone-btn');
-  if (zpBtn) zpBtn.addEventListener('click', (e) => {
+  const burgerBtn = $('#burger-btn');
+  if (burgerBtn) burgerBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!state) return;
-    const box = $('#zone-menu');
-    if (!box) return;
-    if (box.hidden) { renderZoneMenu(box); box.hidden = false; }
-    else box.hidden = true;
+    const menu = $('#burger-menu');
+    if (!menu) return;
+    if (menu.hidden) {
+      renderZoneMenu($('#zone-menu')); // refresh the zone section
+      if (typeof refreshBurgerStates === 'function') refreshBurgerStates();
+      menu.hidden = false;
+      burgerBtn.setAttribute('aria-expanded', 'true');
+    } else {
+      menu.hidden = true;
+      burgerBtn.setAttribute('aria-expanded', 'false');
+    }
+    audio.click();
   });
   document.addEventListener('click', (e) => {
-    const box = $('#zone-menu');
-    if (box && !box.hidden && !e.target.closest('#brand-zone')) box.hidden = true;
+    const menu = $('#burger-menu');
+    if (menu && !menu.hidden && !e.target.closest('#brand-zone')) {
+      menu.hidden = true;
+      const b = $('#burger-btn'); if (b) b.setAttribute('aria-expanded', 'false');
+    }
+    // (#16) divine skin list — tap elsewhere to close (rows stop propagation)
+    const skinList = $('#skin-list');
+    if (skinList && !skinList.hidden && !e.target.closest('#skin-menu-wrap')) skinList.hidden = true;
+  });
+  // (#16) DIVINE SKIN SELECTOR — the button toggles the unlocked-palette list.
+  const skinBtn = $('#skin-btn');
+  if (skinBtn) skinBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const list = $('#skin-list');
+    if (!list) return;
+    if (list.hidden) { renderSkinMenu(); list.hidden = false; } else { list.hidden = true; }
+    skinBtn.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+    if (typeof audio !== 'undefined' && audio && audio.click) audio.click();
   });
   // ACTIVE EFFECTS TRAY — the bar toggles the drop-down; a tap anywhere OUTSIDE
   // the tray closes it. The bar's own tap is inside #buff-tray, so the outside
@@ -9914,19 +11011,15 @@ function init() {
   // FIRST-RUN COACH — NEXT advances (last step = GOT IT), SKIP dismisses now.
   if ($('#coach-next')) $('#coach-next').addEventListener('click', coachNext);
   if ($('#coach-skip')) $('#coach-skip').addEventListener('click', coachFinish);
-  // FIRST LAUNCH — the Games tab is the default landing tab and setTab() is NOT
-  // called at boot, so fire the GAME HALL tour explicitly for new players.
-  if (state && currentTab === 'games' && !state.ui.tutGames && coachIdle()) {
-    setTimeout(() => {
-      if (state && currentTab === 'games' && !state.ui.tutGames && coachIdle() && flowers.view === 'launcher') startCoach('games');
-    }, 500); // let the first paint settle before the spotlight lands
-  }
+  // First-launch tour removed (user decision): tours are optional — the Help tab's
+  // 📖 TUTORIALS section re-runs any of them on demand.
 
   // TUTORIAL REPLAY (Help tab) — re-run either tour on demand.
   if ($('#btn-tut-train')) $('#btn-tut-train').addEventListener('click', () => { audio.click(); replayCoach('train'); });
   if ($('#btn-tut-slots')) $('#btn-tut-slots').addEventListener('click', () => { audio.click(); replayCoach('slots'); });
   if ($('#btn-tut-games')) $('#btn-tut-games').addEventListener('click', () => { audio.click(); replayCoach('games'); });
   if ($('#btn-tut-flowers')) $('#btn-tut-flowers').addEventListener('click', () => { audio.click(); replayCoach('flowers'); });
+  if ($('#btn-tut-duel')) $('#btn-tut-duel').addEventListener('click', () => { audio.click(); replayCoach('duel'); });
 
   // TRAIN TAB — method picker: the pill toggles the dropdown open/closed
   if ($('#method-pill')) $('#method-pill').addEventListener('click', () => {
@@ -10031,29 +11124,38 @@ function init() {
     if (currentTab === 'help') showAchPop(chip.dataset.ach); // description ONLY on the Help tab
   });
 
-  // save + sound
-  $('#btn-save').addEventListener('click', () => { audio.click(); save(); });
-  $('#btn-sound').addEventListener('click', () => {
+  // save + sound + vibrate + help — all live in the BURGER MENU now (#46)
+  const bmSave = $('#bm-save');
+  if (bmSave) bmSave.addEventListener('click', () => { audio.click(); save(); }); // save() flashes "Saved ✓" via flashSaved()
+
+  const bmSound = $('#bm-sound');
+  if (bmSound) bmSound.addEventListener('click', () => {
     state.sound = !state.sound;
-    $('#btn-sound').classList.toggle('muted', !state.sound);
     audio.click();
     save();
+    refreshBurgerStates();
   });
-  $('#btn-sound').classList.toggle('muted', !state.sound);
 
   // haptics toggle (vibration on/off) — persisted in state.ui.haptics
-  if ($('#btn-haptic')) {
-    const hapticBtn = $('#btn-haptic');
-    const applyHapticState = () => hapticBtn.classList.toggle('haptic-off', state.ui && state.ui.haptics === false);
-    hapticBtn.addEventListener('click', () => {
-      state.ui = state.ui || {};
-      state.ui.haptics = !(state.ui.haptics !== false);
-      applyHapticState();
-      if (state.ui.haptics !== false) vibrate(40); // confirm with a buzz when turning on
-      save();
-    });
-    applyHapticState();
-  }
+  const bmHaptic = $('#bm-haptic');
+  if (bmHaptic) bmHaptic.addEventListener('click', () => {
+    state.ui = state.ui || {};
+    state.ui.haptics = !(state.ui.haptics !== false);
+    if (state.ui.haptics !== false) vibrate(40); // confirm with a buzz when turning on
+    save();
+    refreshBurgerStates();
+  });
+
+  // HELP — jump to the Help tab and close the menu (#46)
+  const bmHelp = $('#bm-help');
+  if (bmHelp) bmHelp.addEventListener('click', () => {
+    audio.click();
+    const menu = $('#burger-menu'); if (menu) menu.hidden = true;
+    const b = $('#burger-btn'); if (b) b.setAttribute('aria-expanded', 'false');
+    setTab('help');
+  });
+
+  refreshBurgerStates();
 
   // LOW DETAIL MODE (Help tab) — opt-in perf escape hatch. Off by default so the
   // full FX stay on; turning it on flips the body class (CSS neutralizes the heavy
@@ -10241,8 +11343,107 @@ function init() {
   // FLOWER GARDEN — TAP THE RESULT TO DISMISS IT (the auto-fade covers the rest)
   if ($('#fg-banner')) $('#fg-banner').addEventListener('click', () => { hideFlowerBanner(true); });
 
+  /* ================= DUEL ARENA — the third game-hall table ==================
+     The arena lives in its own <main id="tab-duel"> (the slots pattern): the
+     GAMES card routes openDuelArena() → setTab('duel'). Every listener below
+     is bound ONCE to the STATIC DOM — the re-rendered rows (#duel-boss-row,
+     #duel-bets) use delegation exactly like the garden's #fg-row / #fg-bets,
+     so re-renders never orphan a handler. The FIGHT button + AUTO button sit
+     OUTSIDE #duel-stage, so the stage's pointerdown can never double-fire
+     with them (unlike the garden, whose PLANT button also lives outside
+     #fg-stage — the guard below is kept for future in-stage controls). */
+  // BOSS SELECTOR (#duel-boss-row is re-rendered; delegate to [data-boss])
+  const duelBossRow = $('#duel-boss-row');
+  if (duelBossRow) duelBossRow.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-boss]');
+    if (c) setDuelBoss(c.dataset.boss);
+  });
+  // BET CHIPS (#duel-bets is re-rendered; delegate to [data-duelbet])
+  const duelBets = $('#duel-bets');
+  if (duelBets) duelBets.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-duelbet]');
+    if (!b || b.disabled) return;
+    if (duel.fighting) { showToast('ONE MOMENT', 'Let the fight finish first.'); return; }
+    duel.bet = parseInt(b.dataset.duelbet, 10);
+    audio.click();
+    renderDuel();
+  });
+  // FIGHT (the big call). While a bout runs, the SAME button speeds it up —
+  // 1 tap = 1 tick (taps can never skip to the result pre-unlock, by design).
+  if ($('#btn-fight')) $('#btn-fight').addEventListener('click', () => {
+    if (duel.fighting) { duelTapAdvance(); return; }
+    startDuelFight();
+  });
+  // TAP THE STAGE (the arena floor) — the arena's "tap the reels": idle →
+  // FIGHT (the exact guards of startDuelFight), busy → speed the bout.
+  // pointerdown = instant touch response, matching the garden's stage tap.
+  const duelStage = $('#duel-stage');
+  if (duelStage) duelStage.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;   // primary button / touch only
+    if (e.target.closest('button, input')) return;          // controls keep their own jobs
+    if (duel.fighting) { duelTapAdvance(); return; }        // busy: 1 tap = 1 tick
+    startDuelFight();                                        // idle: exactly what FIGHT does
+  });
+  // MAX BET (arena edition): one tap sets the stake to the top of what the
+  // player can ACTUALLY use — the zone cap (lifted by MAX BET upgrades /
+  // lifetime locks), clamped to the boss group's summed XP pool.
+  if ($('#duel-maxbet')) $('#duel-maxbet').addEventListener('click', () => {
+    if (!state || duel.fighting) return;
+    const boss = (state.duel && state.duel.boss) || 'combat';
+    duel.bet = Math.max(1, Math.min(duelCap(), duelGroupXP(boss)));
+    audio.big();
+    renderDuel();
+  });
+  // CUSTOM BET entry box: type ANY XP amount up to the max (zone cap lifted
+  // by MAX BET upgrades, clamped to the group pool) for granular stakes
+  // between the fixed chips. Commits on blur or Enter (mirrors #fg-bet-input).
+  const duelBetInput = $('#duel-bet-input');
+  if (duelBetInput) {
+    const commitDuelBet = () => {
+      if (!state || duel.fighting) return;
+      const inp = $('#duel-bet-input');
+      const boss = (state.duel && state.duel.boss) || 'combat';
+      const maxBet = Math.max(1, Math.min(duelCap(), duelGroupXP(boss)));
+      let v = Math.floor(parseFloat(inp.value));
+      if (!isFinite(v) || v < 1) v = 1;
+      v = Math.min(v, maxBet);
+      duel.bet = v;
+      inp.value = v; // snap to the real (clamped) value so the box never overstates
+      audio.click();
+      renderDuel();
+    };
+    duelBetInput.addEventListener('change', commitDuelBet);
+    duelBetInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); duelBetInput.blur(); } }); // blur → change → commit
+  }
+  // ⚡ INSTANT FIGHT (the 500-bloodied-token one-time unlock, until reset)
+  if ($('#btn-duel-auto')) $('#btn-duel-auto').addEventListener('click', () => {
+    audio.click();
+    buyDuelAuto();
+  });
+  // TAP THE RESULT PLATE TO DISMISS IT (the plate is persistent like the
+  // other games' — a tap clears it immediately)
+  if ($('#duel-banner')) $('#duel-banner').addEventListener('click', () => {
+    const b = $('#duel-banner');
+    if (b) b.classList.remove('show');
+  });
+
   startTickEngine();
   setInterval(tickBoosts, 1000); // boost countdowns on the Shop tab
+
+  // #45 — BACKGROUND PAUSE: the moment the app/tab is hidden (minimized, a
+  // different web page, the window loses focus), the LIVE auto-play loops stop
+  // so nothing keeps spinning/planting in the background. This mirrors the
+  // existing "auto dies when you leave the tab" rule (see switchTab) and
+  // extends it to the app level. The intentional away-gear — the banked AFK
+  // spins (afkSpinsTick / AUTO FAST) and offline earnings — keeps running on
+  // its own timers; those are the designed "spin while away" mechanics, NOT
+  // the live auto loop. When the player returns, live auto-play is OFF and
+  // they re-toggle it, exactly like re-entering a tab.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    if (typeof slots !== 'undefined' && slots && slots.auto) setAutoSpin(false);
+    if (typeof flowers !== 'undefined' && flowers && flowers.auto) setFlowerAuto(false);
+  });
 
   // first-run welcome (skipped when the welcome-back modal is already on screen)
   setTimeout(() => {

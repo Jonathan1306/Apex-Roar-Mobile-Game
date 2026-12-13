@@ -15,30 +15,40 @@
 
   <!-- ======================= TOP BAR ======================= -->
   <header id="topbar">
-    <!-- ZONE PICKER — THE STANDARD SPOT (top-left, always visible, every tab):
-         the brand block IS the zone button. Tap it to open the zone list.
-         This is the ONE zone selector in the whole game — no tab has its own. -->
+    <!-- BURGER MENU (top-left, #46) — the brand block IS the menu button. Tap it
+         to open the menu: ZONE (the one and only zone selector), SAVE, SOUND,
+         VIBRATE, and HELP. The old top-right icon buttons (save / sound /
+         haptic) moved in here, and a Help shortcut was added. -->
     <div class="brand-zone" id="brand-zone">
-      <button class="brand" id="brand-zone-btn" type="button" title="Tap to choose your zone">
-        <div class="brand-mark">◆</div>
+      <button class="brand" id="burger-btn" type="button" title="Menu" aria-expanded="false">
+        <div class="brand-mark">☰</div>
         <div class="brand-text">
           <div class="brand-name">XPBET</div>
-          <div class="brand-sub"><span id="brand-zone-sub">Red Bridge</span><span class="zc-caret"> ▾</span></div>
+          <div class="brand-sub"><span id="brand-zone-sub">Red Bridge</span></div>
         </div>
       </button>
-      <div class="zone-menu" id="zone-menu" hidden></div>
+      <div class="burger-menu" id="burger-menu" hidden>
+        <!-- ZONE — the one and only zone selector (renderZoneMenu fills #zone-menu) -->
+        <div id="zone-menu"></div>
+        <div class="bm-sep"></div>
+        <div class="bm-section">SETTINGS</div>
+        <button class="bm-row" id="bm-save" type="button">
+          <span class="bm-ico">💾</span><span class="bm-label">Save</span><span class="bm-state" id="bm-save-state"></span>
+        </button>
+        <button class="bm-row" id="bm-sound" type="button">
+          <span class="bm-ico">🔊</span><span class="bm-label">Sound</span><span class="bm-state" id="bm-sound-state">ON</span>
+        </button>
+        <button class="bm-row" id="bm-haptic" type="button">
+          <span class="bm-ico">📳</span><span class="bm-label">Vibrate</span><span class="bm-state" id="bm-haptic-state">ON</span>
+        </button>
+        <div class="bm-sep"></div>
+        <button class="bm-row bm-help" id="bm-help" type="button">
+          <span class="bm-ico">❓</span><span class="bm-label">Help</span><span class="bm-state">→</span>
+        </button>
+      </div>
     </div>
     <div class="top-right">
       <span id="coin-chip" class="coin-chip" title="Coins — earn by training and winning on the Slots">🪙 200</span>
-      <button id="btn-save" class="icon-btn" title="Force save">
-        <span class="icon-save"></span><span id="save-label">Save</span>
-      </button>
-      <button id="btn-sound" class="icon-btn" title="Toggle sound">
-        <span class="icon-sound"></span>
-      </button>
-      <button id="btn-haptic" class="icon-btn" title="Toggle haptics / vibration">
-        <span class="icon-haptic"></span>
-      </button>
     </div>
   </header>
 
@@ -60,13 +70,14 @@
          win plate + MAX BET. -->
     <span class="bar-gamename" id="bar-gamename"></span>
     <div class="bt-spacer"></div>
-    <button id="buff-tray-btn" class="btt-btn" type="button" aria-expanded="false" title="Your active effects">
+    <button id="buff-tray-btn" class="btt-btn" type="button" aria-expanded="false" title="Your active buffs">
       <span class="btt-ico">⚡</span>
-      <span class="btt-name">ACTIVE EFFECTS</span>
+      <span class="btt-name">BUFFS</span>
       <span class="btt-count" id="buff-count">0</span>
       <span class="btt-chev">⌄</span>
     </button>
     <div id="buff-drop" class="buff-drop" hidden>
+      <div class="bd-header">ACTIVE BUFFS</div>
       <div class="bd-list" id="buff-drop-list"></div>
     </div>
   </div>
@@ -294,6 +305,65 @@
     </div>
   </main>
 
+  <!-- ======================= DUEL ARENA (the 3rd game-hall table; behind the DUEL ARENA card) =======================
+       The player-vs-boss arena — its own <main> (the slots pattern): the GAMES
+       card routes openDuelArena() → setTab('duel'). The STAGE is flow-owned
+       (resetDuelStage / renderDuel / stepDuelTick) — renderAll never rebuilds it.
+       HOLY GROUND: no buffs, no blessings, no well wishes — training only. -->
+  <main id="tab-duel" class="tab hidden">
+    <!-- STANDARD HEAD ROW (the template, same as SLOTS + FLOWER GARDEN): LEFT =
+         the WIN PLATE (the strict TWO-LINE model — persistent, tap to dismiss),
+         RIGHT = MAX BET ⤴. The game name lives in the app bar above
+         (#bar-gamename → ⚔️ DUEL ARENA). The plate reuses the shared .fg-banner
+         skin so all three tables read identically. -->
+    <div class="duel-head game-headrow">
+      <div id="duel-banner" class="fg-banner">
+        <div class="fgb-tier" id="duelb-tier">—</div>
+        <div class="fgb-win" id="duelb-win"></div>
+      </div>
+      <div class="fg-top-chips">
+        <button class="zone-chip right fg-maxbet" id="duel-maxbet" type="button" title="Tap to set your stake to the max">
+          <span class="zone-chip-label">MAX BET ⤴</span>
+          <span class="zone-chip-val" id="duel-maxbet-val">5,000 XP</span>
+        </button>
+      </div>
+    </div>
+    <!-- LIFETIME READOUT (wins · losses · best spoils) — the arena's score strip -->
+    <div class="fg-stats" id="duel-stats"></div>
+    <!-- THE STAGE: YOU vs the BOSS (the outcome is rolled at FIGHT — the HP bars
+         are pure choreography across FIGHT_TICKS ticks) + the tap hint. Tappable:
+         idle → FIGHT · busy → 1 tap = 1 tick of speed. -->
+    <div class="duel-stage-wrap">
+      <div id="duel-stage">
+        <div id="duel-fighters"></div>
+        <div class="tap-hint duel-tap-hint" id="duel-tap-hint">TAP THE ARENA TO FIGHT</div>
+      </div>
+    </div>
+    <!-- BOSS SELECTOR (the arena's "machine selector": 3 bosses, each a WHOLE skill
+         group — rendered by renderDuel, the zone's gear on every card) -->
+    <div class="duel-boss-row" id="duel-boss-row"></div>
+    <!-- BOSS INFO — who you're facing + the skill group it draws power from -->
+    <div class="duel-boss-info" id="duel-boss-info"></div>
+    <!-- POWER + WIN CHANCE — the meta readout: skill levels + items + pets + capes
+         raise POWER; the chance climbs 10% → 60% as you do -->
+    <div class="duel-power" id="duel-power"></div>
+    <!-- STAKE CHIPS (zone-scaled; the top chip is the zone's cap — renderDuel) -->
+    <div class="duel-bets" id="duel-bets"></div>
+    <!-- ZONE cap + group-pool readout + CUSTOM STAKE entry (granular stakes) -->
+    <div class="duel-cap-row fg-cap-row">
+      <span class="fg-cap" id="duel-cap">ZONE MAX 5,000 XP</span>
+      <input type="number" id="duel-bet-input" class="fg-bet-input" inputmode="numeric" min="1" step="1" placeholder="STAKE XP" aria-label="Custom stake (XP)" />
+    </div>
+    <!-- FIGHT (the big call — becomes SPEED-UP while a bout runs) + ⚡ INSTANT
+         (the 500-bloodied-token one-time unlock, until reset) -->
+    <div class="duel-action-row">
+      <button id="btn-fight" class="duel-fight-btn" type="button">⚔️ FIGHT</button>
+      <button id="btn-duel-auto" class="duel-auto-btn" type="button" title="Bank 500 BLOODIED TOKENS to unlock INSTANT FIGHT (until reset)">⚡ INSTANT<br>500 🩸</button>
+    </div>
+    <!-- BLOODIED TOKENS panel (1 per fight, win or lose; 500 unlocks ⚡ INSTANT) -->
+    <div class="duel-tokens" id="duel-tokens"></div>
+  </main>
+
   <!-- ======================= TAB 2 : TRAIN ======================= -->
   <main id="tab-train" class="tab hidden">
     <div class="train-head">
@@ -401,7 +471,7 @@
     <div class="inv-pets">
       <div class="inv-pets-head">
         <span class="inv-pets-title">🧣 MASTERED CAPES</span>
-        <span class="inv-pets-sub" id="cape-summary">0/23 mastered · each cape = +1% slot winnings, yours until you reset</span>
+        <span class="inv-pets-sub" id="cape-summary">0/23 mastered · Lv 99 = Cape L1 · Lv 120 = Cape L2 · yours until reset</span>
       </div>
       <div id="cape-grid" class="cape-grid"></div>
     </div>
@@ -425,30 +495,31 @@
     </div>
 
     <div class="help-section">
+      <div class="hs-title">📖 TUTORIALS</div>
+      <div class="help-note">The quick tours no longer pop up on their own — replay them here any time. Each one jumps you to the right tab and walks through it step by step.</div>
+      <div class="tut-row">
+        <button id="btn-tut-games" class="tut-btn" type="button">🎲 REPLAY GAME HALL TOUR</button>
+        <button id="btn-tut-train" class="tut-btn" type="button">🛠️ REPLAY TRAINING TOUR</button>
+        <button id="btn-tut-slots" class="tut-btn" type="button">🎰 REPLAY SLOTS TOUR</button>
+        <button id="btn-tut-flowers" class="tut-btn" type="button">🌸 REPLAY FLOWER TOUR</button>
+        <button id="btn-tut-duel" class="tut-btn" type="button">⚔️ REPLAY DUEL ARENA TOUR</button>
+      </div>
+    </div>
+
+    <div class="help-section">
       <div class="hs-title">PAYTABLE</div>
       <div id="help-skill-note" class="help-skill-note"></div>
       <div id="help-paytable"></div>
     </div>
 
     <div class="help-section">
-      <div class="hs-title">📖 TUTORIALS</div>
-      <div class="help-note">Missed the quick tours? Replay them any time — they jump you to the right tab and walk through it step by step. Each tour shows once on first run; these re-run them on demand.</div>
-      <div class="tut-row">
-        <button id="btn-tut-games" class="tut-btn" type="button">🎲 REPLAY GAME HALL TOUR</button>
-        <button id="btn-tut-train" class="tut-btn" type="button">🛠️ REPLAY TRAINING TOUR</button>
-        <button id="btn-tut-slots" class="tut-btn" type="button">🎰 REPLAY SLOTS TOUR</button>
-        <button id="btn-tut-flowers" class="tut-btn" type="button">🌸 REPLAY FLOWER TOUR</button>
-      </div>
-    </div>
-
-    <div class="help-section">
       <div class="hs-title">LOOT &amp; COINS</div>
-      <div class="help-note">Every win also drops raw ingredients for your selected skill — about 1 per 100 XP bet (bonus rounds ~1 per 40), multiplied by Loot Doubler and blessings. Bigger bet = more loot. Items are never lost, only XP is ever staked.</div>
+      <div class="help-note">🎰 Slot wins drop <b>1–5 raw ingredients</b> for your selected skill (bigger bet = more), +1 extra in a 🎁 pinwheel round — multiplied by Loot Doubler, blessings and your pets. 🛠 Training earns 🪙 coins on every action (bigger actions = more coins). 🌸 The Flower Garden and ⚔️ the Duel Arena pay XP + coins on wins. 🪣 The Wishing Well runs the other way: you spend coins to raise wishes. Items are never lost — only XP is ever staked.</div>
     </div>
 
     <div class="help-section">
       <div class="hs-title">🐾 COLLECTED PETS</div>
-      <div class="help-note">Gain XP in any skill — by training, slot wins, AFK or offline — and there's a 0.1% chance per XP grant to discover that skill's pet. Each pet you own adds +5% XP and +5% loot across the board for as long as you keep them. Collect all 23 for a +115% boost to everything you do. Track your collection on the Pack tab. <b>Note: pets are lost on account reset — they last until you reset, not across it.</b></div>
+      <div class="help-note">Gain XP in any skill — by training, slot wins, Flower Garden wins, Duel Arena victories, Wishing Well rewards, AFK or offline — and there's a 0.1% chance per XP grant to discover that skill's pet. Each pet you own adds +5% XP and +5% loot across the board (yours until reset). Collect all 23 for a +115% boost to everything you do. Track your collection on the Pack tab. <b>Note: pets are lost on account reset — they last until you reset, not across it.</b></div>
     </div>
 
     <div class="help-section">
@@ -494,7 +565,18 @@
     <div class="help-section help-reset">
       <div class="hs-title">☄ ASCENSION / RESET</div>
       <div class="godtier" id="god-tier-line">👑 GOD TIER — · not yet ascended</div>
-      <div class="help-note">Reached the end? Reach <b>120 in every skill</b> and the gods will offer you a place amongst the stars. Resetting is a <b>total, permanent wipe</b> — skills, pack, coins, shop unlocks, pets and capes all go. Your <b>lifetime stats, achievements, divine mark and GOD TIER</b> survive, and once earned from an all-120 ascension your machine re-skins from gold to the celestial palette. <b>God Tier only rises on an all-120 ascension</b> — a normal reset keeps your tier. You can reset at any time from here.</div>
+      <!-- #16 DIVINE SKIN SELECTOR — appears only once you have ascended: pick the
+           ORIGINAL GOLD machine (the old UI) or any divine palette you have
+           unlocked. renderSkinMenu() builds the rows; hidden until godTier ≥ 1. -->
+      <div class="skin-menu" id="skin-menu-wrap" hidden>
+        <button class="skin-btn" id="skin-btn" type="button" aria-expanded="false" title="Choose your machine's divine skin">
+          <span class="skin-swatch" id="skin-swatch"></span>
+          <span class="skin-label" id="skin-label">DIVINE SKIN</span>
+          <span class="skin-caret">▾</span>
+        </button>
+        <div class="skin-list" id="skin-list" hidden></div>
+      </div>
+      <div class="help-note">Reached the end? Reach <b>120 in every skill</b> and the gods will offer you a place amongst them. Resetting is a <b>total, permanent wipe</b> — skills, pack, coins, shop unlocks, pets and capes all go. Your <b>lifetime stats, achievements, divine mark and GOD TIER</b> survive. Each ascension unveils a new <b>divine palette</b> that re-skins the whole machine — <b>CELESTIAL, SOLARIS, PRIMAL, ABYSSAL, RADIANT</b> — and from the skin menu above you can always return to the original gold look or switch between any palette you have unlocked. <b>God Tier only rises on an all-120 ascension</b> — a normal reset keeps your tier. You can reset at any time from here.</div>
       <button id="btn-reset" class="reset-btn">☄ RESET MY ACCOUNT</button>
     </div>
   </main>
@@ -658,6 +740,7 @@
     <div class="wb-tip"><span class="wb-tip-label">TIP</span><span class="wb-tip-text" id="wb-tip-text">—</span></div>
     <div class="wb-disclaimer">🛡️ <b>No real money, ever.</b> Every coin, XP and bet here is 100% virtual — this is a game for fun only.</div>
     <button id="wb-collect" class="wb-collect">COLLECT</button>
+    <button id="wb-help" class="wb-help" type="button">📖 HELP TAB</button>
   </div>
 </div>
 
