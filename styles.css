@@ -4013,7 +4013,7 @@ body.low-detail .fg-plant{transition:none;}
 
 /* POWER + WIN CHANCE — the meta readout ("how to get stronger" lives here) */
 .duel-power{
-  padding:9px 12px;border-radius:12px;text-align:center;
+  padding:13px 12px;border-radius:12px;text-align:center;
   background:linear-gradient(180deg,rgba(77,163,255,.10),rgba(77,163,255,.03));
   border:1.5px solid rgba(77,163,255,.35);
   font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--dim);
