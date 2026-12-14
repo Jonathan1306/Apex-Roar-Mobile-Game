@@ -10,7 +10,7 @@
    every device (in-app browser, phone) to fetch a FRESH copy of this file —
    a stale cached game.js was silently serving pre-feature code in the live
    game while the file itself was correct. */
-console.log('[XPBET] build 20261214f — train method pill label: exact BUFFS font parity (family/size/weight/spacing) + styles.css versioned for cache');
+console.log('[XPBET] build 20261214p — LOW DETAIL toggle added to the burger menu SETTINGS (global, every tab), shared state with the Help-tab switch');
 
 /* ---------------- CONFIG (tune freely) ---------------- */
 const CONFIG = {
@@ -274,10 +274,10 @@ const CONFIG = {
       desc: 'Raise YOUR personal max bet by +1,000 XP in ALL THREE games (slots, garden, arena). Tied to you, not a zone — up to +5,000 total (5 purchases), and you can NEVER lose it to level drops, even if you drop zones (a reset wipes it, like everything else). The well\u2019s BET RAISER is the same +1K step.' },
     { id: 'afkspins',  name: 'SPIN WHILE AWAY', icon: '🌀', price: 500000,   rarity: 'epic',
       desc: 'Bank 100 spins that fire automatically while you are away (AFK). Live machine, multiplier and bet, on your selected skill. Wins bank XP, loot and coins; losses cost XP. Banks stack.' },
-    { id: 'autofast',  name: 'AUTO FAST',       icon: '⏩',  price: 1000000,  rarity: 'epic',
+    { id: 'autofast',  name: 'SLOT FAST',       icon: '⏩',  price: 1000000,  rarity: 'epic',
       desc: 'Yours until you reset: every SLOT spin snaps straight to the result — no more waiting on the reels. Bonus rounds still play out in full for the tension. (The Flower Garden has its own GARDEN FAST toggle — same idea, its own switch.)' },
     { id: 'gardenfast', name: 'GARDEN FAST',     icon: '🌸',  price: 1000000,  rarity: 'epic',
-      desc: 'Yours until you reset: every Flower Garden round snaps straight to the bloom — no more waiting on the seeds. The garden\u2019s quick-harvest twin of AUTO FAST (same price, same rules).' },
+      desc: 'Yours until you reset: every Flower Garden round snaps straight to the bloom — no more waiting on the seeds. The garden\u2019s quick-harvest twin of SLOT FAST (same price, same rules).' },
     { id: 'lifetime',  name: 'LIFETIME ZONE',   icon: '🛡️', price: 10000000, rarity: 'legendary',
       desc: 'Locks in your CURRENT zone for the life of this save: its multipliers and max bet can never re-lock, even if you lose levels. (A reset wipes it, like everything else.) Buy one per zone you want to keep safe.' },
   ],
@@ -285,7 +285,7 @@ const CONFIG = {
   MAXBET_BONUS_MAX: 5000,      // MAX BET cap: +5,000 TOTAL across purchases (5 buys) — shop, well + tickets all clamp here
   AFK_SPINS_BATCH: 100,        // SPIN WHILE AWAY: spins banked per purchase
   AFK_SPIN_INTERVAL_MS: 3000,  // one banked AFK spin every 3s while away
-  AUTOFAST_SETTLE_MS: 120,     // AUTO FAST: the (tiny) settle wait after the reels snap
+  AUTOFAST_SETTLE_MS: 120,     // SLOT FAST: the (tiny) settle wait after the reels snap
   /* ============================================================
      WISHING WELL — the Shop's coin-sinker crate (the "big offer").
      The player offers COINS (100 min, 10M max cap) into the well; a crate
@@ -341,9 +341,10 @@ const CONFIG = {
     // wishes at once. Night Shift + Max-Time ARE timed, so they DO count.
     // Instant / one-time / permanent-until-reset wishes do NOT count — they
     // consume immediately (coins, XP, pets, lamps, tickets, scratch) or are
-    // one-time progression (AUTO FAST, BET RAISER, CROWN, CONSTELLATION, EDGE
-    // OF THE COIN). The AFK Voucher is a spin bank (not a timed buff), so it
-    // does not count either. When the shelf is full the well is SEALED: no new
+    // one-time progression (BET RAISER, CROWN, CONSTELLATION, EDGE OF THE
+    // COIN). The well's fast-snap twins (SLOT FAST + GARDEN FAST, 1 h) are
+    // timed buffs that also skip the shelf. The AFK Voucher is a spin bank
+    // (not a timed buff), so it does not count either. When the shelf is full the well is SEALED: no new
     // offering can be made (nothing is rolled, spent, sunk or fed to the
     // FAVOR). The player opens a slot by using up a wish or letting a timed
     // one expire. CASH IN (a full FAVOR) is a separate button and is never
@@ -370,7 +371,8 @@ const CONFIG = {
     TILT_ROUNDS: 3, TILT_MULT: 1.75,            // TILT: next 3 rounds of 50/50 pay ×1.75 (was ×1.5)
     GARDEN_RAIN_WINS: 5,                        // GARDEN RAIN: next 5 garden wins also pay out in coins
     GARDEN_RAIN_PCT: [30, 60],                  // the % of the stake — rolled ONCE at grant time; the UI shows the exact value landed, never the range
-    GARDEN_AUTO_MS: 3600000,                    // GARDEN AUTO: garden fast-snap for 1 hour
+    GARDEN_AUTO_MS: 3600000,                    // GARDEN FAST (well reward): garden fast-snap for 1 hour
+    SLOT_FAST_MS: 3600000,                      // SLOT FAST (well reward): slot fast-snap for 1 hour
     GILDED_PLANTINGS: 5,                        // SEED OF THE GODS: next 5 plantings run the GILDED pack (visual only)
     DARK_SURGE_PLANTINGS: 10,                   // DARK SURGE: next 10 plantings at the rarest hidden-bloom setting (math stays hidden)
     GARDEN_PASS_MS: 3600000,                    // GARDEN PASS: garden bet cap rises one zone tier for 1 hour
@@ -415,7 +417,10 @@ const CONFIG = {
         { id: 'w_gardenrain', name: 'GARDEN RAIN', icon: '💧', desc: 'your next 5 garden wins also spill a portion of the stake back as coins' },
       ],
       U: [
-        { id: 'w_gilded', name: 'SEED OF THE GODS', icon: '🌱', desc: 'your next 5 plantings run the GILDED seed pack' },
+        /* SEED OF THE GODS (w_gilded) REMOVED from the drop table (user request —
+           the GILDED pack is cosmetic-only). The gildedPlants state, flowerTier()
+           and per-planting consumption stay: wishes banked by existing saves
+           still work exactly as before. */
         { id: 'w_godsplant', name: 'THE GODS PLANT', icon: '🌦️', desc: 'one free planting in any garden game at your zone\u2019s MAX BET — the gods hand you a seed' },
         { id: 'w_lamp200k', name: 'XP LAMP · 200K', icon: '🏮', desc: '200,000 XP to a skill of your choice', picker: 'skill', xp: 200000 },
         { id: 'w_loan', name: 'THE GODS COVERED YOUR LOAN', icon: '📜', desc: 'your offering back with 5% interest', refund: 1.05 },
@@ -424,10 +429,10 @@ const CONFIG = {
         { id: 'w_night', name: 'NIGHT SHIFT TICKET', icon: '🌙', desc: 'a free 60 min of Night Shift — stacks toward the 8h cap' },
       ],
       R: [
-        { id: 'w_gardenauto', name: 'GARDEN AUTO (FREE)', icon: '⏩', desc: 'GARDEN FAST for an hour — every garden round snaps straight to the bloom' },
+        { id: 'w_gardenauto', name: 'GARDEN FAST', icon: '⏩', desc: 'GARDEN FAST for an hour — every garden round snaps straight to the bloom' },
         { id: 'w_handfate', name: 'HAND OF FATE', icon: '🎴', desc: 'your next poker hand is secretly upgraded to the next better hand' },
-        { id: 'w_pet', name: 'WILD COMPANION', icon: '🐾', desc: 'a random pet you do not own joins you (each pet = +5% XP & loot)' },
-        { id: 'w_autofast', name: 'AUTO FAST (FREE)', icon: '⏩', desc: 'the AUTO FAST upgrade, gifted by the gods — spins snap to the result' },
+        { id: 'w_autofast', name: 'SLOT FAST', icon: '⏩', desc: 'SLOT FAST for an hour — every slot spin snaps straight to the result' },
+        { id: 'w_raiser', name: 'BET RAISER', icon: '💵', desc: 'a free MAX BET +1K — lifts your max bet in every game, yours until reset (up to +5K total; at the cap your offering comes back)' },
         { id: 'w_fever', name: 'JACKPOT FEVER', icon: '🔥', desc: 'next 10 spins: MAJOR becomes MEGA, MEGA becomes JACKPOT' },
         { id: 'w_fortune', name: 'FORTUNE DOUBLE', icon: '👑', desc: 'the FORTUNE pot grows ×2 for the next hour' },
         { id: 'w_bless3', name: 'BLESSING GUARANTEE', icon: '✨', desc: 'your next 3 slot spins each force the ✨ blessing pick' },
@@ -437,9 +442,8 @@ const CONFIG = {
         { id: 'w_gardenpass', name: 'GARDEN PASS', icon: '⛰️', desc: 'your garden bet cap rises one zone tier for an hour' },
         { id: 'w_ticket', name: 'SHOP TICKET', icon: '🎫', desc: 'claim ONE free item from the Shop: upgrades + blessing unlocks (never temp boosts)', picker: 'ticket' },
         { id: 'w_ledger', name: 'GOD\u2019S LEDGER', icon: '📖', desc: 'an instant coin payout = 2× what you offered', refund: 2 },
-        { id: 'w_petshower', name: 'PET SHOWER', icon: '🐾', desc: '2 random pets you do not own join you' },
+        { id: 'w_pet', name: 'WILD COMPANION', icon: '🐾', desc: 'a random pet you do not own joins you (each pet = +5% XP & loot)' },
         { id: 'w_summon', name: 'JACKPOT SUMMON', icon: '⚡', desc: 'your next MAX BET slot spin is GUARANTEED MEGA or better (spins below your max bet keep the charge banked)' },
-        { id: 'w_raiser', name: 'BET RAISER', icon: '💵', desc: 'a free MAX BET +1K — lifts your max bet in every game, yours until reset (up to +5K total; at the cap your offering comes back)' },
         { id: 'w_lamp1m', name: 'XP LAMP · 1M', icon: '🏮', desc: '1,000,000 XP to a skill of your choice', picker: 'skill', xp: 1000000 },
       ],
       L: [
@@ -449,6 +453,7 @@ const CONFIG = {
         { id: 'w_crown', name: 'CROWN OF THE GODS', icon: '👑', desc: '+2% slot winnings — yours until reset (stacks, sits alongside your capes)', persistent: 'crown' },
         { id: 'w_constellation', name: 'CONSTELLATION', icon: '🌌', desc: 'ALL your pets gain a global +2% bonus — yours until reset (stacks)', persistent: 'constellation' },
         { id: 'w_edge', name: 'EDGE OF THE COIN', icon: '🪙', desc: '+1% odds on every coin flip (cap 60%) — yours until reset' },
+        { id: 'w_petshower', name: 'PET SHOWER', icon: '🐾', desc: '2 random pets you do not own join you' },
       ],
     },
   },
@@ -2019,8 +2024,8 @@ function freshState() {
     trainSel: null,                // { skill, method } last training selection (for offline run)
     daily: { last: '', streak: 0 }, // daily bonus (streak): last = local YYYY-MM-DD, streak = consecutive days
     grind: { day: '', actions: 0, claimed: false }, // daily grind goal: actions completed today + claim flag
-    autofast: false,              // AUTO FAST upgrade (yours until reset) — OWNED flag (spins CAN snap to the result)
-    autofastOn: true,             // AUTO FAST toggle — flip fast-snap off/on; defaults ON (existing owners keep fast play)
+    autofast: false,              // SLOT FAST upgrade (yours until reset) — OWNED flag (spins CAN snap to the result)
+    autofastOn: true,             // SLOT FAST toggle — flip fast-snap off/on; defaults ON (existing owners keep fast play)
     gardenfast: false,            // GARDEN FAST upgrade (yours until reset) — OWNED flag (flower rounds snap to the bloom)
     gardenfastOn: true,           // GARDEN FAST toggle — flip fast-bloom off/on; defaults ON (existing owners keep fast play)
     lifetime: {},                 // LIFETIME ZONE: zoneId -> true (that zone never re-locks — until reset)
@@ -2070,7 +2075,8 @@ function freshState() {
       // --- GARDEN BRIDGE grants (wiped by a reset, like every other grant) ---
       tilt: 0,                  // TILT: 50/50 rounds left paying ×1.75
       gardenRain: 0, gardenRainPct: 0, // GARDEN RAIN: garden wins left + the exact % landed at grant time
-      gardenAutoUntil: 0,       // GARDEN AUTO: garden fast-snap until this timestamp
+      gardenAutoUntil: 0,       // GARDEN FAST (well): garden fast-snap until this timestamp
+      slotFastUntil: 0,         // SLOT FAST (well): slot fast-snap until this timestamp
       gildedPlants: 0,          // SEED OF THE GODS: GILDED-pack plantings left (visual only)
       darkSurge: 0,             // DARK SURGE: plantings left at the rarest hidden-bloom setting
       handFate: 0,              // HAND OF FATE: one-shot — the next poker hand steps up one better
@@ -2107,11 +2113,19 @@ function load() {
     const f = freshState();
     // merge defensively
     for (const k of SKILLS) if (s.skills && s.skills[k]) {
-      const _xp = Math.max(0, s.skills[k].xp | 0); // no MAX_XP cap: a 120 skill's XP may sit above the threshold (up to the 200M cap)
+      // 200M HARD CAP enforced on the way in (Option A): a save that drifted past
+      // CONFIG.MAX_XP under the old unbounded addXP() lands exactly on the cap.
+      // Math.round (not `| 0`) keeps values above 2^31 exact BEFORE the clamp, so the
+      // 32-bit wrap that used to zero those saves out is now unreachable; garbage
+      // values still sanitize to 0 (old behaviour preserved).
+      const _rx = Number(s.skills[k].xp);
+      const _xp = Math.max(0, Math.min(CONFIG.MAX_XP, Math.round(Number.isFinite(_rx) ? _rx : 0)));
       // trainXP (Task 2, Duel Arena): XP earned on the TRAIN tab. Old saves have no such
       // field → migrate trainXP = xp (conservative: nobody loses credit; the whole pool
       // counts as training-earned). Additive, migration-safe, never lowers progress.
-      const _tx = (s.skills[k].trainXP !== undefined) ? Math.max(0, s.skills[k].trainXP | 0) : _xp;
+      const _rt = Number(s.skills[k].trainXP);
+      const _tx = (s.skills[k].trainXP !== undefined && Number.isFinite(_rt))
+        ? Math.max(0, Math.min(CONFIG.MAX_XP, Math.round(_rt))) : _xp;
       f.skills[k] = { xp: _xp, trainXP: _tx };
     }
     if (s.inv && typeof s.inv === 'object') f.inv = {};
@@ -2277,7 +2291,8 @@ function load() {
       f.well.tilt = Math.max(0, Math.round(num(s.well.tilt)));
       f.well.gardenRain = Math.max(0, Math.round(num(s.well.gardenRain)));
       f.well.gardenRainPct = Math.max(0, Math.min(100, Math.round(num(s.well.gardenRainPct))));
-      f.well.gardenAutoUntil = Math.max(0, num(s.well.gardenAutoUntil));
+        f.well.gardenAutoUntil = Math.max(0, num(s.well.gardenAutoUntil));
+      f.well.slotFastUntil = Math.max(0, num(s.well.slotFastUntil));
       f.well.gildedPlants = Math.max(0, Math.round(num(s.well.gildedPlants)));
       f.well.darkSurge = Math.max(0, Math.round(num(s.well.darkSurge)));
       f.well.handFate = Math.max(0, Math.round(num(s.well.handFate)));
@@ -3249,7 +3264,8 @@ const WELL_BUFF_TIMED = [
   { k: 'streakMaxUntil', icon: '👆', name: 'AUTO-CLICKER', desc: 'MAX tap streak (+30%) on the Train tab', scope: 'TRAIN' },
   { k: 'streakOilUntil', icon: '🛢️', name: 'STREAK OIL', desc: 'Tap-streak XP bonus ×2', scope: 'TRAIN' },
   { k: 'fortuneUntil',   icon: '👑', name: 'FORTUNE DOUBLE', desc: 'The FORTUNE pot grows ×2', scope: 'SLOTS' },
-  { k: 'gardenAutoUntil',icon: '⏩', name: 'GARDEN AUTO', desc: 'Every garden round snaps straight to the bloom', scope: 'FLOWER' },
+  { k: 'gardenAutoUntil',icon: '⏩', name: 'GARDEN FAST', desc: 'Every garden round snaps straight to the bloom', scope: 'FLOWER' },
+  { k: 'slotFastUntil',  icon: '⏩', name: 'SLOT FAST', desc: 'Every slot spin snaps straight to the result', scope: 'SLOTS' },
   { k: 'gardenPassUntil',icon: '⛰️', name: 'GARDEN PASS', desc: 'Your garden bet cap is one zone tier higher (doubled in Wildarnas)', scope: 'FLOWER' },
 ];
 const WELL_BUFF_USES = [
@@ -3332,6 +3348,63 @@ function collectActiveBuffs() {
   if ((state.maxBetBonus || 0) > 0)
     out.push({ key: 'wellp:raiser', icon: '💵', name: 'BET RAISER', desc: 'MAX BET +' + fmt(CONFIG.MAXBET_BONUS_STEP) + ' each — lifts your max bet in every game, ' + fmt(CONFIG.MAXBET_BONUS_MAX) + ' total, yours until reset', scope: 'ALL GAMES', source: '🪣 WELL · SHOP', cls: 'well perm', uses: Math.max(1, Math.round((state.maxBetBonus || 0) / CONFIG.MAXBET_BONUS_STEP)), perm: true });
   return out;
+}
+/* TAP-TO-READ (wish chips) — the full info behind a banked wish chip on the
+   slots / flower chip rows (#slot-wishes / #fg-wishes). The chips are the SHORT
+   label only; the popover (showWishPop) re-reads all of this — icon, name,
+   FULL desc (with the live value landed, e.g. the rolled GARDEN RAIN %), scope,
+   and the meta line (uses banked / time left / window left). Same pattern as
+   the slots blessing pill (#buff-timer → #bless-pop). Pure read — headless-safe. */
+function wellWishInfo(k) {
+  const w = state && state.well;
+  if (!w || !k) return null;
+  const def = WELL_BUFF_TIMED.find(x => x.k === k) || WELL_BUFF_USES.find(x => x.k === k);
+  if (!def) return null;
+  const now = Date.now();
+  let desc = def.desc;
+  if (k === 'gardenRain' && w.gardenRainPct) desc = `Your garden wins spill ${w.gardenRainPct}% of the stake back as coins`;
+  const meta = [];
+  if (k.slice(-5) === 'Until') { // timed window — time left
+    if ((w[k] || 0) > now) meta.push(fmtDur(w[k] - now) + ' left');
+  } else { // N-use charges — count banked (+ optional expiry window)
+    const n = w[k];
+    if (n > 0) meta.push('×' + n + ' use' + (n > 1 ? 's' : '') + ' banked');
+    if (def.u && (w[def.u] || 0) > now) meta.push('window ' + fmtDur(w[def.u] - now));
+  }
+  return { key: k, icon: def.icon, name: def.name, desc, scope: def.scope, meta: meta.join(' · ') };
+}
+let wishPopTimer = null;
+let wishPopKey = null;
+function showWishPop(key, anchor) {
+  const info = wellWishInfo(key);
+  if (!info) return false;
+  const pop = $('#wish-pop');
+  if (!pop) return false;
+  $('#wp-ico').textContent = info.icon || '✨';
+  $('#wp-name').textContent = info.name || 'Wish';
+  $('#wp-desc').textContent = info.desc || '';
+  const scopeEl = $('#wp-scope');
+  if (scopeEl) scopeEl.textContent = info.scope ? '· ' + info.scope + ' ·' : '';
+  $('#wp-meta').textContent = info.meta || '';
+  if (anchor && typeof window !== 'undefined' && anchor.getBoundingClientRect) {
+    const r = anchor.getBoundingClientRect();
+    const pw = pop.offsetWidth || 280;
+    const left = Math.max(8, Math.min(window.innerWidth - pw - 8, (r.left + r.right) / 2 - pw / 2));
+    pop.style.left = left + 'px';
+    pop.style.top = Math.max(8, r.top + (anchor.offsetHeight || 20) + 6) + 'px';
+  }
+  pop.classList.remove('hidden');
+  wishPopKey = key;
+  clearTimeout(wishPopTimer);
+  wishPopTimer = setTimeout(hideWishPop, 6000);
+  return true;
+}
+function hideWishPop() {
+  const pop = $('#wish-pop');
+  if (pop) pop.classList.add('hidden');
+  clearTimeout(wishPopTimer);
+  wishPopTimer = null;
+  wishPopKey = null;
 }
 let buffTraySig = '';
 let buffTrayKeys = '';
@@ -3652,36 +3725,40 @@ function finishBlessRound(id) {
 
 /* ---------------- UPGRADES (CONFIG.UPGRADES) — yours UNTIL RESET ----------------
    Coin sinks that last the whole run (a reset wipes them, like everything else):
-     · AUTO FAST (1M)        — spins snap straight to the result
+     · SLOT FAST (1M)        — spins snap straight to the result
      · GARDEN FAST (1M)      — Flower Garden rounds snap straight to the bloom
      · LIFETIME ZONE (10M)   — current zone can never re-lock (one per zone)
      · MAX BET +1K (200K)    — your max bet +1,000 XP (5 buys, +5K total)
      · SPIN WHILE AWAY (500k)— bank 100 AFK spins (stacks)
    Zone-scoped purchases apply to the zone the player is currently entitled
    to (effectiveZone), so a demotion can never claw one back. */
-/* AUTO FAST toggle — the upgrade is owned for the run (state.autofast), but the
-   player can flip the fast-snap OFF to enjoy the full reel spin (and back on).
-   Defaults ON. The spin path checks autofastActive(), never the raw flag. */
+/* SLOT FAST — the permanent upgrade is owned for the run (state.autofast), but
+   the player can flip the fast-snap OFF to enjoy the full reel spin (and back
+   on). Defaults ON. The well's SLOT FAST (1 h timed buff) also fast-snaps, even
+   without the upgrade owned. The spin path checks autofastActive(), never the
+   raw flag. */
 function autofastActive() {
+  // SLOT FAST (well reward): a timed fast-snap window works even without the owned upgrade
+  if (state && state.well && state.well.slotFastUntil > Date.now()) return true;
   return !!(state && state.autofast && state.autofastOn !== false);
 }
 function toggleAutofast() {
   if (!state) return;
-  if (!state.autofast) { showToast('NOT OWNED', 'Buy AUTO FAST in the Shop to enable it.'); return; }
+  if (!state.autofast) { showToast('NOT OWNED', 'Buy SLOT FAST in the Shop to enable it.'); return; }
   state.autofastOn = (state.autofastOn === false);
   /* #40 — the text names WHERE it applies: the SLOTS table. The Flower Garden's
      fast-snap lives under its own GARDEN FAST toggle (same idea, separate switch). */
-  showToast(state.autofastOn ? '⏩ AUTO FAST ON' : '🎰 AUTO FAST OFF',
+  showToast(state.autofastOn ? '⏩ SLOT FAST ON' : '🎰 SLOT FAST OFF',
             state.autofastOn ? 'SLOT spins snap straight to the result. (The garden has its own GARDEN FAST toggle.)'
                             : 'SLOTS: full reel spins restored — take the tension back.');
   renderShop();
   scheduleSave();
 }
-/* GARDEN FAST toggle — the same deal as AUTO FAST, for the Flower Garden: owned
+/* GARDEN FAST toggle — the same deal as SLOT FAST, for the Flower Garden: owned
    for the run (state.gardenfast), flipable OFF to watch every seed grow (and back
    on). Defaults ON. The plant path checks gardenFastActive(), never the raw flag. */
 function gardenFastActive() {
-  // GARDEN AUTO (well reward): a timed fast-snap window works even without the owned upgrade
+  // GARDEN FAST (well reward): a timed fast-snap window works even without the owned upgrade
   if (state && state.well && state.well.gardenAutoUntil > Date.now()) return true;
   return !!(state && state.gardenfast && state.gardenfastOn !== false);
 }
@@ -3690,9 +3767,9 @@ function toggleGardenFast() {
   if (!state.gardenfast) { showToast('NOT OWNED', 'Buy GARDEN FAST in the Shop to enable it.'); return; }
   state.gardenfastOn = (state.gardenfastOn === false);
   /* #40 — the text names WHERE it applies: the FLOWER GARDEN. The slots' fast-snap
-     lives under its own AUTO FAST toggle (same idea, separate switch). */
+     lives under its own SLOT FAST toggle (same idea, separate switch). */
   showToast(state.gardenfastOn ? '⏩ GARDEN FAST ON' : '🌸 GARDEN FAST OFF',
-            state.gardenfastOn ? 'FLOWER GARDEN rounds snap straight to the bloom. (Slots have their own AUTO FAST toggle.)'
+            state.gardenfastOn ? 'FLOWER GARDEN rounds snap straight to the bloom. (Slots have their own SLOT FAST toggle.)'
                               : 'GARDEN: full blooms restored — let the seeds take their time.');
   renderShop();
   scheduleSave();
@@ -3702,11 +3779,11 @@ function buyUpgrade(id) {
   if (!u || !state) return;
   const zo = effectiveZone();
   if (u.id === 'autofast') {
-    if (state.autofast) { showToast('ALREADY OWNED', 'AUTO FAST is yours until you reset — you already have it.'); return; }
-    if ((state.coins || 0) < u.price) { showToast('NOT ENOUGH COINS', `Need ${fmt(u.price)} 🪙 for AUTO FAST.`); return; }
+    if (state.autofast) { showToast('ALREADY OWNED', 'SLOT FAST is yours until you reset — you already have it.'); return; }
+    if ((state.coins || 0) < u.price) { showToast('NOT ENOUGH COINS', `Need ${fmt(u.price)} 🪙 for SLOT FAST.`); return; }
     state.coins -= u.price;
     state.autofast = true;
-    showToast('⏩ AUTO FAST', 'Every spin now snaps straight to the result. Yours until you reset.');
+    showToast('⏩ SLOT FAST', 'Every spin now snaps straight to the result. Yours until you reset.');
   } else if (u.id === 'gardenfast') {
     if (state.gardenfast) { showToast('ALREADY OWNED', 'GARDEN FAST is yours until you reset — you already have it.'); return; }
     if ((state.coins || 0) < u.price) { showToast('NOT ENOUGH COINS', `Need ${fmt(u.price)} 🪙 for GARDEN FAST.`); return; }
@@ -3836,18 +3913,21 @@ function xpGrantedAmount(amount) {
 function addXP(skill, amount, fromTraining) {
   const amt = xpGrantedAmount(amount); // PET BONUS (across the board) applied centrally here
   const before = state.skills[skill].xp;
-  // A MAX (level 120) skill's XP is UNBOUNDED on the way up — it climbs past the
-  // 120 threshold (XP_TABLE[120]) up to the 200M cap so you can keep farming it.
-  // The bottom is guarded separately by removeXP's unconditional 120-floor. No top
-  // clamp: levelFromXP() already clamps any xp >= MAX_XP to level 120.
-  state.skills[skill].xp = Math.max(0, before + amt);
+  // A MAX (level 120) skill's XP climbs past the 120 threshold (XP_TABLE[120]) up to
+  // the 200M HARD CAP (CONFIG.MAX_XP), then stops. The cap is enforced HERE (Option A):
+  // a grant that crosses the cap lands exactly on it (199,999,999 + 1,000 → 200,000,000),
+  // and no skill can ever hold more than MAX_XP — which also makes the 32-bit `| 0` wrap
+  // in load() unreachable (200M << 2^31). The bottom is guarded separately by
+  // removeXP's unconditional 120-floor. levelFromXP() still clamps reads defensively.
+  state.skills[skill].xp = Math.min(CONFIG.MAX_XP, Math.max(0, before + amt));
   // TRAIN XP (Task 2, Duel Arena): the TRAIN-tab path is the ONLY source that bumps
   // trainXP — the "training vs hoard" split the win-chance formula depends on. It is a
-  // monotonic high-water mark (never reduced by removeXP) and is clamped later in the
-  // power model, so it can safely exceed any single skill's live xp.
+  // monotonic high-water mark (never reduced by removeXP), so it may exceed the live
+  // xp when a loss drained it — but never the per-skill 200M cap (the power model
+  // normalizes against XP_TABLE[120] and clamps, so capping here is behavior-neutral).
   if (fromTraining && amt > 0) {
     const _s = state.skills[skill];
-    _s.trainXP = Math.max(0, (_s.trainXP || 0) + amt);
+    _s.trainXP = Math.min(CONFIG.MAX_XP, Math.max(0, (_s.trainXP || 0) + amt));
   }
   const ups = levelUpCount(before, state.skills[skill].xp);
   if (ups > 0) onLevelUps(skill, levelFromXP(state.skills[skill].xp), ups);
@@ -4099,15 +4179,18 @@ function master99Banner(skill, bounty, stage = 1) {
   const name = b.querySelector('.m99-name');
   const bonus = b.querySelector('.m99-bonus');
   const pay = b.querySelector('.m99-bounty');
+  const note = b.querySelector('.m99-note');
   if (icon) icon.textContent = meta.icon;
   if (stage === 2) {
     if (name) name.textContent = meta.name + ' · MASTER 120 — CAPE L2';
     if (bonus) bonus.textContent = `Cape upgraded — worth +${perPct * 2}% slot winnings (all capes: +${totalPct}%)`;
-    if (pay) pay.textContent = `+${fmt(bounty)} 🪙 L2 bounty · XP locked at 120`;
+    if (pay) pay.textContent = `+${fmt(bounty)} 🪙 L2 bounty · skill locked at 120 until reset`;
+    if (note) note.textContent = 'This skill can no longer lose XP — locked at 120 until reset. Your cape follows you on every spin.';
   } else {
     if (name) name.textContent = meta.name + ' · MASTER 99';
     if (bonus) bonus.textContent = `Cape earned — +${perPct}% slot winnings (${capes}/${SKILLS.length})`;
     if (pay) pay.textContent = `+${fmt(bounty)} 🪙 mastery bounty · next: Lv 120 upgrades it`;
+    if (note) note.textContent = 'Your cape follows you on every spin.'; // Lv-99 note is CAPE-ONLY: the XP-loss/lock wording is the Lv-120 banner's alone (user ruling)
   }
   b.classList.remove('hidden');
   if (b.offsetWidth !== undefined) void b.offsetWidth; // restart the transition
@@ -4733,6 +4816,14 @@ function refreshBurgerStates() {
   if (hapState) hapState.textContent = hapOn ? 'ON' : 'OFF';
   const hapRow = $('#bm-haptic');
   if (hapRow) hapRow.classList.toggle('off', !hapOn);
+  // LOW DETAIL row — same honesty rule: the label is always live (the burger
+  // menu is global, so this holds on every tab). ON = the mode is active (gold),
+  // OFF = the default. Mirrors applyLowDetailUI() so the two never disagree.
+  const ldOn = lowDetailOn();
+  const ldState = $('#bm-lowdetail-state');
+  if (ldState) ldState.textContent = ldOn ? 'ON' : 'OFF';
+  const ldRow = $('#bm-lowdetail');
+  if (ldRow) { ldRow.classList.toggle('on', ldOn); ldRow.setAttribute('aria-checked', ldOn ? 'true' : 'false'); }
 }
 /* LOW DETAIL MODE (Help tab): when the player opts in for a weak device, the
    graphic-heavy spawners no-op so no DOM nodes / GPU passes are created at all.
@@ -4745,6 +4836,28 @@ function fxEnabled() {
    outlives the interest. 1 = full show, 0.35 = the same order of events, shorter. */
 function fxScale() {
   return (state && state.ui && state.ui.lowDetail === true) ? 0.35 : 1;
+}
+/* LOW DETAIL TOGGLE SHARED STATE — one source of truth for every visible switch:
+   the burger-menu SETTINGS row (#bm-lowdetail — global, the same on EVERY tab)
+   AND the Help-tab button (#btn-lowdetail). Both read state.ui.lowDetail;
+   applyLowDetailUI() refreshes the body class + every control at once.
+   Headless-safe (the test $ stub tolerates every touch). */
+function lowDetailOn() {
+  return !!(state && state.ui && state.ui.lowDetail === true);
+}
+function applyLowDetailUI() {
+  const on = lowDetailOn();
+  if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('low-detail', on);
+  const helpBtn = $('#btn-lowdetail');
+  if (helpBtn) {
+    helpBtn.classList.toggle('lowdetail-on', on);
+    helpBtn.setAttribute('aria-checked', on ? 'true' : 'false');
+    helpBtn.textContent = on ? '🔋 LOW DETAIL: ON' : '🔋 LOW DETAIL: OFF';
+  }
+  const bmState = $('#bm-lowdetail-state');
+  if (bmState) bmState.textContent = on ? 'ON' : 'OFF';
+  const bmRow = $('#bm-lowdetail');
+  if (bmRow) { bmRow.classList.toggle('on', on); bmRow.setAttribute('aria-checked', on ? 'true' : 'false'); }
 }
 function confetti(n = 60) {
   if (!fxEnabled()) return; // low-detail: skip the whole particle shower
@@ -5325,11 +5438,26 @@ function showXPPopover(skill) {
   $('#xp-pop-need').textContent = next ? (fmt(next - cur) + ' XP to go') : 'Maxed out';
   const pct = next ? Math.min(100, ((cur - XP_TABLE[lvl]) / (XP_TABLE[lvl + 1] - XP_TABLE[lvl])) * 100) : 100;
   $('#xp-pop-fill').style.width = pct + '%';
-  // 99 MASTERY — flag a maxed + caped skill so the player sees the XP lock + bonus
+  // MASTERY callout in the nameplate. The XP LOCK is real ONLY at 120 (skillIsMaxed):
+  // a 99–119 L1-cape skill can STILL lose XP, so the line must not claim a lock there.
+  //   · 120 (L2 cape): "MASTERED — skill locked at 120 until reset · +2% slot winnings"
+  //   · 99–119 (L1 cape): "CAPE — +1% slot winnings · XP locks at 120"
   const mastered = ownsCape(skill);
   pop.classList.toggle('mastered', mastered);
   const mEl = $('#xp-pop-mastered');
-  if (mEl) mEl.classList.toggle('hidden', !mastered);
+  if (mEl) {
+    const cl = capeLevel(skill);
+    const pct = cl * Math.round(CONFIG.CAPE_WIN_BONUS_PER * 100); // L1→1, L2→2
+    if (skillIsMaxed(skill)) {
+      mEl.textContent = '🧣 MASTERED — skill locked at 120 until reset · +' + pct + '% slot winnings';
+      mEl.classList.remove('hidden');
+    } else if (mastered) {
+      mEl.textContent = '🧣 CAPE — +' + pct + '% slot winnings · XP locks at 120';
+      mEl.classList.remove('hidden');
+    } else {
+      mEl.classList.add('hidden');
+    }
+  }
   pop.classList.remove('hidden', 'fadeout');
   // countdown starts on finger release (click = release); the solid overlay fades after 3s
   clearTimeout(xpTimer);
@@ -6496,22 +6624,24 @@ function renderSlots() {
   // flower game's #fg-wishes: one chip per banked well buff that affects the slots.
   // x-use charges show "· N" (uses left); timed windows show a plain name. Hidden
   // when nothing is banked (:empty), so zero clutter. Re-populated on every render.
+  // TAP-TO-READ: each chip is a BUTTON (data-wish=key) — tapping re-reads the
+  // wish's FULL effect in the #wish-pop popover, same as the slots blessing pill.
   const sw = $('#slot-wishes');
   if (sw) {
     const w = state.well;
     const now = Date.now();
     const bits = [];
     if (w) {
-      if (w.fortuneUntil > now) bits.push('👑 FORTUNE');
-      if (w.lucky > 0) bits.push('🍀 LUCKY · ' + w.lucky);
-      if (w.golden > 0) bits.push('✨ GOLDEN · ' + w.golden);
-      if (w.magnet > 0) bits.push('🧲 MAGNET · ' + w.magnet);
-      if (w.fever > 0) bits.push('🔥 FEVER · ' + w.fever);
-      if (w.summon > 0) bits.push('⚡ SUMMON · ' + w.summon);
-      if (w.blessQueue > 0) bits.push('🌩️ QUEUE · ' + w.blessQueue);
+      if (w.fortuneUntil > now) bits.push(['fortuneUntil', '👑 FORTUNE']);
+      if (w.lucky > 0) bits.push(['lucky', '🍀 LUCKY · ' + w.lucky]);
+      if (w.golden > 0) bits.push(['golden', '✨ GOLDEN · ' + w.golden]);
+      if (w.magnet > 0) bits.push(['magnet', '🧲 MAGNET · ' + w.magnet]);
+      if (w.fever > 0) bits.push(['fever', '🔥 FEVER · ' + w.fever]);
+      if (w.summon > 0) bits.push(['summon', '⚡ SUMMON · ' + w.summon]);
+      if (w.blessQueue > 0) bits.push(['blessQueue', '🌩️ QUEUE · ' + w.blessQueue]);
     }
     sw.innerHTML = bits.length
-      ? bits.map(b => `<span class="slot-wish">${b}</span>`).join('')
+      ? bits.map(p => `<button type="button" class="slot-wish" data-wish="${p[0]}" aria-label="${p[1]} — tap to read">${p[1]}</button>`).join('')
       : '';
   }
 }
@@ -6803,7 +6933,7 @@ function wellRewardCatalogHTML() {
     <div class="wr-tier" style="--tier:${W.TIER_COLORS[t]}">
       <div class="wr-tier-head">${W.TIER_NAMES[t]}</div>
       ${(W.REWARDS[t] || []).map(r => `
-        <div class="wr-row"><span class="wr-ico">${r.icon}</span><span class="wr-name">${r.name}</span><span class="wr-desc">${r.desc}</span></div>`).join('')}
+        <div class="wr-row"><span class="wr-ico">${r.icon}</span><span class="wr-text"><span class="wr-name">${r.name}</span><span class="wr-desc">${r.desc}</span></span></div>`).join('')}
     </div>`).join('');
 }
 /* EDGE OF THE COIN — +1% flip odds per grant (cap +10% → 60% total). Used by
@@ -6924,8 +7054,8 @@ function wellPetMissing() {
    The player may hold at most CONFIG.WISHING_WELL.ACTIVE_WISH_CAP active
    wishes at once (the "Active Wish Shelf"). Instant / one-time / permanent-
    until-reset wishes do NOT occupy a slot, and neither do a few timed buffs
-   (auto-clicker, streak oil, fortune double, max-time, garden auto, garden
-   pass, night shift) — those stay in the well (still roll + grant) but skip
+   (auto-clicker, streak oil, fortune double, max-time, slot fast, garden
+   fast, garden pass, night shift) — those stay in the well (still roll + grant) but skip
    the shelf. The AFK Voucher is a spin bank (not a timed buff), so it does
    not either. See wellWishIsActive() below. */
 const WELL_ACTIVE_WISH_IDS = [
@@ -6937,7 +7067,7 @@ function wellWishIsActive(id) {
   return WELL_ACTIVE_WISH_IDS.indexOf(id) !== -1;
 }
 /* How many shelf-counted active wishes the player is currently holding.
-   (The 7 excluded timed buffs still grant their effect but skip the shelf —
+   (The 8 excluded timed buffs still grant their effect but skip the shelf —
    see WELL_ACTIVE_WISH_IDS.) Pure read over existing state — no new save key,
    so old saves stay valid. */
 function wellActiveCount() {
@@ -7087,13 +7217,14 @@ function wellRollPreview(reward, cost) {
       break;
     case 'w_autofast':
       if (state.autofast) {
-        // DUPLICATE — AUTO FAST is already yours permanently: the offering returns
-        // at the Rare rate (100%), paid at the reveal so a "WALK AWAY" can't strand it.
+        // DUPLICATE — SLOT FAST is already yours permanently (the Shop upgrade):
+        // a timed copy would add nothing, so the offering returns at the Rare
+        // rate (100%), paid at the reveal so a "WALK AWAY" can't strand it.
         const compAF = wellDupeComp(cost, 'R');
         if (compAF > 0) state.coins = capCoinAdd(state.coins, compAF); // COIN CAP clamps
         out.dupeComp = compAF;
       } else {
-        M.push({ type: 'setAutofast' }); // gifted silently — no toast, no coin charge
+        M.push({ type: 'maxWell', key: 'slotFastUntil', value: now + W.SLOT_FAST_MS }); // SLOT FAST for an hour
       }
       break;
     case 'w_pet':
@@ -7112,15 +7243,15 @@ function wellRollPreview(reward, cost) {
       if (!got.length) {
         out.allOwned = true; // every pet already yours → the "followed" message
         // DUPLICATE — no pet left to give: the offering returns at the reward's
-        // tier (WILD COMPANION Rare 100% · PET SHOWER Epic 125%), paid at reveal.
-        const compP = wellDupeComp(cost, (reward.id === 'w_petshower') ? 'E' : 'R');
+        // tier (WILD COMPANION Epic 125% · PET SHOWER Legendary 150%), paid at reveal.
+        const compP = wellDupeComp(cost, (reward.id === 'w_petshower') ? 'L' : 'E');
         if (compP > 0) state.coins = capCoinAdd(state.coins, compP); // COIN CAP clamps
         out.dupeComp = compP;
       } else if (reward.id === 'w_petshower' && got.length === 1) {
         // PET SHOWER with only ONE pet left in the world: the remaining companion
-        // still joins, and the missing second pet is compensated at HALF the Epic
-        // rate (125% ÷ 2 = 62.5% of the offering), paid at the reveal.
-        const compHalf = Math.max(0, Math.round((cost || 0) * (((W.DUPE_COMP || {}).E) || 1.25) / 2));
+        // still joins, and the missing second pet is compensated at HALF the
+        // Legendary rate (150% ÷ 2 = 75% of the offering), paid at the reveal.
+        const compHalf = Math.max(0, Math.round((cost || 0) * (((W.DUPE_COMP || {}).L) || 1.50) / 2));
         if (compHalf > 0) state.coins = capCoinAdd(state.coins, compHalf); // COIN CAP clamps
         out.dupeComp = (out.dupeComp || 0) + compHalf;
         out.petShowerHalf = true; // the reveal names the half-rate compensation
@@ -7153,9 +7284,9 @@ function wellRollPreview(reward, cost) {
     case 'w_raiser':
       if ((state.maxBetBonus || 0) >= (CONFIG.MAXBET_BONUS_MAX || 5000)) {
         // AT CAP (DUPLICATE) — the wish grants nothing, so the offering returns at
-        // the Epic rate (125%) IMMEDIATELY (not on "TAKE IT"): a "WALK AWAY" can
+        // the Rare rate (100%) IMMEDIATELY (not on "TAKE IT"): a "WALK AWAY" can
         // never strand the player's coins.
-        const compR = wellDupeComp(cost, 'E');
+        const compR = wellDupeComp(cost, 'R');
         if (compR > 0) state.coins = capCoinAdd(state.coins, compR); // COIN CAP clamps
         out.raiserCap = true; // the reveal spells out the refund
         out.dupeComp = compR;
@@ -7483,7 +7614,7 @@ function wellResolveTicket(item) {
   let name = '';
   if (item && item.kind === 'upgrade') {
     state.autofast = state.autofast; // no-op keep
-    if (item.id === 'autofast') { state.autofast = true; name = 'AUTO FAST'; }
+    if (item.id === 'autofast') { state.autofast = true; name = 'SLOT FAST'; }
     else if (item.id === 'lifetime') {
       if (state.wildarnasUnlocked === true) {
         // The frontier has opened — a zone-lock has nothing left to lock, so the
@@ -7636,9 +7767,9 @@ function openWellCrate(res) {
   if (res.nibble) d.push(fmt(res.nibble.xp) + ' XP → ' + ((SKILL_META[res.nibble.sk] || { name: res.nibble.sk }).name).toUpperCase());
   if (res.pets && res.pets.length) d.push(res.pets.map(sk => (SKILL_META[sk] || { name: sk }).name).join(', ') + ' — a new ' + (res.pets.length > 1 ? 'companions join' : 'companion joins') + ' you');
   if (res.allOwned) d.push('you have a funny feeling like you would have been followed');
-  if (res.raiserCap) d.push('you\u2019re already at the cap — the gods pay you ' + fmt(res.dupeComp != null ? res.dupeComp : (res.cost || 0)) + ' 🪙 in its place'); // BET RAISER at the +5K cap: the offering returns at the Epic rate (125%)
+  if (res.raiserCap) d.push('you\u2019re already at the cap — the gods pay you ' + fmt(res.dupeComp != null ? res.dupeComp : (res.cost || 0)) + ' 🪙 in its place'); // BET RAISER at the +5K cap: the offering returns at the Rare rate (100%)
   else if (res.dupeComp) d.push('the wish was already yours — the gods pay +' + fmt(res.dupeComp) + ' 🪙 in its place'); // DUPLICATE → tier-scaled coins
-  if (res.petShowerHalf) d.push('one companion was all that was left — the missing pet is paid at half the Epic rate'); // PET SHOWER 1-left
+  if (res.petShowerHalf) d.push('one companion was all that was left — the missing pet is paid at half the Legendary rate'); // PET SHOWER 1-left
   if (res.scrap && res.scrap.length) d.push(res.scrap.length === 1 ? '1 raw item lands in your pack.' : res.scrap.length + ' raw items from a random skill land in your pack. I guess you\u2019ll never know.'); // #35/#36
   if (res.maxtime) { const _b = (CONFIG.BOOSTS || []).find(x => x.id === res.maxtime); d.push((_b ? _b.name : 'A Shop boost') + ' is set to MAX LEVEL + MAX TIME — the countdown resumes as usual'); } // #33 — name the item the blessing was applied to
   if (res.pending === 'skill') d.push('choose a skill to receive the lamp');
@@ -7651,6 +7782,7 @@ function openWellCrate(res) {
   if (reward.id === 'w_gilded') d.push('your next ' + W.GILDED_PLANTINGS + ' plantings wear the GILDED pack');
   if (reward.id === 'w_godsplant') d.push('one free planting at your zone MAX BET — the gods hand you a seed');
   if (reward.id === 'w_gardenauto') d.push('GARDEN FAST for an hour — every round snaps to the bloom');
+  if (reward.id === 'w_autofast') d.push('SLOT FAST for an hour — every spin snaps to the result');
   if (reward.id === 'w_handfate') d.push('your next poker hand steps up one better hand');
   if (reward.id === 'w_darksurge') d.push('your hidden-bloom odds reach their rarest setting for ' + W.DARK_SURGE_PLANTINGS + ' plantings');
   if (reward.id === 'w_gardenpass') d.push((state && effectiveZone && effectiveZone().id === 'wildarnas') ? 'your garden bet cap DOUBLES for an hour' : 'your garden bet cap rises one zone tier for an hour');
@@ -9453,26 +9585,28 @@ function renderFlowers() {
   // BANKED GARDEN WISHES (Wishing Well grants that touch this garden) — a quiet chip row
   // so the player can always see what is waiting to land on the next rounds. Hidden
   // when nothing is banked (zero clutter).
+  // TAP-TO-READ: each chip is a BUTTON (data-wish=key) — tapping re-reads the
+  // wish's FULL effect in the #wish-pop popover, same as the slots blessing pill.
   const wh = $('#fg-wishes');
   if (wh) {
     const w = state.well;
     const bits = [];
     if (w) {
       const now = Date.now();
-      if (w.tilt > 0) bits.push('⚖️ TILT ×' + CONFIG.WISHING_WELL.TILT_MULT + ' · ' + w.tilt);
-      if (w.gardenRain > 0) bits.push('💧 RAIN ' + (w.gardenRainPct || 0) + '% · ' + w.gardenRain);
-      if (w.gildedPlants > 0) bits.push('🌱 GILDED · ' + w.gildedPlants);
-      if (w.darkSurge > 0) bits.push('🖤 DARK SURGE · ' + w.darkSurge);
-      if (w.handFate > 0) bits.push('🎴 HAND OF FATE');
-      if (w.darkFavor > 0) bits.push('🕳️ THE GODS WAIT');
-      if (w.godsPlant > 0) bits.push('🌦️ GODS PLANT');
-      if (w.gardenAutoUntil > now) bits.push('⏩ GARDEN FAST');
-      if (w.gardenPassUntil > now) bits.push('⛰️ GARDEN PASS');
-      if (w.lucky > 0) bits.push('🍀 LUCKY · ' + w.lucky);
-      if (w.golden > 0) bits.push('✨ GOLDEN · ' + w.golden);
+      if (w.tilt > 0) bits.push(['tilt', '⚖️ TILT ×' + CONFIG.WISHING_WELL.TILT_MULT + ' · ' + w.tilt]);
+      if (w.gardenRain > 0) bits.push(['gardenRain', '💧 RAIN ' + (w.gardenRainPct || 0) + '% · ' + w.gardenRain]);
+      if (w.gildedPlants > 0) bits.push(['gildedPlants', '🌱 GILDED · ' + w.gildedPlants]);
+      if (w.darkSurge > 0) bits.push(['darkSurge', '🖤 DARK SURGE · ' + w.darkSurge]);
+      if (w.handFate > 0) bits.push(['handFate', '🎴 HAND OF FATE']);
+      if (w.darkFavor > 0) bits.push(['darkFavor', '🕳️ THE GODS WAIT']);
+      if (w.godsPlant > 0) bits.push(['godsPlant', '🌦️ GODS PLANT']);
+      if (w.gardenAutoUntil > now) bits.push(['gardenAutoUntil', '⏩ GARDEN FAST']);
+      if (w.gardenPassUntil > now) bits.push(['gardenPassUntil', '⛰️ GARDEN PASS']);
+      if (w.lucky > 0) bits.push(['lucky', '🍀 LUCKY · ' + w.lucky]);
+      if (w.golden > 0) bits.push(['golden', '✨ GOLDEN · ' + w.golden]);
     }
     wh.innerHTML = bits.length
-      ? bits.map(b => `<span class="fg-wish">${b}</span>`).join('')
+      ? bits.map(p => `<button type="button" class="fg-wish" data-wish="${p[0]}" aria-label="${p[1]} — tap to read">${p[1]}</button>`).join('')
       : '';
   }
   const row = $('#fg-row');
@@ -10554,7 +10688,7 @@ async function spin() {
   renderStrips(strips);
   void document.querySelector('.reel-frame').offsetHeight; // force reflow
   settleStrips(durs);
-  if (autofastActive() && !isBonus) fastForwardReels(); // AUTO FAST (owned + toggle ON): snap to the result — bonus rounds keep their tension
+  if (autofastActive() && !isBonus) fastForwardReels(); // SLOT FAST (owned + toggle ON): snap to the result — bonus rounds keep their tension
   // reel clunks land as each reel settles (staggered with the settle durations)
   for (let r = 0; r < 4; r++) {
     const ms = durs ? durs[r] : (CONFIG.REEL_SPIN_BASE_MS + r * CONFIG.REEL_SPIN_STEP_MS);
@@ -11776,7 +11910,7 @@ function renderShop() {
     }
     const afford = (state.coins || 0) >= u.price;
     const fastOwnedToggle = (isFast && owned);
-    /* #40 — the toggle names the GAME it drives: AUTO FAST = SLOTS, GARDEN FAST =
+    /* #40 — the toggle names the GAME it drives: SLOT FAST = SLOTS, GARDEN FAST =
        the FLOWER GARDEN. Each card says where its switch reaches. */
     const fastGame = (u.id === 'autofast') ? 'SLOTS' : 'GARDEN';
     const upgBtn = fastOwnedToggle
@@ -11785,7 +11919,7 @@ function renderShop() {
     const upgStatus = fastOwnedToggle
       ? ((u.id === 'autofast') ? (fastOn ? 'SLOTS · fast spins on' : 'SLOTS · full reels on') : (fastOn ? 'GARDEN · fast blooms on' : 'GARDEN · full blooms on'))
       : (owned ? (mbCap ? 'cap reached — fully raised' : 'yours until reset') : (afford ? 'Ready' : `Need ${fmt(u.price - (state.coins || 0))} more 🪙`));
-    // AUTO FAST / GARDEN FAST — the nameplate is the visible ON/OFF toggle:
+    // SLOT FAST / GARDEN FAST — the nameplate is the visible ON/OFF toggle:
     // ON = bright (reads like an unpurchased upgrade), OFF = greyed (reads like a
     // maxed-out upgrade). The owned gold border stays in both states.
     const fastStateCls = fastOwnedToggle ? (fastOn ? ' fast-on' : ' fast-off') : '';
@@ -11868,7 +12002,7 @@ function renderShop() {
         </div>
         <div class="well-shelf">
           <div class="well-shelf-head">ACTIVE WISHES <span class="well-shelf-num${shelfFull ? ' full' : ''}">${activeCount} / ${activeCap}</span></div>
-          <div class="well-shelf-note">${shelfFull ? 'shelf full — the well is sealed: use a wish, or let one expire, to open a slot' : 'hold up to ' + activeCap + ' active wishes. Instant wishes take no slot, and neither do these timed buffs: auto-clicker, streak oil, fortune double, max-time, garden auto, garden pass, night shift'}</div>
+          <div class="well-shelf-note">${shelfFull ? 'shelf full — the well is sealed: use a wish, or let one expire, to open a slot' : 'hold up to ' + activeCap + ' active wishes. Instant wishes take no slot, and neither do these timed buffs: auto-clicker, streak oil, fortune double, max-time, slot fast, garden fast, garden pass, night shift'}</div>
         </div>
       </div>
       <div class="boost-card well-rewards-card">
@@ -12877,6 +13011,40 @@ function init() {
     showBlessPop();
   });
 
+  // WISH-CHIP TAP-TO-READ (SLOTS #slot-wishes + FLOWER #fg-wishes) — one DELEGATED
+  // listener per chip row (both rows' innerHTML is rebuilt on EVERY render —
+  // delegation on the persistent container survives that). Tap a chip → the
+  // #wish-pop card re-reads the FULL wish effect (icon, name, desc, scope,
+  // uses/time left), same pattern as the blessing pill above. Re-tap the SAME
+  // chip to close; tap any chip while one is open to switch to it; tap outside
+  // to dismiss; auto-hides after 6s.
+  const wireWishRow = (sel) => {
+    const c = $(sel);
+    if (!c || c.__wishWired) return;
+    c.__wishWired = true;
+    c.addEventListener('click', (e) => {
+      const chip = (e.target && e.target.closest) ? e.target.closest('[data-wish]') : null;
+      if (!chip) return;
+      e.stopPropagation();
+      const k = chip.dataset && chip.dataset.wish;
+      if (!k) return;
+      if (wishPopKey === k) { hideWishPop(); return; } // re-tap = close
+      audio.click();
+      vibrate(10);
+      showWishPop(k, chip); // a stale chip (key no longer resolvable) closes quietly
+    });
+  };
+  wireWishRow('#slot-wishes');
+  wireWishRow('#fg-wishes');
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('click', (e) => {
+      const pop = $('#wish-pop');
+      if (!pop || pop.classList.contains('hidden')) return;
+      if (e.target && e.target.closest && e.target.closest('#wish-pop')) return; // tap inside = keep reading
+      hideWishPop();
+    });
+  }
+
   // GO TRAIN NOW — the nameplate button (works on every tab; the popover lives outside
   // all tabs and the skill grid, so no tap-to-spin / grid handler intercepts it)
   if ($('#xp-pop-train')) $('#xp-pop-train').addEventListener('click', (e) => { e.stopPropagation(); goTrainNow(); });
@@ -13051,26 +13219,29 @@ function init() {
 
   refreshBurgerStates();
 
-  // LOW DETAIL MODE (Help tab) — opt-in perf escape hatch. Off by default so the
-  // full FX stay on; turning it on flips the body class (CSS neutralizes the heavy
-  // animations/shadows) AND the JS spawner gate above stops creating DOM nodes.
-  if ($('#btn-lowdetail')) {
-    const ldBtn = $('#btn-lowdetail');
-    const applyLowDetail = () => {
-      const on = !!(state.ui && state.ui.lowDetail === true);
-      if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('low-detail', on);
-      ldBtn.classList.toggle('lowdetail-on', on);
-      ldBtn.setAttribute('aria-checked', on ? 'true' : 'false');
-      ldBtn.textContent = on ? '🔋 LOW DETAIL: ON' : '🔋 LOW DETAIL: OFF';
-    };
-    ldBtn.addEventListener('click', () => {
+  // LOW DETAIL MODE — opt-in perf escape hatch, toggleable from TWO places that
+  // share ONE source of truth (lowDetailOn()/applyLowDetailUI()):
+  //   1) the burger menu SETTINGS row (#bm-lowdetail) — the burger menu lives in
+  //      the global top bar, so this option is present and identical on EVERY tab
+  //   2) the Help-tab button (#btn-lowdetail)
+  // Off by default so the full FX stay on; ON flips the body class (CSS
+  // neutralizes the heavy animations/shadows) AND the JS spawner gate stops
+  // creating DOM nodes. Whichever switch you flip, the other always agrees.
+  const wireLowDetail = (sel) => {
+    const b = $(sel);
+    if (!b || b.__ldWired) return;
+    b.__ldWired = true;
+    b.addEventListener('click', () => {
       state.ui = state.ui || {};
-      state.ui.lowDetail = !(state.ui.lowDetail === true);
-      applyLowDetail();
+      state.ui.lowDetail = !lowDetailOn();
+      if (sel === '#bm-lowdetail') audio.click();
+      applyLowDetailUI(); // body class + BOTH controls (burger row + help button)
       save();
     });
-    applyLowDetail();
-  }
+  };
+  wireLowDetail('#bm-lowdetail');
+  wireLowDetail('#btn-lowdetail');
+  applyLowDetailUI();
 
   // WISHING WELL — the static modal buttons (the Shop's offering controls bind
   // themselves inside renderShop(), which fully rebuilds; these modals are static
@@ -13370,7 +13541,7 @@ function init() {
   // when you leave the tab" rule (see setTab) and extends it to the app level:
   // auto-play OFF, and any UNSETTLED flower round / duel fight refunds its full
   // stake (the same "leaving mid-round" contract as switching tabs). The
-  // intentional away-gear — the banked AFK spins (afkSpinsTick / AUTO FAST) and
+  // intentional away-gear — the banked AFK spins (afkSpinsTick / SLOT FAST) and
   // offline earnings — keeps running on its own timers; those are the designed
   // "spin while away" mechanics, NOT the live auto loop. When the player
   // returns, live auto-play is OFF and they re-toggle it, exactly like

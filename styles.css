@@ -165,6 +165,10 @@ button.brand:active{transform:scale(.96);}
 .bm-state{flex:0 0 auto;font-size:10.5px;font-weight:900;letter-spacing:.08em;color:var(--dim);white-space:nowrap;}
 .bm-row.off .bm-state{color:#ff9aa5;}
 .bm-row.off .bm-ico{opacity:.4;}
+/* LOW DETAIL row: ON = the mode is ACTIVE (gold state, like the saved/help glow);
+   OFF = the default dim. The row itself is a normal SETTINGS row on every tab. */
+.bm-row.on .bm-state{color:var(--gold2);}
+.bm-row.on .bm-ico{filter:drop-shadow(0 0 4px rgba(var(--gold-rgb),.55));}
 /* Save row: the transient "Saved ✓" flash lights up the label + state */
 #bm-save.saved .bm-label{color:var(--gold2);}
 #bm-save.saved .bm-state{color:var(--gold2);}
@@ -533,6 +537,22 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 #bp-name{font-size:13px;font-weight:800;color:#dceeff;letter-spacing:.02em;}
 .bp-desc{font-size:11.5px;line-height:1.45;color:#a9c6e2;}
 .bp-time{margin-top:7px;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#7cd6ff;}
+/* WISH-CHIP READ POPOVER — tap a banked well-buff chip (slots #slot-wishes / flower
+   #fg-wishes) to re-read the FULL wish effect. Violet = the Wishing Well's identity
+   (distinct from the blue blessing popover); same shape/size/animation family. */
+.wish-pop{
+  position:fixed;z-index:85;width:280px;
+  background:var(--panel2);border:1.5px solid rgba(196,150,255,.6);border-radius:14px;
+  box-shadow:0 14px 40px rgba(0,0,0,.6), 0 0 20px rgba(196,150,255,.28);
+  padding:10px 12px 12px;animation:buffIn2 .18s ease-out;
+}
+.wish-pop.hidden{display:none;}
+.wp-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.wp-ico{font-size:18px;line-height:1;filter:drop-shadow(0 0 5px rgba(196,150,255,.85));}
+#wp-name{font-size:13px;font-weight:800;color:#efe3ff;letter-spacing:.02em;}
+.wp-scope{margin-left:auto;font-size:9px;font-weight:800;letter-spacing:.08em;color:#b89ae0;white-space:nowrap;}
+.wp-desc{font-size:11.5px;line-height:1.45;color:#cdb9e8;}
+.wp-meta{margin-top:7px;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#d7b8ff;}
 /* BLESSING ACTIVE — blue energy lines run around the machine's perimeter (item 12) */
 .machine.bless-glow{
   border-color:rgba(124,182,255,.75);
@@ -838,6 +858,8 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .payline-readout{font-size:9px;font-weight:800;letter-spacing:.1em;color:var(--gold2);opacity:.85;}
 .bet-mult-label,.bet-amount-label{font-size:9.5px;font-weight:800;letter-spacing:.14em;color:var(--dim);}
 .bet-amount-label{color:var(--gold2);font-size:11px;}
+/* MINIMUM XP BET note (slots, under the TOTAL BET row) — same small-label idiom as .slider-label */
+.bet-min-note{font-size:9px;font-weight:800;letter-spacing:.14em;color:var(--dim);opacity:.85;}
 .slider-label{font-size:9px;font-weight:800;letter-spacing:.14em;color:var(--dim);margin-top:2px;}
 /* REAL-SLOT bet dials: .dial-row = a labelled button group (LINES / PER LINE).
    The buttons share the classic .mult look — selected = lit gold, locked = dimmed. */
@@ -1498,7 +1520,7 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
   box-shadow:0 3px 0 #1a2030, 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.2);
 }
 .boost-card.cooling .bc-status{color:#8b93b0;}
-/* AUTO FAST / GARDEN FAST toggle — green = fast-snap ON, light slate = OFF.
+/* SLOT FAST / GARDEN FAST toggle — green = fast-snap ON, light slate = OFF.
    Higher specificity than the generic .boost-card.maxed .bc-buy dim so the
    state reads. #41: the OFF state was a near-black slate that read as dead —
    it is now a bright periwinkle (clearly lighter, still neutral vs the green). */
@@ -1894,11 +1916,13 @@ body[data-active-tab="train"] .toast.hide{animation-name:toastOutTr;}
 .slot-wishes{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:6px 2px 4px;}
 .slot-wishes:empty{display:none;}
 .slot-wish{
+  appearance:none;-webkit-appearance:none;font-family:inherit;text-align:center;cursor:pointer;
   padding:4px 8px;border-radius:9px;
   background:linear-gradient(135deg,rgba(255,201,66,.18),rgba(255,201,66,.05));
   border:1px solid rgba(255,201,66,.5);
   font-size:10px;font-weight:800;letter-spacing:.03em;color:#ffe6a8;
 }
+.slot-wish:active{transform:scale(.95);filter:brightness(1.3);}
 .machine.shake{animation:shake .45s;}
 @keyframes shake{
   0%,100%{transform:translateX(0);}
@@ -2661,7 +2685,7 @@ button.hm-toggle{width:100%;border:none;background:transparent;cursor:pointer;co
 .upgrade-tag{color:var(--violet);}
 .boost-card.rarity-legendary .upgrade-tag{color:var(--gold2);}
 .boost-card.upgrade .bc-name{color:var(--text);}
-/* AUTO FAST / GARDEN FAST — the nameplate IS the visible ON/OFF switch (the
+/* SLOT FAST / GARDEN FAST — the nameplate IS the visible ON/OFF switch (the
    button + status text still work, but the card itself now reads the state):
      ON  = full brightness, reads like an unpurchased upgrade (bright nameplate,
            whole card lit to 1.0).
@@ -3440,10 +3464,11 @@ body.low-detail .well-cashin-btn{box-shadow:none;}
   font-family:'Cinzel',serif;font-weight:900;font-size:10.5px;letter-spacing:.14em;
   color:var(--tier,#cdd6e6);margin-bottom:3px;text-shadow:0 0 14px rgba(255,255,255,.10);
 }
-.wr-row{display:flex;align-items:baseline;gap:8px;padding:3px 0;}
+.wr-row{display:flex;align-items:flex-start;gap:8px;padding:3px 0;}
 .wr-ico{font-size:15px;flex:0 0 auto;line-height:1.4;}
-.wr-name{font-weight:800;font-size:12.5px;color:#e8edf7;flex:0 0 auto;white-space:nowrap;}
-.wr-desc{font-size:11px;color:#8fa0b8;overflow-wrap:anywhere;}
+.wr-text{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:1 1 auto;min-width:0;}
+.wr-name{font-weight:800;font-size:12.5px;color:#e8edf7;}
+.wr-desc{font-size:11px;color:#8fa0b8;overflow-wrap:anywhere;line-height:1.35;}
 .wr-note{margin-top:11px;font-size:11px;color:#8fa0b8;font-style:italic;line-height:1.5;}
 .wr-note b{color:#cdd6e6;}
 
@@ -3791,11 +3816,13 @@ body.low-detail .wo-hit.just{animation:none;}
 .fg-wishes{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:0 2px 6px;}
 .fg-wishes:empty{display:none;}
 .fg-wish{
+  appearance:none;-webkit-appearance:none;font-family:inherit;text-align:center;cursor:pointer;
   padding:4px 8px;border-radius:9px;
   background:linear-gradient(135deg,rgba(120,220,140,.18),rgba(120,220,140,.05));
   border:1px solid rgba(120,220,140,.5);
   font-size:10px;font-weight:800;letter-spacing:.03em;color:#b8f5c8;
 }
+.fg-wish:active{transform:scale(.95);filter:brightness(1.25);}
 .fgstat{
   flex:1 1 auto;min-width:68px;text-align:center;
   padding:7px 6px;border-radius:10px;

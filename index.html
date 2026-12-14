@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261214f">
+<link rel="stylesheet" href="styles.css?v=20261214p">
 </head>
 <body>
 <div id="app">
@@ -50,6 +50,9 @@
         </button>
         <button class="bm-row" id="bm-haptic" type="button">
           <span class="bm-ico">📳</span><span class="bm-label">Vibrate</span><span class="bm-state" id="bm-haptic-state">ON</span>
+        </button>
+        <button class="bm-row" id="bm-lowdetail" type="button" role="switch" aria-checked="false">
+          <span class="bm-ico">🔋</span><span class="bm-label">Low Detail</span><span class="bm-state" id="bm-lowdetail-state">OFF</span>
         </button>
         <div class="bm-sep"></div>
         <button class="bm-row bm-help" id="bm-help" type="button">
@@ -320,6 +323,7 @@
         <span class="bet-amount-label" id="bet-amount-label">TOTAL BET 50 XP · 5 lines × 10</span>
         <input type="number" id="slot-total-bet-input" class="fg-bet-input" inputmode="numeric" min="1" step="1" placeholder="TOTAL BET" aria-label="Custom total bet (XP)" />
       </div>
+      <div class="bet-min-note">MINIMUM XP BET: 10</div>
       <div class="bet-meta">
         <span id="skill-xp-readout">Mining: 0 / 83 XP to next</span>
         <span id="bet-warn" class="warn hidden"></span>
@@ -412,7 +416,7 @@
   <main id="tab-train" class="tab hidden">
     <div class="train-head">
       <div class="train-head-main">
-        <div class="train-title">SLOW TRAINING: <span id="train-skill-name" class="ts-skill">—</span></div>
+        <div class="train-title">TRAINING: <span id="train-skill-name" class="ts-skill">—</span></div>
         <div class="train-sub" id="train-skill-line">Tap a skill below to select it</div>
         <div class="train-sub train-sub-next hidden" id="train-next-line"></div>
         <!-- SELECTED METHOD — moved OUT of this header into the APP BAR (the same
@@ -511,7 +515,7 @@
       <div id="pet-grid" class="pet-grid"></div>
     </div>
 
-    <!-- MASTERED CAPES — one per skill; each cape = +1% slot winnings (yours until reset) + XP locked at 99 -->
+    <!-- MASTERED CAPES — one per skill; each cape = +1% slot winnings per cape level (yours until reset). XP locks at 120 (not 99). -->
     <div class="inv-pets">
       <div class="inv-pets-head">
         <span class="inv-pets-title">🧣 MASTERED CAPES</span>
@@ -539,7 +543,7 @@
     </div>
 
     <div class="help-section">
-      <div class="hs-title">📖 TUTORIALS</div>
+      <div class="hs-title">📖 TUTORIAL ISLAND</div>
       <div class="help-note">The quick tours no longer pop up on their own — replay them here any time. Each one jumps you to the right tab and walks through it step by step.</div>
       <div class="tut-row">
         <button id="btn-tut-games" class="tut-btn" type="button">🎲 REPLAY GAME HALL TOUR</button>
@@ -674,13 +678,21 @@
     <div id="bp-time" class="bp-time"></div>
   </div>
 
+  <!-- Wish-chip read popover (SLOTS + FLOWER): tap a banked well-buff chip to re-read
+       its FULL effect — same tap-to-read pattern as the blessing pill above -->
+  <div id="wish-pop" class="wish-pop hidden">
+    <div class="wp-head"><span class="wp-ico" id="wp-ico">✨</span><span id="wp-name">Wish</span><span id="wp-scope" class="wp-scope"></span></div>
+    <div id="wp-desc" class="wp-desc"></div>
+    <div id="wp-meta" class="wp-meta"></div>
+  </div>
+
   <!-- XP detail popover -->
   <div id="xp-pop" class="xp-pop hidden">
     <div class="xp-skill" id="xp-pop-skill">Mining</div>
     <div class="xp-levels"><span id="xp-pop-lvl">1</span> <span class="xp-dash">→</span> <span id="xp-pop-next">2</span></div>
     <div class="xp-bar"><div class="xp-fill" id="xp-pop-fill"></div></div>
     <div class="xp-nums"><span id="xp-pop-cur">0 XP</span><span id="xp-pop-need">83 XP</span></div>
-    <div id="xp-pop-mastered" class="xp-mastered hidden">🧣 MASTERED — XP locked at 99 · +1% slot winnings</div>
+    <div id="xp-pop-mastered" class="xp-mastered hidden">🧣 MASTERED — skill locked at 120 until reset · +2% slot winnings</div>
   </div>
 
   <!-- Achievement detail popover — tap any achievement chip on the Help tab to read it -->
@@ -747,8 +759,8 @@
     <div class="m99-title">SKILL MASTERED</div>
     <div class="m99-name">Mining · MASTER 99</div>
     <div class="m99-bonus">Cape earned — +1% slot winnings (1/23)</div>
-    <div class="m99-bounty">+100,000 🪙 mastery bounty · XP locked at 99</div>
-    <div class="m99-note">This skill can no longer lose XP. Your cape follows you on every spin.</div>
+    <div class="m99-bounty">+100,000 🪙 mastery bounty · next: Lv 120 upgrades it</div>
+    <div class="m99-note">Your cape follows you on every spin.</div>
   </div>
 </div>
 
@@ -879,7 +891,7 @@
       <button id="well-skill-back" class="wp-btn wp-back" type="button">← BACK</button>
       <button id="well-skill-confirm" class="wp-btn wp-confirm" type="button" disabled>CONFIRM</button>
     </div>
-    <div class="wp-note">99-locked skills can receive XP too — the lamp knows no ceiling.</div>
+    <div class="wp-note">120-locked skills can receive XP too — the lamp knows no ceiling.</div>
   </div>
 </div>
 
@@ -925,6 +937,6 @@
   </div>
 </div>
 
-<script src="game.js?v=20261214f"></script>
+<script src="game.js?v=20261214p"></script>
 </body>
 </html>
