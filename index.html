@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0c14">
+<!-- NO-CACHE (2026-12-14): the offering-memory bug was a STALE CACHED game.js —
+     browsers happily re-served an older copy of this file (the script tag was
+     unversioned). These headers + the ?v= build stamp below force a fresh fetch. -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>XpBet — XP Gambling & Idle Training</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,9 +73,25 @@
                tab (never scrolls off-screen). With 0 buffs the row stays, just
                dimmed at count 0 — that is what keeps the bar's height constant. -->
   <div id="buff-tray" aria-live="polite">
+    <!-- TRAIN-TAB METHOD SELECTOR — the app bar's LEFT slot while the Train tab is
+         active (renderBarGameName toggles it). Same header as the ⚡ BUFFS button,
+         left side of the screen. Tap it to open the method picker (the full-screen
+         dropdown that closes the moment you choose, so the train button never
+         moves). Hidden on every other tab — the bar keeps its constant height. -->
+    <button id="method-pill" class="method-pill hidden" type="button" aria-expanded="false">
+      <span class="mp-ico">⚒</span>
+      <span class="ms-body">
+        <span class="ms-label">TRAINING METHOD</span>
+        <span class="ms-name" id="ms-name">Choose a method</span>
+      </span>
+      <span class="ms-req" id="mp-req"></span>
+      <span class="ms-caret" aria-hidden="true">▾</span>
+    </button>
     <!-- GAME NAME — the standard top-left spot (renderBarGameName): shows 🎰 SLOTS or
-         🌸 FLOWER GARDEN while inside a game; blank everywhere else. The name used to
-         live in each game's own head row; it moved here so every game template reads
+         🌸 FLOWER GARDEN while inside a game; blank everywhere else. It shares the
+         bar's left slot with the method pill (mutually exclusive: a game name only
+         shows on game tabs, the pill only on the Train tab). The name used to live
+         in each game's own head row; it moved here so every game template reads
          [GAME NAME] ··· [⚡ ACTIVE EFFECTS] and the head row below is free for the
          win plate + MAX BET. -->
     <span class="bar-gamename" id="bar-gamename"></span>
@@ -397,18 +419,9 @@
         <div class="train-title">SLOW TRAINING: <span id="train-skill-name" class="ts-skill">—</span></div>
         <div class="train-sub" id="train-skill-line">Tap a skill below to select it</div>
         <div class="train-sub train-sub-next hidden" id="train-next-line"></div>
-        <!-- SELECTED METHOD — moved into the top-left banner. Tap it to open the
-             method picker (a full-screen dropdown that closes the moment you choose,
-             so the train button never moves). -->
-        <button id="method-pill" class="method-pill train-pill" type="button" aria-expanded="false">
-          <span class="mp-ico">⚒</span>
-          <span class="ms-body">
-            <span class="ms-label">TRAINING METHOD</span>
-            <span class="ms-name" id="ms-name">Choose a method</span>
-          </span>
-          <span class="ms-req" id="mp-req"></span>
-          <span class="ms-caret" aria-hidden="true">▾</span>
-        </button>
+        <!-- SELECTED METHOD — moved OUT of this header into the APP BAR (the same
+             header as the ⚡ BUFFS button, left side of the screen — #method-pill in
+             #buff-tray). It is visible only while this tab is active. -->
       </div>
       <!-- TAP STREAK — moved OFF the button and pinned top-right so it's always visible
            while the training button stays dead-centre. +1 per tap, rolls off when idle. -->
@@ -553,8 +566,14 @@
     </div>
 
     <div class="help-section">
-      <div class="hs-title">LOOT &amp; COINS</div>
-      <div class="help-note">🎰 Slot wins drop <b>1–5 raw ingredients</b> for your selected skill (bigger bet = more), +1 extra in a 🎁 pinwheel round — multiplied by Loot Doubler, blessings and your pets. 🛠 Training earns 🪙 coins on every action (bigger actions = more coins). 🌸 The Flower Garden and ⚔️ the Duel Arena pay XP + coins on wins. 🪣 The Wishing Well runs the other way: you spend coins to raise wishes. Items are never lost — only XP is ever staked.</div>
+      <div class="hs-title">📦 LOOT &amp; COINS</div>
+      <ul class="help-list">
+        <li>🎰 <b>Slots</b> — wins drop <b>1–5 raw ingredients</b> for your selected skill (bigger bet = more), +1 extra in a 🎁 pinwheel round — multiplied by Loot Doubler, blessings and your pets.</li>
+        <li>🌸 <b>Flower Garden</b> and ⚔️ <b>Duel Arena</b> — pay XP + coins on wins.</li>
+        <li>🛠 <b>Training</b> — earns 🪙 coins <b>and loot</b> on every action (bigger actions = more coins and loot).</li>
+        <li>🪣 <b>Wishing Well</b> — runs the other way: you spend coins to raise wishes.</li>
+      </ul>
+      <div class="help-note">Items are never lost — only XP is ever staked.</div>
     </div>
 
     <div class="help-section">
@@ -580,12 +599,17 @@
 
     <div class="help-section">
       <div class="hs-title">🏆 ACHIEVEMENTS</div>
+      <!-- ACHIEVEMENTS is now its OWN collapsed dropdown (renderAchievements in
+           game.js builds the help-group shell + live count + note inside the body,
+           same pattern as the SLOTS / FLOWER GARDEN / DUEL ARENA / WISHING WELL menus).
+           The section title above (same .hs-title class as YOUR RECORD, now with
+           the same emoji-lead idiom as TUTORIALS / GAME RULES / TRAINING CHAINS)
+           keeps the Help tab section headers uniform. -->
       <div id="help-achieve" class="help-achieve"></div>
-      <div class="help-note">Milestones pay out one-time 🪙 rewards the moment you cross them: crafted items, bets placed, total winnings, and total XP gambled. Unlocks are permanent — they survive account resets.</div>
     </div>
 
     <div class="help-section">
-      <div class="hs-title">YOUR RECORD</div>
+      <div class="hs-title">📊 YOUR RECORD</div>
       <div id="help-stats" class="help-stats"></div>
       <div class="help-note">Lifetime stats — spins, biggest wins and losses, actions trained, and how often the coin falls your way.</div>
     </div>
@@ -621,8 +645,16 @@
   <div id="skill-grid-wrap">
     <button id="sg-toggle" class="sg-toggle" aria-expanded="true" title="Show / hide skills">
       <span class="sg-progress" aria-hidden="true"><span class="sg-progress-fill" id="sg-progress-fill"></span></span>
-      <span class="sg-t-label">SKILLS</span>
-      <span class="sg-t-sel" id="sg-selected"></span>
+      <span class="sg-t-block">
+        <span class="sg-t-line">
+          <span class="sg-t-label">SKILLS</span>
+          <span class="sg-t-sel" id="sg-selected"></span>
+        </span>
+        <span class="sg-t-xpline">
+          <span class="sg-t-xplabel">XP:</span>
+          <span class="sg-t-xpval" id="sg-xp">0</span>
+        </span>
+      </span>
       <span class="sg-t-total" id="sg-total">Σ 0</span>
       <span class="sg-t-arrow" aria-hidden="true"></span>
     </button>
@@ -897,6 +929,6 @@
   </div>
 </div>
 
-<script src="game.js"></script>
+<script src="game.js?v=20261214b"></script>
 </body>
 </html>

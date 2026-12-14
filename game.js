@@ -5,6 +5,13 @@
    ============================================================ */
 'use strict';
 
+/* BUILD STAMP (2026-12-14) — bump in lock-step with the ?v= on
+   <script src="game.js?v=..."> in index.html. A versioned script URL forces
+   every device (in-app browser, phone) to fetch a FRESH copy of this file —
+   a stale cached game.js was silently serving pre-feature code in the live
+   game while the file itself was correct. */
+console.log('[XPBET] build 20261214b — well pocket realtime + offering-memory clobber fix');
+
 /* ---------------- CONFIG (tune freely) ---------------- */
 const CONFIG = {
   TICK_MS: 600,                 // training tick interval
@@ -2760,6 +2767,37 @@ function canGamble() {
 function renderCoins() {
   const el = $('#coin-chip');
   if (el) el.textContent = '🪙 ' + fmt(state.coins || 0);
+  // WISHING WELL — the well card's POCKET readout + offer-button affordability
+  // track the TRUE balance in realtime: well payouts (coin rain, duplicate
+  // compensation, refunds) can land AFTER renderShop() painted the card, and
+  // background AFK earnings can land while the shop sits open. (No-op when the
+  // well card isn't painted — other tabs, fresh load, or the test sandbox.)
+  if (typeof syncWellAffordability === 'function') syncWellAffordability();
+}
+/* WISHING WELL — realtime POCKET readout + offer-button affordability, driven
+   by renderCoins() (every addCoins path) and the 1s shop tick (catch-all). The
+   pocket must never sit behind the player's true balance — the user saw it
+   desync when well payouts landed after the card had already painted. Safe in
+   the test sandbox: the element stubs return null children → early return. */
+function syncWellAffordability() {
+  if (typeof document === 'undefined') return;
+  const card = document.querySelector('.well-offer-card');
+  if (!card) return;
+  const coins = (typeof state !== 'undefined' && state) ? (state.coins || 0) : 0;
+  const pocket = card.querySelector('#well-pocket');
+  if (pocket) pocket.textContent = 'POCKET · ' + fmt(coins) + ' 🪙';
+  const input = card.querySelector('#well-input');
+  const btn = card.querySelector('#well-offer-btn');
+  const st = card.querySelector('#well-status');
+  if (!input || !btn || !st) return;
+  const minC = CONFIG.WISHING_WELL.MIN_COST;
+  const c = Math.max(minC, parseInt(input.value, 10) || minC);
+  const sealed = !!(card.dataset && card.dataset.sealed === '1');
+  const short = coins < c;
+  btn.disabled = !!short || sealed;
+  st.textContent = sealed ? 'SHELF FULL \u2014 the well is sealed: use a wish, or let one expire, to open a slot'
+    : (short ? 'Need ' + fmt(c - coins) + ' more 🪙' : 'the gods await your offering');
+  st.className = 'bc-status' + (short ? ' poor' : '');
 }
 
 /* Shop boosts — timestamp-based, lazily expired, one active instance each */
@@ -4898,6 +4936,11 @@ let currentTab = 'games'; // the GAMES launcher is the landing tab (Slots + Flow
    Called from setTab / openFlowerGarden / closeFlowerGarden so the label is
    always in sync with what the player is actually looking at. */
 function renderBarGameName() {
+  // BODY TAB MARKER — CSS scopes train-tab-only chrome off this (the toast is
+  // centred over the big button on the Train tab; top-anchored everywhere
+  // else). Stamped here because this runs on every setTab + garden
+  // open/close, so it stays in sync with where the player actually is.
+  if (typeof document !== 'undefined' && document.body) document.body.dataset.activeTab = currentTab;
   const el = $('#bar-gamename');
   if (!el) return;
   let name = '';
@@ -4905,6 +4948,11 @@ function renderBarGameName() {
   else if (currentTab === 'games' && typeof flowers !== 'undefined' && flowers.view === 'garden') name = '🌸 FLOWER GARDEN';
   else if (currentTab === 'duel') name = '⚔️ DUEL ARENA';
   el.textContent = name;
+  // TRAIN-TAB METHOD SELECTOR — shares the bar's left slot with the game name (they
+  // are mutually exclusive: a game name only shows on game tabs, the pill only on
+  // the Train tab). Hidden everywhere else so the bar never changes height.
+  const pill = $('#method-pill');
+  if (pill) pill.classList.toggle('hidden', currentTab !== 'train');
 }
 function setTab(id) {
   currentTab = id;
@@ -5181,10 +5229,12 @@ function renderGridHeader() {
   const sel = $('#sg-selected');
   const tot = $('#sg-total');
   const fill = $('#sg-progress-fill');
+  const xpv = $('#sg-xp'); // live XP readout under the SKILLS row (mockup 2026-12-14)
   if (!state) return;
   const sk = state.skills[state.selectedSkill];
   const meta = SKILL_META[state.selectedSkill];
   if (sel) sel.innerHTML = `<span class="sps-ico">${meta.icon}</span>${meta.name} <b>${levelFromXP(sk.xp)}</b>`;
+  if (xpv) xpv.textContent = fmt(sk.xp); // comma-grouped (toLocaleString) — stays live on every renderGrid()
   if (tot) tot.textContent = 'Σ ' + totalLevels();
   if (fill) {
     // the shaded background = the selected skill's progress toward its next level
@@ -6406,8 +6456,17 @@ function renderSlots() {
     $('#skill-xp-readout').textContent = `${SKILL_META[sk].name}: ${fmt(skxp)} / ${fmt(need ? XP_TABLE[lvl + 1] : XP_TABLE[CONFIG.MAX_LEVEL])} XP to next`;
   }
   const warn = $('#bet-warn');
+  warn.classList.remove('positive'); // re-applied only by the privileged branch below
   if (maxed) {
     warn.textContent = `${SKILL_META[sk].name} is at 120 — FARM MODE. Wins grant XP (climbs past 120) + loot; losses never drop below 120. Maxed wins pay no coins.`;
+    warn.classList.remove('hidden');
+  } else if (ZONES.indexOf(eff) > ZONES.indexOf(zo)) {
+    // PRIVILEGED, not demoted: holding a LIFETIME ZONE lock (or the Wildarnas frontier)
+    // makes the effective zone HIGHER than the zone you're standing in. That is a benefit
+    // you keep, so read it as good news — never as a penalty or a cap. (A genuine
+    // demotion always makes eff LOWER than zo, and falls through to the branch below.)
+    warn.classList.add('positive');
+    warn.textContent = `You hold ${eff.name} — its multipliers and your ${fmt(playerMax)} max bet stay locked in, even when your total level is lower.`;
     warn.classList.remove('hidden');
   } else if (demoted) {
     warn.textContent = `Total level dropped below ${zo.name}'s requirement — multipliers are capped at ${eff.name}, but your personal max bet (${fmt(playerMax)}) is kept.`;
@@ -11303,7 +11362,14 @@ function renderTrainChainsHelp() {
     if (body) {
       body.innerHTML = data.process.map(g => `
         <div class="tc-skill">${g.meta.icon} ${g.meta.name}</div>
-        ${g.finals.map(f => `<div class="chain-row">${f.chain.map((s, i) => stageChip(s.id, i === f.chain.length - 1)).join('<span class="chain-arrow">→</span>')}</div>`).join('')}`).join('') +
+        ${g.finals.map(f => {
+          // FINISHED-GOOD NAME LABEL — a simple teal name at the top of each recipe's
+          // own padded section (user request), so every chain is identifiable at a
+          // glance without reading the final chip. `f.id` IS the finished good
+          // (same item the last chain chip renders as final).
+          const finIt = ITEMS[f.id];
+          return `<div class="chain-row"><div class="chain-row-name">${finIt ? finIt.icon + ' ' + finIt.name : ''}</div>${f.chain.map((s, i) => stageChip(s.id, i === f.chain.length - 1)).join('<span class="chain-arrow">→</span>')}</div>`;
+        }).join('')}`).join('') +
         `<div class="tc-legend">📖 Tap a chip to jump to the method that makes it (tap again to confirm). Inputs a recipe needs are listed under the stage that uses them.</div>`;
     }
   }
@@ -11765,11 +11831,11 @@ function renderShop() {
           <div class="wr-note">Every wish that can come out of the crate — the <b>odds of each stay the gods&apos; secret</b>. Bigger offerings = the gods pay more attention.</div>
         </div>
       </div>
-      <div class="boost-card well-offer-card">
+      <div class="boost-card well-offer-card" data-sealed="${shelfFull ? '1' : '0'}">
         <div class="bc-top">
           <span class="bc-icon">🪙</span>
           <span class="bc-name">MAKE AN OFFERING</span>
-          <span class="bc-dur">POCKET · ${fmt(state.coins || 0)} 🪙</span>
+          <span class="bc-dur" id="well-pocket">POCKET · ${fmt(state.coins || 0)} 🪙</span>
         </div>
         <div class="well-slider-row">
           <input type="range" id="well-slider" min="0" max="100" step="1" value="20" aria-label="Offering size (100 to 10,000,000 coins)"${shelfFull ? ' disabled' : ''}>
@@ -11911,7 +11977,11 @@ function renderShop() {
       woNext.addEventListener('click', () => { if (typeof audio !== 'undefined' && audio.click) audio.click(); woCol = (woCol + 1) % wOrder.length; renderOdds(); });
       renderOdds();
     }
-    setCost(1000);
+    // REGRESSION GUARD (2026-12-14): the re-seed block above is the SOLE offering
+    // initializer for this card. A stray setCost(1000) used to sit here and snap
+    // the slider back to 1,000 on every renderShop() — the user's "resets the
+    // very moment I hit offer into the well" bug. test.js asserts that nothing
+    // between the re-seed block and the card append may reset it to 1,000.
     // #30 — the nameplate reads "<invested> / 104M favor" (short — the full 104,273,167
     // was pushing the show/hide button off the plate). #51 — "the big offer" is gone.
     // nameplate: the running counter (<invested> / 104M) — replaced by CASH IN
@@ -11925,6 +11995,11 @@ function tickBoosts() {
   if (currentTab !== 'shop') return;
   const list = $('#shop-list');
   if (!list) return;
+  // WISHING WELL — the 1s tick is the catch-all that keeps the POCKET readout +
+  // offer-button affordability glued to the true balance while the card is on
+  // screen (any coin path that lands without a full shop re-paint: AFK earnings,
+  // well payouts, silent refunds).
+  if (typeof syncWellAffordability === 'function') syncWellAffordability();
   // DAILY GRIND progress can change while the tab is open (an AFK action landed)
   const gi = grindInfo();
   const gc = list.querySelector('[data-grind]');
@@ -12179,15 +12254,19 @@ function renderHelp() {
       </div>`;
     daBody.appendChild(da);
   }
-  // WISHING WELL — the Shop's coin-sinker crate (the big offer). The player
-  // understands the mood bands + favor before spending a coin. Structured like
-  // the blessing card (head / intro / bands / live status / legend) — no prose
-  // dumps — and shows the LIVE GODS' FAVOR + ODDS LOG progress.
+  // WISHING WELL — the Shop's coin-sinker crate (the big offer). Now its OWN
+  // collapsed dropdown menu (like the three game-rule groups — user decision):
+  // starts tucked away, tap to open. The gold well card lives INSIDE the menu,
+  // same two-layer pattern as the flower/duel cards. The player understands the
+  // mood bands + favor before spending a coin. Structured like the blessing card
+  // (head / intro / bands / live status / legend) — no prose dumps — and shows
+  // the LIVE GODS' FAVOR + ODDS LOG progress.
   if (CONFIG.WISHING_WELL && state) {
     const W = CONFIG.WISHING_WELL;
     const wWell = state.well || { favor: 0, seen: {} };
     const favorCoins = Math.max(0, Math.round(wWell.favor || 0));
     const favorFull = favorCoins >= W.FAVOR_TARGET;
+    const wellBody = mkGroup('🪣', 'WISHING WELL', 'SHOP TAB');
     const wc = document.createElement('div');
     wc.className = 'help-well';
     wc.innerHTML = `
@@ -12207,7 +12286,7 @@ function renderHelp() {
         </div>
         <div class="hb-legend">💰 Wishes cost coins only — never XP · full wish list: WHAT'S IN THE WELL (Shop) · lifetime well stats under YOUR RECORD</div>
       </div>`;
-    box.appendChild(wc);
+    wellBody.appendChild(wc);
   }
 }
 
@@ -12338,7 +12417,34 @@ function renderAchievements() {
       <div class="ach-chips">${chips}</div>
     </div>`;
   }).join('');
-  box.innerHTML = `<div class="ach-head">${unlocked} / ${ACHIEVEMENTS.length} UNLOCKED</div>${rows}`;
+  // ACHIEVEMENTS — its OWN collapsed dropdown menu (user decision, like the three
+  // game-rule groups + the Wishing Well): starts tucked away, tap the head to open.
+  // The live unlocked count rides the head TAG so it's visible even when closed;
+  // the milestones note moved INSIDE the body so a closed menu is just one bar.
+  // Same two-layer pattern as the other groups (rebuilds closed on every render,
+  // identical behaviour to the game-rule menus).
+  box.innerHTML = `
+    <div class="help-group">
+      <button class="hg-head" type="button" aria-expanded="false">
+        <span class="hg-ico">🏆</span> ACHIEVEMENTS
+        <span class="hg-tag">${unlocked} / ${ACHIEVEMENTS.length} UNLOCKED</span>
+        <span class="hg-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="hg-body hidden">
+        <div class="ach-head">${unlocked} / ${ACHIEVEMENTS.length} UNLOCKED</div>
+        ${rows}
+        <div class="help-note">Milestones pay out one-time 🪙 rewards the moment you cross them: crafted items, bets placed, total winnings, and total XP gambled. Unlocks are permanent — they survive account resets.</div>
+      </div>
+    </div>`;
+  const head = box.querySelector('.hg-head');
+  head.addEventListener('click', () => {
+    const g = box.querySelector('.help-group');
+    const body = box.querySelector('.hg-body');
+    const open = g.classList.toggle('open');
+    body.classList.toggle('hidden', !open);
+    head.setAttribute('aria-expanded', String(open));
+    audio.click();
+  });
 }
 /* TAP-TO-READ: tapping any achievement chip opens a detail card with the full
    name, description, target, reward and live progress (was previously a bare
