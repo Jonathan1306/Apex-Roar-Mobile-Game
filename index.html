@@ -397,6 +397,18 @@
         <div class="train-title">SLOW TRAINING: <span id="train-skill-name" class="ts-skill">—</span></div>
         <div class="train-sub" id="train-skill-line">Tap a skill below to select it</div>
         <div class="train-sub train-sub-next hidden" id="train-next-line"></div>
+        <!-- SELECTED METHOD — moved into the top-left banner. Tap it to open the
+             method picker (a full-screen dropdown that closes the moment you choose,
+             so the train button never moves). -->
+        <button id="method-pill" class="method-pill train-pill" type="button" aria-expanded="false">
+          <span class="mp-ico">⚒</span>
+          <span class="ms-body">
+            <span class="ms-label">TRAINING METHOD</span>
+            <span class="ms-name" id="ms-name">Choose a method</span>
+          </span>
+          <span class="ms-req" id="mp-req"></span>
+          <span class="ms-caret" aria-hidden="true">▾</span>
+        </button>
       </div>
       <!-- TAP STREAK — moved OFF the button and pinned top-right so it's always visible
            while the training button stays dead-centre. +1 per tap, rolls off when idle. -->
@@ -410,17 +422,14 @@
     <!-- AFK badge — lights up when the away-grind (half speed) takes over -->
     <div id="afk-badge" class="afk-badge hidden"></div>
 
-    <!-- SELECTED METHOD — one line. Tap it to open the method picker (a dropdown that
-         closes the moment you choose, so the button never moves). -->
-    <button id="method-pill" class="method-pill" type="button" aria-expanded="false">
-      <span class="mp-ico">⚒</span>
-      <span class="ms-body">
-        <span class="ms-label">TRAINING METHOD</span>
-        <span class="ms-name" id="ms-name">Choose a method</span>
-      </span>
-      <span class="ms-req" id="mp-req"></span>
-      <span class="ms-caret" aria-hidden="true">▾</span>
-    </button>
+    <!-- METHOD BRIEFING — lives in the freed space above the train button: what the
+         selected method GIVES, what it NEEDS (live have/need, tap a chip to jump to
+         its source), and WHERE each input comes from. Rendered by renderTrainInfo(). -->
+    <div id="train-info" class="train-info">
+      <div class="ti-row" id="ti-gives"><span class="ti-label">🎁 GIVES</span><span class="ti-body">—</span></div>
+      <div class="ti-row" id="ti-needs"><span class="ti-label">⛓ NEEDS</span><span class="ti-body">—</span></div>
+      <div class="ti-row" id="ti-sources"><span class="ti-label">🧭 SOURCES</span><span class="ti-body">—</span></div>
+    </div>
 
     <!-- ACTION STAGE — the tap-to-train button is anchored dead-centre of the available
          screen (flex:1 + centered). It never shifts vertically, no matter the method
@@ -535,6 +544,12 @@
     <div class="help-section">
       <div class="hs-title">📜 GAME RULES</div>
       <div id="help-paytable"></div>
+    </div>
+
+    <div class="help-section">
+      <div class="hs-title">🔗 TRAINING CHAINS</div>
+      <div class="help-note">How every item in the game is made — raw materials → recipes → finished goods. Tap any chip to jump straight to the method that makes it (tap again to confirm).</div>
+      <div id="help-train-chains"></div>
     </div>
 
     <div class="help-section">

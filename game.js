@@ -21,6 +21,12 @@ const CONFIG = {
   COIN_RATE_TRAIN: 0.06,        // coins per completed training action = method XP × rate (min 1)
                                 // was 0.10 — cut 40% across the board (user: training money rewards too generous)
   COIN_RATE_WIN: 0.05,          // bonus coins on a slot win = net win × rate (min 1)
+  COIN_MAX: 10000000000,        // HARD CAP on the coin balance (10B). Every grant — earnings and
+                                // refunds — clamps here: when the balance is near the cap, only the
+                                // amount needed to reach it is granted. Chosen well above the 32-bit
+                                // boundary (2,147,483,648, where the old `| 0` coercion wrapped
+                                // balances negative) and far below Number.MAX_SAFE_INTEGER, so
+                                // integer balances stay exact in float64.
   // --- Shop boosts (temporary; STACKABLE timers; lazily expired by timestamp) ---
   // Each purchase adds `dur` to that boost's active timer (stacks on top of any
   // remaining time). `stackCap` is the hard ceiling on total active time, measured
@@ -67,7 +73,12 @@ const CONFIG = {
                                 // "something big just happened" highlight, not a once-a-month lottery). This
                                 // is a free-buff-frequency dial — each pick grants a real timed buff (1.5x-4x
                                 // payout / x3 loot), so raising it raises long-run EV. 0.002 (~1 in 500) = milder.
-  ROGUE_PICK_TIMEOUT_MS: 10000, // auto-spin: 10 s to choose a blessing
+  ROGUE_PICK_TIMEOUT_MS: 10000, // auto-spin: 10 s to choose a blessing (window closes, nothing granted)
+  // AUTO-SELECT (shop toggle): the VISIBLE countdown before the gods auto-grant a
+  // random one of the 3. Long enough for a human to see the modal and tap a card
+  // (a manual tap always wins + freezes the bar); SHORTER than ROGUE_PICK_TIMEOUT_MS
+  // so the auto-pick fires before the slip-away skip when both are on.
+  ROGUE_AUTOSELECT_MS: 8000,
   ROGUE_BLESSINGS: [
     // UNCOMMON — free, always in the pool of 3
     { id: 'b_free10',    tier: 'UNCOMMON',  icon: '🌀', free: true,  bank: 10, cap: 20,    name: 'FREE SPIN STORM',   desc: 'Bank 10 FREE spins — full payout at your bet, zero XP risked (cap 20 banked)' },
@@ -369,9 +380,13 @@ const CONFIG = {
     FEVER_SPINS: 10,                // Jackpot Fever: next 10 spins MAJOR→MEGA, MEGA→JACKPOT
     AFK_VOUCHER_SPINS: 50,          // AFK Voucher: banked free AFK spins
     CROWN_BONUS: 0.02,              // Crown of the Gods: +2% winnings per crown (until reset)
-    CONSTELLATION_BONUS: 0.02,      // Constellation: +2% pet bonus per constellation (until reset)
+    CONSTELLATION_BONUS: 0.02,      // Constellation: GLOBAL +2% pet bonus (until reset) — flat, not per-pet
     PET_LUCK_MULT: 1.25,            // SHOP TICKET "no" path: pet discovery ×1.25 for the next 2 unlocks
     COIN_EDGE_CAP: 10,              // Edge of the Coin: +1% flip odds per grant, hard cap 60% total
+    // DUPLICATE → COIN COMPENSATION — a wish that can't be granted (already
+    // owned, or at its cap) pays the offering back at the reward's TIER rate,
+    // IMMEDIATELY at the reveal (a "WALK AWAY" can never strand the coins).
+    DUPE_COMP: { VC: 0.25, C: 0.50, U: 0.75, R: 1.00, E: 1.25, L: 1.50 },
     // Reward catalog. `picker: 'skill'|'ticket'` marks rewards that need a UI
     // flow (non-closable pickers); `refund: n` = n × the offer back in coins.
     REWARDS: {
@@ -416,7 +431,7 @@ const CONFIG = {
         { id: 'w_ticket', name: 'SHOP TICKET', icon: '🎫', desc: 'claim ONE free item from the Shop: upgrades + blessing unlocks (never temp boosts)', picker: 'ticket' },
         { id: 'w_ledger', name: 'GOD\u2019S LEDGER', icon: '📖', desc: 'an instant coin payout = 2× what you offered', refund: 2 },
         { id: 'w_petshower', name: 'PET SHOWER', icon: '🐾', desc: '2 random pets you do not own join you' },
-        { id: 'w_summon', name: 'JACKPOT SUMMON', icon: '⚡', desc: 'your next slot spin is GUARANTEED MEGA or better' },
+        { id: 'w_summon', name: 'JACKPOT SUMMON', icon: '⚡', desc: 'your next MAX BET slot spin is GUARANTEED MEGA or better (spins below your max bet keep the charge banked)' },
         { id: 'w_raiser', name: 'BET RAISER', icon: '💵', desc: 'a free MAX BET +1K — lifts your max bet in every game, yours until reset (up to +5K total; at the cap your offering comes back)' },
         { id: 'w_lamp1m', name: 'XP LAMP · 1M', icon: '🏮', desc: '1,000,000 XP to a skill of your choice', picker: 'skill', xp: 1000000 },
       ],
@@ -425,7 +440,7 @@ const CONFIG = {
         { id: 'w_golden', name: 'GOLDEN TOUCH', icon: '✨', desc: 'every win ×2 on your next 25 gambles — slots AND garden (losses unchanged)' },
         { id: 'w_storm', name: 'BLESSING STORM', icon: '🌩️', desc: 'your next 5 slot spins each force an EPIC+ ✨ blessing pick' },
         { id: 'w_crown', name: 'CROWN OF THE GODS', icon: '👑', desc: '+2% slot winnings — yours until reset (stacks, sits alongside your capes)', persistent: 'crown' },
-        { id: 'w_constellation', name: 'CONSTELLATION', icon: '🌌', desc: 'ALL your pets gain +2% bonus — yours until reset (stacks)', persistent: 'constellation' },
+        { id: 'w_constellation', name: 'CONSTELLATION', icon: '🌌', desc: 'ALL your pets gain a global +2% bonus — yours until reset (stacks)', persistent: 'constellation' },
         { id: 'w_edge', name: 'EDGE OF THE COIN', icon: '🪙', desc: '+1% odds on every coin flip (cap 60%) — yours until reset' },
       ],
     },
@@ -1716,7 +1731,7 @@ function afkTick() {
       state.afk.paused = false;
       if (state.trainSel && state.trainSel.skill === sk) state.trainSel.method = fb.id;
       if (train.skill === sk) train.selectedMethod = fb.id; // keep the Train tab honest
-      if (currentTab === 'train') { showToast('AUTO-CYCLE', `Out of ${m.name} supplies — grinding ${fb.name}.`); renderTrain(); }
+      if (currentTab === 'train') { const _miss = missingMaterialsText(m.needs || {}); showToast('AUTO-CYCLE', `Out of supplies for ${m.name}${_miss ? ` — missing ${_miss}` : ''}. Grinding ${fb.name}.`); renderTrain(); }
       scheduleSave();
       renderAfkBadge();
       return;
@@ -2019,6 +2034,8 @@ function freshState() {
     // one-time INSTANT-FIGHT unlock (500 tokens) — "yours until reset", like autofast/gardenfast.
     duel: { boss: 'combat', tokens: 0, autoOwned: false },
     blessUnlocks: {},             // ROGUELITE BLESSINGS: blessing id -> true, one-time shop unlocks that join the pool of 3
+    blessAuto: false,             // AUTO-SELECT BLESSING (shop toggle): OFF by default on a NEW save. PERMANENT —
+                                  // once the player flips it, the choice is remembered forever (survives a reset wipe).
     // WISHING WELL (the Shop coin-sinker crate). `well` = the GODS' FAVOR counter
     // (coins sunk toward the 104.27M godhood grant), the one-shot/timed grants it hands out, and the two
     // "until reset" stacking perks (crown / constellation). Its LIFETIME stats live
@@ -2032,7 +2049,7 @@ function freshState() {
       blessQueue: 0,            // banked FORCED ✨ blessing picks (God's Whisper / Blessing Guarantee)
       blessQueueElite: 0,       // of those, picks restricted to EPIC/LEGENDARY (Blessing Storm)
       fever: 0,                 // Jackpot Fever: next N spins MAJOR→MEGA, MEGA→JACKPOT
-      summon: 0,                // Jackpot Summon: next N spins guaranteed MEGA or better
+      summon: 0,                // Jackpot Summon: your next MAX BET spin is guaranteed MEGA or better (below-max spins keep the charge)
       lucky: 0, luckyUntil: 0,  // Lucky Charm: next N spins payout ×1.15 (window-capped)
       golden: 0, goldenUntil: 0, // Golden Touch: next N spins every win ×2 (window-capped)
       magnet: 0, magnetUntil: 0, // Loot Magnet: next N slot wins loot ×2 (window-capped)
@@ -2041,7 +2058,8 @@ function freshState() {
       streakOilUntil: 0,        // Streak Oil: tap-streak bonus ×2 until this timestamp
       petLuck: 0, petLuckUntil: 0, // SHOP TICKET "no" path: pet discovery ×1.25 for the next N unlocks
       crown: 0,                 // Crown of the Gods: +2% winnings each (until reset)
-      constellation: 0,         // Constellation: +2% pet bonus each (until reset)
+      constellation: 0,         // Constellation: GLOBAL +2% pet bonus (until reset)
+      pendingTicket: 0,         // SHOP TICKET: the offering value banked while the picker is open (0 = none pending; the resolve/refund paths clear it)
       // --- GARDEN BRIDGE grants (wiped by a reset, like every other grant) ---
       tilt: 0,                  // TILT: 50/50 rounds left paying ×1.75
       gardenRain: 0, gardenRainPct: 0, // GARDEN RAIN: garden wins left + the exact % landed at grant time
@@ -2183,6 +2201,7 @@ function load() {
       for (const [id, v] of Object.entries(s.blessUnlocks))
         if (v === true && (CONFIG.ROGUE_BLESSINGS || []).some(b => b.id === id)) f.blessUnlocks[id] = true;
     }
+    f.blessAuto = (s.blessAuto === true); // AUTO-SELECT preference: restore the player's choice (PERMANENT — survives a reset)
     if (CONFIG.SLOT_MACHINES.some(m => m.id === s.machine)) f.machine = s.machine;
     if (typeof s.pot === 'number' && isFinite(s.pot)) f.pot = Math.max(CONFIG.POT_START, Math.min(CONFIG.POT_CAP, Math.round(s.pot)));
     if (typeof s.heat === 'number' && isFinite(s.heat)) f.heat = Math.max(0, Math.min(CONFIG.HEAT_MAX, Math.round(s.heat)));
@@ -2341,7 +2360,7 @@ function load() {
       if (!f.wildarnasUnlocked && totalNow >= ZONES[ZONES.length - 1].min) {
         f.wildarnasUnlocked = true;
         const locks = f.lifetime ? Object.values(f.lifetime).filter(Boolean).length : 0;
-        if (locks > 0) f.coins = Math.max(0, (f.coins | 0) + locks * 10000000);
+        if (locks > 0) f.coins = capCoinAdd(f.coins, locks * 10000000); // COIN CAP — the silent refund clamps at CONFIG.COIN_MAX
         try { localStorage.setItem(SAVE_KEY, JSON.stringify(f)); } catch {}
       }
     }
@@ -2497,12 +2516,72 @@ function canAfford(need) {
   return true;
 }
 
+/* OUT-OF-MATERIALS FEEDBACK — data-driven across ALL skills: given a method's
+   `needs` list, enumerate the materials the player is short on and WHERE each
+   one comes from. `ITEMS[id].skill` is the skill that produces it, so the same
+   helper yields "Glyph from Runecraft · Essence from Slayer" (magic) or
+   "Coal from Mining" (smithing) — no per-skill special cases. Feeds the toast
+   (tapping a train action while short) and the Train tab's "missing" status line. */
+function missingMaterials(need) {
+  const out = [];
+  for (const [id, n] of Object.entries(need || {})) {
+    const have = invCount(id) || 0;
+    if (have < n) {
+      const it = ITEMS[id] || { name: id };
+      const src = it.skill && SKILL_META[it.skill] ? SKILL_META[it.skill].name : null;
+      out.push({ id, name: it.name, have, need: n, src });
+    }
+  }
+  return out;
+}
+/* Plain text: "Glyph from Runecraft · Essence from Slayer" ("" when nothing is short). */
+function missingMaterialsText(need) {
+  return missingMaterials(need).map(m => m.src ? `${m.name} from ${m.src}` : m.name).join(' · ');
+}
+/* The shared OUT-OF-MATERIALS toast. A BUTTON TAP always fires it (explicit user
+   action always deserves feedback); the AUTO-TICK path is throttled to one toast
+   per shortage episode so it never re-spams the same message every tick. */
+let _lastOomToastAt = 0;
+const OOM_TOAST_THROTTLE_MS = 4000;
+function toastOutOfMaterials(m, opts) {
+  const now = Date.now();
+  if (!opts || !opts.force) {
+    if (now - _lastOomToastAt < OOM_TOAST_THROTTLE_MS) return false; // already toasted this shortage
+  }
+  _lastOomToastAt = now;
+  const what = missingMaterialsText((m && m.needs) || {});
+  showToast('⛓ OUT OF MATERIALS',
+    what ? `You need: ${what} — train the source skill on the Train tab, or win it on the slots.`
+         : 'Train a lower-tier method, or win some materials on the slots.',
+    3200); // one extra line takes a beat longer to read
+  return true;
+}
+
+/* COIN CAP — the single safe "add coins" arithmetic used by EVERY coin-add site
+   (earnings AND refunds): clamps the result to [0, CONFIG.COIN_MAX] with plain
+   float64 math. No 32-bit `| 0` coercion anywhere — a balance past 2,147,483,648
+   can never wrap negative, and no path (grant, refund, silent payout) can push a
+   save above the cap. Deductions pass through as plain clamped subtraction. */
+function capCoinAdd(current, add) {
+  const cur = Math.max(0, Math.round(current || 0));
+  const d = Math.round(add || 0);
+  if (d <= 0) return Math.max(0, cur + d);
+  return Math.min(CONFIG.COIN_MAX, cur + d);
+}
 /* Coins — shop currency earned by training and slot wins */
 function addCoins(n) {
   let c = Math.round(n);
   if (c > 0 && boostActive('b_geyser')) c *= 4; // COIN GEYSER (blessing): every coin ×4
-  state.coins = Math.max(0, (state.coins | 0) + c);
-  if (c > 0 && state.stats) state.stats.coinsEarned += c; // lifetime coins earned (sinks subtract directly)
+  if (c > 0) {
+    // COIN CAP — grant only what fits under CONFIG.COIN_MAX ("if close to max,
+    // grant only the required amount to reach max"). The GRANTED amount (not the
+    // requested) is what counts toward lifetime coinsEarned.
+    const grant = Math.min(c, Math.max(0, CONFIG.COIN_MAX - (state.coins || 0)));
+    state.coins = capCoinAdd(state.coins, grant);
+    if (grant > 0 && state.stats) state.stats.coinsEarned += grant; // lifetime coins earned (sinks subtract directly)
+  } else {
+    state.coins = capCoinAdd(state.coins, c); // spend path — unchanged semantics (clamped at 0)
+  }
   renderCoins();
 }
 /* WILDARNAS COIN FLOURISH — games played while you are IN the frontier pay +25%
@@ -3091,8 +3170,10 @@ function buyBlessUnlock(id) {
   renderShop();
   showToast('✨ BLESSING UNLOCKED', `${b.name} joins your blessing pool — it may show up in the ✨ 3-choice window (not every time).`);
 }
-/* AUTO-SELECT — a shop toggle (yours until reset). When ON, the ✨ 3-choice window resolves itself
-   after a brief beat by auto-granting a random one of the 3 (a tap still works). */
+/* AUTO-SELECT — a shop toggle (PERMANENT — the player's choice is remembered forever, even across a reset). When ON, the ✨ 3-choice window runs a
+   VISIBLE countdown (CONFIG.ROGUE_AUTOSELECT_MS) and then auto-grants a random one of
+   the 3. A manual tap always wins: the FIRST tap stops the countdown + freezes the bar,
+   so the player can out-tap the auto-select and pick their own gift. */
 function blessAutoOn() {
   return !!(state && state.blessAuto);
 }
@@ -3101,7 +3182,8 @@ function toggleBlessAuto() {
   state.blessAuto = !state.blessAuto;
   try { if (typeof audio !== 'undefined' && audio.click) audio.click(); } catch (e) {}
   showToast(state.blessAuto ? '✨ AUTO-SELECT ON' : '✨ AUTO-SELECT OFF',
-            state.blessAuto ? 'Blessings now auto-pick a random gift for you.' : 'You choose each blessing by hand.');
+            state.blessAuto ? 'Each ✨ window now counts down, then auto-picks a random gift for you. A tap always wins — and freezes the clock.'
+                            : 'You choose each blessing by hand.');
   renderShop();
   scheduleSave();
 }
@@ -3137,7 +3219,7 @@ const WELL_BUFF_USES = [
   { k: 'golden', u: 'goldenUntil', icon: '✨', name: 'GOLDEN TOUCH', desc: 'Every win ×2 per use — slots AND garden', scope: 'SLOTS + FLOWER' },
   { k: 'magnet', u: 'magnetUntil', icon: '🧲', name: 'LOOT MAGNET', desc: '×2 slot loot per win, per use', scope: 'SLOTS' },
   { k: 'fever',  icon: '🔥', name: 'JACKPOT FEVER', desc: 'Next spins: MAJOR becomes MEGA, MEGA becomes JACKPOT', scope: 'SLOTS' },
-  { k: 'summon', icon: '⚡', name: 'JACKPOT SUMMON', desc: 'Next slot spin is GUARANTEED MEGA or better', scope: 'SLOTS' },
+  { k: 'summon', icon: '⚡', name: 'JACKPOT SUMMON', desc: 'Your MAX BET slot spin is GUARANTEED MEGA or better (banked until a max-bet spin)', scope: 'SLOTS' },
   { k: 'blessQueue', icon: '🌩️', name: 'BLESSING QUEUE', desc: 'Guaranteed ✨ blessing pick on the next spin(s)', scope: 'SLOTS' },
   { k: 'tilt', icon: '⚖️', name: 'TILT', desc: 'Your next 50/50 wins pay ×1.75 instead of ×1.5', scope: 'FLOWER · 50/50' },
   { k: 'gardenRain', icon: '💧', name: 'GARDEN RAIN', desc: 'Your garden wins spill stake back as coins', scope: 'FLOWER' },
@@ -3205,7 +3287,7 @@ function collectActiveBuffs() {
     if ((w.crown || 0) > 0)
       out.push({ key: 'wellp:crown', icon: '👑', name: 'CROWN OF THE GODS', desc: '+2% slot winnings each — yours until reset (stacks, sits alongside your capes)', scope: 'SLOTS', source: '🪣 WELL', cls: 'well perm', uses: w.crown, perm: true });
     if ((w.constellation || 0) > 0)
-      out.push({ key: 'wellp:constellation', icon: '🌌', name: 'CONSTELLATION', desc: 'ALL your pets gain +2% bonus each — yours until reset (stacks)', scope: 'ALL PETS', source: '🪣 WELL', cls: 'well perm', uses: w.constellation, perm: true });
+      out.push({ key: 'wellp:constellation', icon: '🌌', name: 'CONSTELLATION', desc: 'ALL your pets gain a global +2% bonus — yours until reset (stacks)', scope: 'ALL PETS', source: '🪣 WELL', cls: 'well perm', uses: w.constellation, perm: true });
   }
   if ((state.coinEdge || 0) > 0)
     out.push({ key: 'wellp:edge', icon: '🪙', name: 'EDGE OF THE COIN', desc: '+1% odds on every coin flip each (cap 60%) — yours until reset', scope: 'SLOTS · COIN FLIPS', source: '🪣 WELL', cls: 'well perm', uses: state.coinEdge, perm: true });
@@ -3361,11 +3443,15 @@ function renderBuffTray() {
 
 /* ---------------- ROGUELITE BLESSING ROUND (the ✨ → pick ONE of 3) --------
    Opened by the ✨ trigger in spin(). The player picks ONE of 3 gifts drawn
-   from blessPool(). Manual spins: no timer — the moment is the player's.
-   Auto-spin: a 10 s countdown bar; when it empties the window closes
-   (nothing granted) and the spins roll on. Resolves to the chosen blessing id,
-   or null to skip / let it slip away. Idempotent: a late tap or the auto
-   timer racing each other can only resolve the promise ONCE. */
+   from blessPool(). Manual spins: no timer — the moment is the player's
+   (unless AUTO-SELECT is on). Auto-spin: a 10 s countdown bar; when it empties
+   the window closes (nothing granted) and the spins roll on. AUTO-SELECT (shop
+   toggle): the same bar, draining over ROGUE_AUTOSELECT_MS — when it empties a
+   RANDOM one of the 3 is granted. The FIRST tap on any card always wins: it
+   stops the countdown AND freezes the bar, so a blessing can never slip away
+   while the player is choosing. Resolves to the chosen blessing id, or null to
+   skip / let it slip away. Idempotent: a late tap or the auto timer racing each
+   other can only resolve the promise ONCE. */
 let _bless = { resolve: null, timer: null, auto: false };
 let _blessSel = null; // the ONE card currently selected for TAP-TO-CONFIRM — cleared every round
 function blessTierClass(tier) { return 'bl-' + String(tier || 'UNCOMMON').toLowerCase(); }
@@ -3413,20 +3499,31 @@ function runBlessingRound(eliteOnly = false) {
       holder.appendChild(c);
     }
   }
+  const autoSelect = blessAutoOn();
   const sub = $('#bl-sub');
-  if (sub) sub.textContent = auto
-    ? 'A blessing is rolling in — grab one before it slips away'
-    : 'The reels blessed you — choose ONE gift';
-  // the 10 s countdown bar (auto-spin only) drains linearly over the timeout
+  if (sub) sub.textContent = autoSelect
+    ? 'The reels blessed you — pick a gift, or the gods choose for you'
+    : (auto
+      ? 'A blessing is rolling in — grab one before it slips away'
+      : 'The reels blessed you — choose ONE gift');
+  // the countdown bar — visible whenever a deadline is live: AUTO-SELECT (the
+  // gods pick for you) AND/OR auto-spin (the blessing slips away). It drains
+  // over the deadline that actually GOVERNS the round: the auto-pick always
+  // beats the slip-away skip, so with both on the bar tracks the (shorter)
+  // auto-pick countdown.
+  const governMs = autoSelect
+    ? Math.min(CONFIG.ROGUE_AUTOSELECT_MS, CONFIG.ROGUE_PICK_TIMEOUT_MS)
+    : CONFIG.ROGUE_PICK_TIMEOUT_MS;
+  const showTimer = auto || autoSelect;
   const timerEl = $('#bl-timer'), fillEl = $('#bl-timer-fill');
   if (timerEl) {
-    timerEl.classList.toggle('show', auto);
+    timerEl.classList.toggle('show', showTimer);
     if (fillEl) {
       fillEl.style.transition = 'none';
       fillEl.style.width = '100%';
-      if (auto) {
+      if (showTimer) {
         void fillEl.offsetHeight; // commit the 100% frame before animating to 0
-        fillEl.style.transition = `width ${(CONFIG.ROGUE_PICK_TIMEOUT_MS / 1000).toFixed(2)}s linear`;
+        fillEl.style.transition = `width ${(governMs / 1000).toFixed(2)}s linear`;
         fillEl.style.width = '0%';
       }
     }
@@ -3441,11 +3538,14 @@ function runBlessingRound(eliteOnly = false) {
     if (auto) {
       _bless.timer = setTimeout(() => finishBlessRound(null), CONFIG.ROGUE_PICK_TIMEOUT_MS);
     }
-    if (blessAutoOn()) {
-      // AUTO-SELECT: after a brief beat, auto-grant a random one of the 3 (a manual tap still
-      // wins — finishBlessRound is idempotent, and this also supersedes the 10 s skip-timer).
+    if (autoSelect) {
+      // AUTO-SELECT: the visible countdown (ROGUE_AUTOSELECT_MS) drains and then the
+      // gods grant a RANDOM one of the 3 — a human-scale window, so a player who
+      // wants a specific gift can still tap it first. A manual tap always wins: the
+      // FIRST tap clears this timer + the slip-away timer and freezes the bar
+      // (pickBlessing), so the blessing can never slip away mid-choice.
       const pickId = choices[Math.floor(Math.random() * choices.length)].id;
-      _bless.autoPick = setTimeout(() => { if (_bless.timer) clearTimeout(_bless.timer); finishBlessRound(pickId); }, 1200);
+      _bless.autoPick = setTimeout(() => { if (_bless.timer) clearTimeout(_bless.timer); finishBlessRound(pickId); }, governMs);
     }
   });
 }
@@ -3750,7 +3850,7 @@ function onLevelUps(skill, newLvl, ups = 0) {
   if (!state.wildarnasUnlocked && totalLevels() >= ZONES[ZONES.length - 1].min) {
     state.wildarnasUnlocked = true;
     const locks = state.lifetime ? Object.values(state.lifetime).filter(Boolean).length : 0;
-    if (locks > 0) state.coins = Math.max(0, (state.coins | 0) + locks * 10000000); // silent refund — no toast, no stat, no copy
+    if (locks > 0) state.coins = capCoinAdd(state.coins, locks * 10000000); // silent refund — no toast, no stat, no copy (COIN CAP clamps)
     save();
     confetti(120);
     screenFlash((typeof godAccent === 'function') ? godAccent() : (CONFIG.LEGEND_ACCENT || '#8f7bff'));
@@ -3775,13 +3875,13 @@ function petCount() { return (state && state.pets) ? Object.keys(state.pets).len
 function petXpFraction() {
   let f = CONFIG.PETS_ENABLED ? petCount() * CONFIG.PET_BONUS : 0;
   const w = state && state.well;
-  if (w && (w.constellation || 0) > 0) f += (w.constellation || 0) * (CONFIG.WISHING_WELL.CONSTELLATION_BONUS || 0.02); // CONSTELLATION (well): +2% per, until reset
+  if (w && (w.constellation || 0) > 0) f += (w.constellation || 0) * (CONFIG.WISHING_WELL.CONSTELLATION_BONUS || 0.02); // CONSTELLATION (well): GLOBAL +2% (flat, not per-pet), until reset
   return f;
 }
 function petLootFraction() {
   let f = CONFIG.PETS_ENABLED ? petCount() * CONFIG.PET_BONUS : 0;
   const w = state && state.well;
-  if (w && (w.constellation || 0) > 0) f += (w.constellation || 0) * (CONFIG.WISHING_WELL.CONSTELLATION_BONUS || 0.02); // CONSTELLATION (well): +2% per, until reset
+  if (w && (w.constellation || 0) > 0) f += (w.constellation || 0) * (CONFIG.WISHING_WELL.CONSTELLATION_BONUS || 0.02); // CONSTELLATION (well): GLOBAL +2% (flat, not per-pet), until reset
   return f;
 }
 function ownsPet(skill) { return !!(state && state.pets && state.pets[skill]); }
@@ -4070,6 +4170,7 @@ function doReset() {
   // ephemeral reveal-flash marker is cleared.
   const keepSeen = state.well && state.well.seen && typeof state.well.seen === 'object'
     ? JSON.parse(JSON.stringify(state.well.seen)) : null;
+  const keepBlessAuto = !!state.blessAuto; // AUTO-SELECT preference — PERMANENT: a UI choice, survives the wipe
   // TOTAL WIPE — rebuild from scratch (the old save is overwritten below: no going back).
   state = freshState();
   if (keepStats) Object.assign(state.stats, keepStats);
@@ -4081,6 +4182,7 @@ function doReset() {
   // RADIANT — the 5th and final one); a normal reset keeps the player's chosen skin.
   state.godSkin = earned ? 't' + Math.min(5, keepTier + 1) : keepSkin;
   state.legendPromptShown = false; // a future all-120 (next run) re-triggers the prompt
+  state.blessAuto = keepBlessAuto; // AUTO-SELECT: the player's toggle choice is remembered forever (not wiped)
   // Reset the live engine (these runtime globals live outside `state`): a clean slate.
   slots.lines = 5; slots.betPerLine = 10; slots.spinning = false; slots.auto = false;
   if (typeof flowers !== 'undefined') { // the Flower Garden's live engine (declared later in the file)
@@ -4546,13 +4648,13 @@ function vibrate(pattern) {
   try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(pattern); } catch {}
 }
 
-function showToast(title, sub) {
+function showToast(title, sub, ms) {
   const t = $('#toast');
   $('#toast-title').textContent = title;
   $('#toast-sub').textContent = sub;
   t.classList.remove('hidden', 'hide');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.classList.add('hidden'), 420); }, 1800);
+  showToast._t = setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.classList.add('hidden'), 420); }, ms || 1800);
 }
 /* NUMERIC-ONLY BET INPUTS (ECON-011) — the ONE shared sanitizer for every bet/offer
    box in the game (#slot-total-bet-input, #fg-bet-input, #duel-bet-input, #well-input).
@@ -4906,7 +5008,7 @@ const TUTORIALS = {
     { hl: null, text: 'THE DUEL ARENA ⚔️ — HOLY GROUND. No shop buffs, no blessings, no well wishes: what wins here is TRAINING alone. Your skills, your items, your pets and capes.' },
     { hl: '#duel-boss-row', text: 'CHOOSE YOUR OPPONENT: 👹 WARLORD (combat skills), 🗿 TITAN (gathering), 🐲 FORGEMASTER (processing). Each one fights a WHOLE GROUP of your skills at once — and your zone arms them.' },
     { hl: '#duel-boss-row', text: '🔒 EARN YOUR WAY IN: a boss is LOCKED until you reach LEVEL 50 in EVERY one of its skills. The lock shows which skills are still short — train them on the TRAIN tab and the boss opens up. This gate is separate from your win chance.' },
-    { hl: '#duel-power', text: 'POWER IS THE ONLY CURRENCY: skill levels + pack items + pets + capes for that boss\u2019s group raise your POWER — and your win chance (it starts near 10% and climbs toward 60%). Level up mid-arena and the arena notices.' },
+    { hl: '#duel-power', text: 'POWER IS YOUR EDGE, NOT YOUR STAKE: skill levels + pack items + pets + capes for that boss\u2019s group raise your POWER — and your win chance (it starts near 10% and climbs toward 60%). Level up mid-arena and the arena notices. What you RISK is XP — power only tips the odds.' },
     { hl: '#duel-bets', text: 'SET YOUR STAKE from the XP pool across the boss\u2019s whole group (your zone caps it; MAX BET ⤴ fills it). A win pays ×1.8, split evenly across the group. A loss loses it all — no shield, no softening: this is holy ground.' },
     { hl: '#btn-fight', text: 'TAP FIGHT — the bout plays out over 30 ticks, and every tap speeds it. Earn 500 🩸 BLOODIED TOKENS (one per WIN) to unlock ⚡ INSTANT FIGHT. Good luck, challenger!' },
   ],
@@ -5323,13 +5425,18 @@ function tick() {
       train.selectedMethod = fb.id;
       train.progress = 0;
       rememberTrainSelection(train.skill, fb.id);
-      showToast('AUTO-CYCLE', `Out of ${m.name} supplies — grinding ${fb.name} instead.`);
+      { const _miss = missingMaterialsText(m.needs || {});
+        showToast('AUTO-CYCLE', `Out of supplies for ${m.name}${_miss ? ` — missing ${_miss}` : ''}. Grinding ${fb.name} instead.`); }
       renderTrain();
       return; // next tick trains the fallback
     }
     train.progress = 0;
     updateRing(0, 1);
-    $('#action-status').textContent = 'Out of materials — run a lower-tier method or the slots.';
+    { const oomTxt = missingMaterialsText(m.needs || {});
+      $('#action-status').innerHTML = oomTxt
+        ? `Missing: <b>${oomTxt}</b> — run a lower-tier method, or tap a ⛓ requirement to jump to its source.`
+        : 'Out of materials — run a lower-tier method or the slots.'; }
+    toastOutOfMaterials(m); // throttled: one toast per shortage episode, never per tick
     return;
   }
   train.progress++;
@@ -5403,6 +5510,72 @@ function closeMethodDrop() {
   if (drop) drop.classList.add('hidden');
   if (pill) pill.setAttribute('aria-expanded', 'false');
 }
+/* METHOD BRIEFING — the panel in the freed space above the train button (the
+   method selector itself moved into the top-left banner). Three live lines for
+   the selected method, all from the SAME helpers the picker uses:
+     GIVES   — what it produces + what the item is worth (methodGivesLabel)
+     NEEDS   — live have/need per input; each chip is a JUMP-TO-SOURCE target
+     SOURCES — where each input is made (skill · method · level)
+   No skill / no method → a single hint line, so the panel keeps its footprint
+   and the button below never jumps. */
+function renderTrainInfo(sk) {
+  const wrap = $('#train-info');
+  if (!wrap) return;
+  const gives = wrap.querySelector('#ti-gives .ti-body');
+  const needs = wrap.querySelector('#ti-needs .ti-body');
+  const sources = wrap.querySelector('#ti-sources .ti-body');
+  if (!gives || !needs || !sources) return;
+  // clear any previous chip listeners by rebuilding innerHTML (fresh nodes)
+  const m = (sk && state && state.skills && state.skills[sk]) ? trainMethod() : null;
+  if (!sk || !m) {
+    wrap.classList.add('empty');
+    gives.textContent = 'Select a skill + method';
+    needs.textContent = '—';
+    sources.textContent = '—';
+    return;
+  }
+  wrap.classList.remove('empty');
+  // GIVES — the picker's exact label (one source of truth) + the XP cadence
+  const mastery = !(m.produces && m.produces.length);
+  gives.innerHTML = `<span class="ti-gives${mastery ? ' g-mastery' : ''}">${methodGivesLabel(m)}</span>
+    <span class="ti-xp">+${fmt(m.xp)} XP every ${m.ticks} ticks</span>`;
+  // NEEDS — same chip markup/behaviour as the picker's ⛓ chips (tap → sourcing)
+  const needEntries = Object.entries(m.needs || {});
+  if (!needEntries.length) {
+    needs.innerHTML = '<span class="need-none">no materials</span>';
+  } else {
+    needs.innerHTML = needEntries.map(([id, n]) => {
+      const have = invCount(id) || 0;
+      const short = have < n;
+      const nm = ITEMS[id] ? ITEMS[id].name : id;
+      return `<span class="need-chip${short ? ' short' : ''}" data-need="${id}" title="${short ? `You have ${have} — tap to jump to its source` : `Where do I get ${nm}?`}">⛓ ${n}× ${nm} <b class="ni-count">${fmt(have)}</b></span>`;
+    }).join(' ');
+  }
+  // SOURCES — the most accessible producer of each input (findProducers[0] =
+  // lowest level requirement). Short inputs read red; every entry is tappable
+  // to jump to the method that makes it.
+  if (!needEntries.length) {
+    sources.innerHTML = '<span class="need-none">trained raw — nothing to gather</span>';
+  } else {
+    sources.innerHTML = needEntries.map(([id, n]) => {
+      const it = ITEMS[id] || { name: id };
+      const p = findProducers(id)[0];
+      const have = invCount(id) || 0;
+      const cls = 'ti-src' + (have < n ? ' short' : '');
+      const jump = `data-need="${id}" title="Tap to jump to the method that makes ${it.name}"`;
+      if (!p) return `<span class="${cls}" ${jump}>${it.name}</span>`;
+      const sm = SKILL_META[p.skill] || { name: p.skill };
+      return `<span class="${cls}" ${jump}>${it.name} from ${sm.name} (${p.method.name} L${p.method.lvl})</span>`;
+    }).join('<span class="ti-sep">·</span>');
+  }
+  // wire the tappable chips (NEEDS + SOURCES) → the shared sourcing popover
+  wrap.querySelectorAll('[data-need]').forEach(chip => {
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showSourcing(chip.dataset.need, chip);
+    });
+  });
+}
 function renderTrain() {
   const sk = train.skill;
   const meta = sk ? SKILL_META[sk] : null;
@@ -5412,6 +5585,7 @@ function renderTrain() {
   const btn = $('#btn-action');
   btn.classList.toggle('no-skill', !sk);
   refreshTrainSkillLine();
+  renderTrainInfo(sk); // the GIVES / NEEDS / SOURCES briefing (every path: AFK, locked, none)
   // ---- method selector (one-line pill) + its dropdown list ----
   const pillName = $('#ms-name');
   const pillReq = $('#mp-req');
@@ -5438,16 +5612,20 @@ function renderTrain() {
       b.className = 'method' + (ok ? '' : ' locked') + (train.selectedMethod === mm.id ? ' selected' : '');
       // NOT disabled: locked methods keep their ⛓ requirement chips clickable so
       // "where do I get this?" works even on methods you haven't unlocked yet.
-      const needs = mm.needs
-        ? Object.entries(mm.needs).map(([id, n]) =>
-            `<span class="need-chip" data-need="${id}" title="Where do I get ${ITEMS[id].name}?">⛓ ${n}× ${ITEMS[id].name}</span>`
-          ).join(' ')
+        const needs = mm.needs
+        ? Object.entries(mm.needs).map(([id, n]) => {
+            const have = invCount(id) || 0;
+            const short = have < n;
+            const src = ITEMS[id].skill && SKILL_META[ITEMS[id].skill] ? SKILL_META[ITEMS[id].skill].name : 'training';
+            return `<span class="need-chip${short ? ' short' : ''}" data-need="${id}" title="${short ? `You have ${have} — get more from ${src}` : `Where do I get ${ITEMS[id].name}?`}">⛓ ${n}× ${ITEMS[id].name}</span>`;
+          }).join(' ')
         : '<span class="need-none">no materials</span>';
       b.innerHTML = `
         <span class="m-ico">${mm.produces && mm.produces.length ? (ITEMS[mm.produces[0]] ? ITEMS[mm.produces[0]].icon : '•') : '✨'}</span>
         <span class="m-body">
           <span class="m-name">${mm.name}</span>
           <span class="m-stats">+${fmt(mm.xp)} XP · ${mm.ticks} ticks</span>
+          <span class="m-gives${mm.produces && mm.produces.length ? '' : ' g-mastery'}">→ ${methodGivesLabel(mm)}</span>
           <span class="m-needs">${needs}</span>
         </span>
         <span class="m-req ${ok ? 'ok' : 'no'}">${ok ? 'READY' : 'LVL ' + mm.lvl}</span>`;
@@ -5492,21 +5670,22 @@ function renderTrain() {
     const has = canAfford(m.needs || {});
     // how many MORE actions the current supplies allow for this method
     let remaining = Infinity;
-    let shortOn = null;
     if (m.needs) {
       for (const [id, n] of Object.entries(m.needs)) {
         const can = Math.floor((invCount(id) || 0) / n);
-        if (can < remaining) { remaining = can; if (can === 0) shortOn = id; }
+        if (can < remaining) remaining = can;
       }
     }
     const remainingTxt = m.needs
       ? (remaining === Infinity ? '' : ` · <b>~${fmt(remaining)} more action${remaining === 1 ? '' : 's'}</b> on current supplies`)
       : ' · no materials needed';
+    // The GIVES / NEEDS / SOURCES briefing now lives ABOVE the button (in the
+    // #train-info panel), so this line is just live STATUS — no duplicated detail.
     $('#action-status').innerHTML = locked
-      ? `Locked: ${m.name} needs ${meta.name} L${m.lvl} — grind a lower method first, or tap a ⛓ requirement to jump to its source.`
+      ? `Locked: ${m.name} needs ${meta.name} L${m.lvl} — grind a lower method first (tap a ⛓ chip above to jump to its source).`
       : has
-        ? `Training: ${m.name} · +${fmt(m.xp)} XP every ${m.ticks} ticks · pauses when you leave this tab${remainingTxt}`
-        : `Missing materials for ${m.name} — tap a ⛓ requirement below to jump to its source, or win some on the slots.${shortOn ? ` <b>Short on: ${ITEMS[shortOn] ? ITEMS[shortOn].name : shortOn}</b>${remainingTxt}` : remainingTxt}`;
+        ? `Auto-trains while this tab is open · pauses when you leave${remainingTxt}`
+        : `Missing for ${m.name}: <b>${missingMaterialsText(m.needs || {})}</b> — tap a ⛓ chip above to jump to its source, or win some on the slots.`;
   } else {
     $('#action-status').textContent = 'Pick a method above to start training.';
   }
@@ -5522,6 +5701,79 @@ function findProducers(itemId) {
     if ((m.produces || []).includes(itemId)) out.push({ skill: sk, method: m });
   }
   return out.sort((a, b) => a.method.lvl - b.method.lvl);
+}
+/* ---------------- RECIPE CHAINS (SHARED: Pack tab + Help TRAINING section)
+   For every finished good, walk its producer backwards to build the full
+   `raw → … → final` path. buildChains() additionally filters to chains the
+   player holds something on (the Pack-tab view). Both are PURE (no DOM), so
+   the Help tab's "production chains" section and the dev probes share the
+   SAME walk — one source of truth. */
+function chainOf(itemId, seen) {
+  const stages = [];
+  const se = seen || new Set();
+  const it = ITEMS[itemId];
+  if (se.has(itemId)) { stages.push({ id: itemId, skill: it ? it.skill : null }); return stages; }
+  se.add(itemId);
+  const prods = findProducers(itemId);
+  if (!prods.length) { stages.push({ id: itemId, skill: it ? it.skill : null }); return stages; }
+  const m = prods[0].method; // lowest level requirement = the real entry point
+  const needs = Object.keys(m.needs || {});
+  if (!needs.length) { stages.push({ id: itemId, skill: m.skill }); return stages; }
+  const main = needs[0];
+  const base = chainOf(main, se);
+  base.push({ id: itemId, skill: m.skill, subs: needs.slice(1) });
+  return base;
+}
+function buildChains() {
+  const finals = Object.keys(ITEMS).filter(id => ITEMS[id].kind === 'final');
+  const out = [];
+  for (const f of finals) {
+    const stages = chainOf(f);
+    const held = stages.filter(s => invCount(s.id) > 0);
+    if (!held.length) continue; // only chains the player holds something on
+    out.push({ final: f, stages, heldCount: held.length, holdsFinal: invCount(f) > 0 });
+  }
+  out.sort((a, b) => (b.holdsFinal - a.holdsFinal) || (b.heldCount - a.heldCount) || ITEMS[a.final].name.localeCompare(ITEMS[b.final].name));
+  return out;
+}
+/* ---------------- HELP TAB — TRAINING CHAINS (pure data; no DOM) ----------------
+   Splits the skills into BASE producers (methods with no inputs — the raw
+   sources) and PROCESSORS (methods with `needs` — the recipe makers), and
+   describes every item each one makes. Deduped per item on the LOWEST-level
+   producer (the real entry point, same rule as chainOf/findProducers).
+   Rendered by renderTrainChainsHelp() (DOM, below the spin marker). */
+function helpBaseItems(sk) {
+  const seen = new Set(); const out = [];
+  for (const m of (METHODS[sk] || [])) {
+    if (m.needs && Object.keys(m.needs).length) continue; // processors handled separately
+    for (const id of (m.produces || [])) {
+      if (seen.has(id)) continue; seen.add(id);
+      out.push({ id, method: m });
+    }
+  }
+  return out;
+}
+function helpFinalItems(sk) {
+  const seen = new Set(); const out = [];
+  for (const m of (METHODS[sk] || [])) {
+    if (!(m.needs && Object.keys(m.needs).length)) continue; // base items handled separately
+    for (const id of (m.produces || [])) {
+      if (seen.has(id)) continue; seen.add(id);
+      out.push({ id, method: m, recipe: Object.entries(m.needs).map(([k, n]) => [k, n]), chain: chainOf(id) });
+    }
+  }
+  return out;
+}
+function helpChainData() {
+  const base = []; const process = [];
+  for (const sk of SKILLS) {
+    const meta = SKILL_META[sk];
+    const baseItems = helpBaseItems(sk);
+    const finalItems = helpFinalItems(sk);
+    if (baseItems.length) base.push({ sk, meta, items: baseItems });
+    if (finalItems.length) process.push({ sk, meta, finals: finalItems });
+  }
+  return { base, process };
 }
 // Route the Train tab to the exact method that produces the tapped item:
 // switches the training skill AND selects that method.
@@ -5584,6 +5836,75 @@ function showSourcing(itemId, anchor) {
 function hideSourcing() {
   const pop = $('#sourcing-pop');
   if (pop) pop.classList.add('hidden');
+}
+
+/* ---------------- OUTPUTS: "what does this method give you?" ----------------
+   The method row already showed the produced item's ICON, but never its NAME
+   or its USE — the player couldn't tell that "Pick coal" yields Coal that feeds
+   Smithing and counts toward Duel Arena power. These PURE helpers build short,
+   accurate labels per produced item:
+   - 'slot drops'   — the item is in some skill's slot loot pool (raw-kind only)
+   - 'feeds <Skill>'— the item is a `needs` input of some method (consumer
+                      skills, in level order, deduped)
+   - 'duel power'   — the item has a tier value (ITEMS[id].xp) and therefore
+                      counts toward Duel Arena inventory power for every boss
+                      group its chain touches (all 23 skills sit in the 3 boss
+                      groups, so every tiered item counts for at least one)
+   Mastery tiers (no `produces`) are explicitly labelled pure-XP so they never
+   read like a missing-output bug. Nothing here touches state/DOM — safe for
+   probes and unit tests. */
+function itemConsumers(itemId) {
+  const out = [];
+  for (const sk of SKILLS) for (const m of METHODS[sk]) {
+    if ((m.needs || {})[itemId]) out.push({ skill: sk, method: m });
+  }
+  return out.sort((a, b) => a.method.lvl - b.method.lvl);
+}
+function itemDropsFromSlots(itemId) {
+  for (const sk of SKILLS) {
+    if ((slotLootPool(sk) || []).includes(itemId)) return true;
+  }
+  return false;
+}
+function itemUseTags(itemId) {
+  const it = ITEMS[itemId];
+  if (!it) return [];
+  const tags = [];
+  if (it.kind === 'raw' && itemDropsFromSlots(itemId)) tags.push('slot drops');
+  const cons = itemConsumers(itemId);
+  if (cons.length) {
+    const skills = [];
+    for (const c of cons) {
+      const nm = SKILL_META[c.skill] ? SKILL_META[c.skill].name : c.skill;
+      if (!skills.includes(nm)) skills.push(nm);
+    }
+    tags.push('feeds ' + skills.join(' + '));
+  }
+  if (it.xp) tags.push('duel power');
+  return tags;
+}
+/* Row label (method picker list): "⚫ Coal — slot drops · duel power" /
+   mastery: "✨ pure XP — no item (endgame grind)". Multi-produce items are
+   joined with ' + '. */
+function methodGivesLabel(mm) {
+  const ids = mm.produces || [];
+  if (!ids.length) return '✨ pure XP — no item (endgame grind)';
+  return ids.map(id => {
+    const it = ITEMS[id] || { name: id, icon: '•' };
+    const tags = itemUseTags(id);
+    return `${it.icon} ${it.name}${tags.length ? ' — ' + tags.join(' · ') : ''}`;
+  }).join(' + ');
+}
+/* Inline label (action-status line): same info, parenthesised tags so the
+   sentence reads "Training: Pick coal · ⚫ Coal (slot drops · duel power) · …" */
+function methodGivesInline(mm) {
+  const ids = mm.produces || [];
+  if (!ids.length) return 'pure XP — no item (endgame grind)';
+  return ids.map(id => {
+    const it = ITEMS[id] || { name: id, icon: '•' };
+    const tags = itemUseTags(id);
+    return `${it.icon} ${it.name}${tags.length ? ' (' + tags.join(' · ') + ')' : ''}`;
+  }).join(' + ');
 }
 /* AUTO-START (Train tab): adopt the SELECTED skill (state.selectedSkill) and arm it at
    the HIGHEST UNLOCKED method. Called when you click over to the Train tab so it always
@@ -6536,6 +6857,15 @@ function wellValueProxy(reward, cost, tier) {
     default: return ({ VC: 100, C: 1000, U: 10000, R: 50000, E: 200000, L: 1000000 })[tier] || 0;
   }
 }
+/* DUPLICATE → COINS — a wish that can't be granted (already owned, or at its
+   cap) pays the offering back scaled by the reward's TIER
+   (CONFIG.WISHING_WELL.DUPE_COMP). Pure math — the caller pays it through
+   capCoinAdd at reveal time (walk-away safe, refresh safe). */
+function wellDupeComp(cost, tier) {
+  const rate = (((CONFIG.WISHING_WELL || {}).DUPE_COMP) || {})[tier] || 0;
+  if (!(rate > 0)) return 0; // NaN / 0 / unknown tier → nothing
+  return Math.max(0, Math.round((cost || 0) * rate));
+}
 /* PET pick helper — skills whose pet is not yet owned (the pool the well draws from). */
 function wellPetMissing() {
   return SKILLS.filter(k => PETS[k] && !ownsPet(k));
@@ -6700,11 +7030,28 @@ function wellRollPreview(reward, cost) {
       out.pending = 'godskill';
       break;
     case 'w_ticket':
-      M.push({ type: 'setWell', key: 'pendingTicket', value: cost || 0 }); // the UI ticket picker (or the refund flow) finalises it
-      out.pending = 'ticket';
+      if (wellTicketPool().length === 0) {
+        // DUPLICATE — no upgrade or blessing unlock is left to claim: the
+        // offering returns at the Epic rate (125%), paid at the reveal.
+        const compT = wellDupeComp(cost, 'E');
+        if (compT > 0) state.coins = capCoinAdd(state.coins, compT); // COIN CAP clamps
+        out.dupeComp = compT;
+        out.ticketEmpty = true;
+      } else {
+        M.push({ type: 'setWell', key: 'pendingTicket', value: cost || 0 }); // the UI ticket picker (or the refund flow) finalises it
+        out.pending = 'ticket';
+      }
       break;
     case 'w_autofast':
-      M.push({ type: 'setAutofast' }); // gifted silently — no toast, no coin charge, no ALREADY-OWNED path
+      if (state.autofast) {
+        // DUPLICATE — AUTO FAST is already yours permanently: the offering returns
+        // at the Rare rate (100%), paid at the reveal so a "WALK AWAY" can't strand it.
+        const compAF = wellDupeComp(cost, 'R');
+        if (compAF > 0) state.coins = capCoinAdd(state.coins, compAF); // COIN CAP clamps
+        out.dupeComp = compAF;
+      } else {
+        M.push({ type: 'setAutofast' }); // gifted silently — no toast, no coin charge
+      }
       break;
     case 'w_pet':
     case 'w_petshower': {
@@ -6719,11 +7066,35 @@ function wellRollPreview(reward, cost) {
       }
       if (got.length) M.push({ type: 'givePets', sks: got });
       out.pets = got;
-      if (!got.length) out.allOwned = true; // every pet already yours → the "followed" message
+      if (!got.length) {
+        out.allOwned = true; // every pet already yours → the "followed" message
+        // DUPLICATE — no pet left to give: the offering returns at the reward's
+        // tier (WILD COMPANION Rare 100% · PET SHOWER Epic 125%), paid at reveal.
+        const compP = wellDupeComp(cost, (reward.id === 'w_petshower') ? 'E' : 'R');
+        if (compP > 0) state.coins = capCoinAdd(state.coins, compP); // COIN CAP clamps
+        out.dupeComp = compP;
+      } else if (reward.id === 'w_petshower' && got.length === 1) {
+        // PET SHOWER with only ONE pet left in the world: the remaining companion
+        // still joins, and the missing second pet is compensated at HALF the Epic
+        // rate (125% ÷ 2 = 62.5% of the offering), paid at the reveal.
+        const compHalf = Math.max(0, Math.round((cost || 0) * (((W.DUPE_COMP || {}).E) || 1.25) / 2));
+        if (compHalf > 0) state.coins = capCoinAdd(state.coins, compHalf); // COIN CAP clamps
+        out.dupeComp = (out.dupeComp || 0) + compHalf;
+        out.petShowerHalf = true; // the reveal names the half-rate compensation
+      }
       break;
     }
     case 'w_edge':
-      M.push({ type: 'bumpCoinEdge' });
+      if ((state.coinEdge || 0) >= (W.COIN_EDGE_CAP || 10)) {
+        // DUPLICATE — the flip-odds bonus is already at its cap: the offering
+        // returns at the Legendary rate (150%), paid at the reveal.
+        const compED = wellDupeComp(cost, 'L');
+        if (compED > 0) state.coins = capCoinAdd(state.coins, compED); // COIN CAP clamps
+        out.dupeComp = compED;
+        out.edgeCap = true;
+      } else {
+        M.push({ type: 'bumpCoinEdge' });
+      }
       break;
     case 'w_afk50':
       M.push({ type: 'addAfK', delta: W.AFK_VOUCHER_SPINS });
@@ -6738,10 +7109,13 @@ function wellRollPreview(reward, cost) {
     }
     case 'w_raiser':
       if ((state.maxBetBonus || 0) >= (CONFIG.MAXBET_BONUS_MAX || 5000)) {
-        // AT CAP — the wish grants nothing, so the offering is returned IMMEDIATELY
-        // (not on "TAKE IT"): a "WALK AWAY" can never strand the player's coins.
-        state.coins = Math.max(0, (state.coins || 0) + (cost || 0)); // refund the offering (wellOpen took it; the test path never did)
+        // AT CAP (DUPLICATE) — the wish grants nothing, so the offering returns at
+        // the Epic rate (125%) IMMEDIATELY (not on "TAKE IT"): a "WALK AWAY" can
+        // never strand the player's coins.
+        const compR = wellDupeComp(cost, 'E');
+        if (compR > 0) state.coins = capCoinAdd(state.coins, compR); // COIN CAP clamps
         out.raiserCap = true; // the reveal spells out the refund
+        out.dupeComp = compR;
       } else {
         M.push({ type: 'bumpMaxBet' });
       }
@@ -6750,7 +7124,7 @@ function wellRollPreview(reward, cost) {
       M.push({ type: 'addWell', key: 'crown', delta: 1 }); // +2% winnings, until reset (stacks alongside capes)
       break;
     case 'w_constellation':
-      M.push({ type: 'addWell', key: 'constellation', delta: 1 }); // +2% pet bonus, until reset (stacks)
+      M.push({ type: 'addWell', key: 'constellation', delta: 1 }); // GLOBAL +2% pet bonus, until reset (stacks)
       break;
     // --- GARDEN BRIDGE (wishes that touch the Flower Garden) ---
     case 'w_tilt':
@@ -6771,7 +7145,16 @@ function wellRollPreview(reward, cost) {
       M.push({ type: 'addWell', key: 'godsPlant', delta: 1 }); // one-shot: a free planting at the zone MAX BET
       break;
     case 'w_gardenauto':
-      M.push({ type: 'maxWell', key: 'gardenAutoUntil', value: now + W.GARDEN_AUTO_MS }); // GARDEN FAST for an hour
+      if (state.gardenfast) {
+        // DUPLICATE — permanent GARDEN FAST is already owned: the offering
+        // returns at the Rare rate (100%), paid at the reveal.
+        const compGA = wellDupeComp(cost, 'R');
+        if (compGA > 0) state.coins = capCoinAdd(state.coins, compGA); // COIN CAP clamps
+        out.dupeComp = compGA;
+        out.gardenAutoDupe = true;
+      } else {
+        M.push({ type: 'maxWell', key: 'gardenAutoUntil', value: now + W.GARDEN_AUTO_MS }); // GARDEN FAST for an hour
+      }
       break;
     case 'w_handfate':
       M.push({ type: 'addWell', key: 'handFate', delta: 1 }); // one-shot: the next poker hand steps up one better hand
@@ -6797,7 +7180,7 @@ function wellApplyMutations(mutations) {
   for (const m of (mutations || [])) {
     switch (m && m.type) {
       case 'addCoinsRaw':
-        state.coins = Math.max(0, (state.coins || 0) + (m.n || 0)); break; // DIRECT: not coinsEarned
+        state.coins = capCoinAdd(state.coins, m.n || 0); break; // DIRECT: not coinsEarned (COIN CAP clamps)
       case 'addItemIds':
         for (const id of (m.ids || [])) addItem(id, 1); break;
       case 'addXP':
@@ -6805,7 +7188,9 @@ function wellApplyMutations(mutations) {
       case 'setWell':
         state.well = state.well || {}; state.well[m.key] = m.value; break;
       case 'addWell':
-        state.well = state.well || {}; state.well[m.key] = (state.well[m.key] || 0) + (m.delta || 0); break;
+        state.well = state.well || {}; state.well[m.key] = (state.well[m.key] || 0) + (m.delta || 0);
+        if (m.key === 'summon') summonNudged = false; // a fresh JACKPOT SUMMON charge re-arms the max-bet nudge
+        break;
       case 'maxWell':
         state.well = state.well || {}; state.well[m.key] = Math.max(state.well[m.key] || 0, m.value || 0); break;
       case 'setBoostMax':
@@ -6944,7 +7329,7 @@ function wellOpen(cost) {
   // restored, the favor counter is undone, nothing is granted, the offer aborts.
   _inflSet('well', { reward, cost: cCap, tier, bandId: band ? band.id : null, outSnapshot, mutations: p.mutations, ts: Date.now(), settled: false });
   if (!commitSave()) {
-    state.coins = Math.max(0, (state.coins || 0) + cCap); // return the sunk offering
+    state.coins = capCoinAdd(state.coins, cCap); // return the sunk offering (COIN CAP clamps)
     if (w) w.favor = favorBefore; // undo the favor feed / reset
     _inflClear('well');
     return { error: 'commit' };
@@ -7036,6 +7421,7 @@ function wellTicketPool() {
     else if (u.id === 'lifetime') owned = state.wildarnasUnlocked === true || (!!(zo && state.lifetime && state.lifetime[zo.id]) && ZONES.every(z => state.lifetime[z.id]));
     else if (u.id === 'maxbet') owned = (state.maxBetBonus || 0) >= (CONFIG.MAXBET_BONUS_MAX || 5000); // repeatable — claimable until the +5K TOTAL cap is reached (at the cap a no-op claim is worse than the refund choice)
     else if (u.id === 'afkspins') owned = (state.afkSpins || 0) > 0;
+    else if (u.id === 'gardenfast') owned = !!state.gardenfast; // owned GARDEN FAST drops out of the pool (the ticket's empty-pool duplicate condition becomes reachable)
     if (!owned) pool.push({ kind: 'upgrade', id: u.id, icon: u.icon, name: u.name, desc: u.desc, note: u.id === 'maxbet' ? 'repeatable · +1K (up to +5K total)' : 'until reset' });
   }
   for (const b of (CONFIG.ROGUE_BLESSINGS || [])) {
@@ -7059,7 +7445,7 @@ function wellResolveTicket(item) {
       if (state.wildarnasUnlocked === true) {
         // The frontier has opened — a zone-lock has nothing left to lock, so the
         // wish pays out in gold instead (a direct add, like the well's other refunds).
-        state.coins = Math.max(0, (state.coins || 0) + 1000000);
+        state.coins = capCoinAdd(state.coins, 1000000); // COIN CAP clamps
         name = "THE GODS' GIFT";
       } else {
         const zo = (typeof effectiveZone === 'function') ? effectiveZone() : null;
@@ -7099,7 +7485,7 @@ function wellRefundAccept(cost) {
   const c = Math.max(0, Math.round(cost || 0));
   w.pendingTicket = 0;
   const n = c > 0 ? Math.round(c * (0.5 + Math.random() * 0.5)) : 0;
-  if (n > 0) state.coins = Math.max(0, (state.coins || 0) + n);
+  if (n > 0) state.coins = capCoinAdd(state.coins, n); // COIN CAP clamps
   scheduleSave();
   return n;
 }
@@ -7207,7 +7593,9 @@ function openWellCrate(res) {
   if (res.nibble) d.push(fmt(res.nibble.xp) + ' XP → ' + ((SKILL_META[res.nibble.sk] || { name: res.nibble.sk }).name).toUpperCase());
   if (res.pets && res.pets.length) d.push(res.pets.map(sk => (SKILL_META[sk] || { name: sk }).name).join(', ') + ' — a new ' + (res.pets.length > 1 ? 'companions join' : 'companion joins') + ' you');
   if (res.allOwned) d.push('you have a funny feeling like you would have been followed');
-  if (res.raiserCap) d.push('you\u2019re already at the cap — the gods return your ' + fmt(res.cost || 0) + ' 🪙 (your money\u2019s back)'); // BET RAISER at the +5K cap: the offering is refunded
+  if (res.raiserCap) d.push('you\u2019re already at the cap — the gods pay you ' + fmt(res.dupeComp != null ? res.dupeComp : (res.cost || 0)) + ' 🪙 in its place'); // BET RAISER at the +5K cap: the offering returns at the Epic rate (125%)
+  else if (res.dupeComp) d.push('the wish was already yours — the gods pay +' + fmt(res.dupeComp) + ' 🪙 in its place'); // DUPLICATE → tier-scaled coins
+  if (res.petShowerHalf) d.push('one companion was all that was left — the missing pet is paid at half the Epic rate'); // PET SHOWER 1-left
   if (res.scrap && res.scrap.length) d.push(res.scrap.length === 1 ? '1 raw item lands in your pack.' : res.scrap.length + ' raw items from a random skill land in your pack. I guess you\u2019ll never know.'); // #35/#36
   if (res.maxtime) { const _b = (CONFIG.BOOSTS || []).find(x => x.id === res.maxtime); d.push((_b ? _b.name : 'A Shop boost') + ' is set to MAX LEVEL + MAX TIME — the countdown resumes as usual'); } // #33 — name the item the blessing was applied to
   if (res.pending === 'skill') d.push('choose a skill to receive the lamp');
@@ -7537,19 +7925,32 @@ function openWellTicketPicker(cost) {
   };
   modal.classList.remove('hidden');
 }
-function wellApplySpinOneShots(machineId, lineCount, betPerLine, roll) {
+/* JACKPOT SUMMON nudges ONCE per banked charge: a pending charge + a below-max
+   spin must not re-toast on every spin (auto-play would spam the screen). A new
+   charge (see wellApplyMutations 'addWell') or a spent one re-arms the nudge. */
+let summonNudged = false;
+function wellApplySpinOneShots(machineId, lineCount, betPerLine, roll, atMax) {
   const w = state && state.well;
   if (!w) return roll;
   let out = roll;
   if (w.summon > 0) {
-    // JACKPOT SUMMON — the next spin is GUARANTEED MEGA or better. This is a true
-    // guarantee, not a re-roll lottery: rollResult(forceMega) keeps a natural MEGA+/BONUS
-    // and otherwise FORCES a Lucky-7 4-of-a-kind on the first active payline. (The old
-    // "re-roll ≤20× then accept" cap failed ~98–99% of the time because MEGA+ is ~1-in-9,000
-    // on CLASSIC — the charge was spent without ever landing.)
-    out = rollResult(state.selectedSkill, machineId, lineCount, betPerLine, true);
-    w.summon = Math.max(0, w.summon - 1); // spent on this spin
-    scheduleSave();
+    if (atMax) {
+      // JACKPOT SUMMON — this MAX BET spin is GUARANTEED MEGA or better. A true
+      // guarantee, not a re-roll lottery: rollResult(forceMega) keeps a natural
+      // MEGA+/BONUS and otherwise FORCES a Lucky-7 4-of-a-kind on the first
+      // active payline. (The old "re-roll ≤20× then accept" cap failed ~98–99% of
+      // the time because MEGA+ is ~1-in-9,000 on CLASSIC — the charge was spent
+      // without ever landing.)
+      out = rollResult(state.selectedSkill, machineId, lineCount, betPerLine, true);
+      w.summon = Math.max(0, w.summon - 1); // spent on this max-bet spin
+      summonNudged = false; // the next banked charge may nudge again
+      scheduleSave();
+    } else if (!summonNudged) {
+      // Below max bet: the spin plays normally and the charge stays BANKED for a
+      // max-bet spin (this is what closes the "1-line low-bet 1→99" exploit).
+      summonNudged = true;
+      if (typeof showToast === 'function') showToast('⚡ JACKPOT SUMMON', 'fires only on a MAX BET spin — your charge stays banked');
+    }
   }
   if (w.fever > 0 && out.outcome.name !== 'BONUS' && out.outcome.name !== 'LOSS') {
     out.outcome.name = wellFeverName(out.outcome.name); // MAJOR→MEGA · MEGA→JACKPOT
@@ -8016,6 +8417,7 @@ const duel = {
   bet: 1000,        // selected preset stake (the XP pool across the group)
   fighting: false,  // a fight is in progress (doReset reads this)
   arm: false,       // "TAP TO FIGHT" confirm armed (accidental-start guard; pure UI, no save)
+  pwOpen: true,     // POWER SOURCES breakdown expanded (pure UI memory, never saved)
   _fight: null,     // the LIVE fight context (outcome rolled at start)
   _tickT: null,     // the pending tick timer handle (doReset clears it)
   busyToken: 0,     // stale-timeout guard (doReset bumps it)
@@ -8137,6 +8539,95 @@ function duelPower(bossId) {
 function duelItemPower(bossId) { return duelInventoryScore(bossId); }
 function duelPetCapePower(bossId) { return _dClamp01(duelPetScore(bossId) + duelCapeScore(bossId)); }
 function duelSkillLevelPower(bossId) { return duelSkillScore(bossId); }
+/* POWER SOURCES (UI + tests) — decomposes the weighted power into its four
+   components on the SAME 0..10,000 scale as the on-screen "Your Power" number,
+   and attaches a one-line "how to get more" hint to each source. Pure (reads
+   live state only) so the panel and the tests see identical numbers.
+   `ceilingBinding` = the raw chance is currently being limited by the
+   TRAINING CEILING (raw > ceiling) — the panel then shows the lift-it nudge. */
+function duelPowerBreakdown(bossId) {
+  const w = CONFIG.DUEL;
+  const SCALE = 10000;
+  const group = duelBossGroup(bossId);
+  const n = group.length || 1;
+
+  const sSkill = duelSkillScore(bossId);
+  const sInv   = duelInventoryScore(bossId);
+  const sPet   = duelPetScore(bossId);
+  const sCape  = duelCapeScore(bossId);
+  const total  = duelPower(bossId);
+  const rawChance = (w.WIN_MIN || 0.10) + ((w.WIN_MAX || 0.60) - (w.WIN_MIN || 0.10)) * total;
+  const ceiling = (w.TCEIL_BASE || 0.20) + (w.TCEIL_SLOPE || 0.40) * duelGroupTrainingProgress(bossId);
+
+  const mk = (icon, name, weight, score) => ({
+    icon, name, weight, score,
+    pts: Math.round(weight * score * SCALE),
+    maxPts: Math.round(weight * SCALE),
+    hint: '',
+  });
+
+  const rows = [
+    Object.assign(mk('⚔️', 'SKILLS', w.W_SKILL || 0.60, sSkill), {
+      hint: `Train ALL ${n} of this boss's skills on the TRAIN tab — the whole group counts, not just one.`
+    }),
+    Object.assign(mk('🎒', 'PACK ITEMS', w.W_INV || 0.25, sInv), {
+      hint: 'Train methods that produce this group’s items — higher-tier items are worth more, and each extra item adds a little less than the last.'
+    }),
+    Object.assign(mk('🐾', 'PETS', w.W_PET || 0.10, sPet), {
+      hint: `${Math.round(sPet * n)}/${n} of this group’s pets found — rare drops from training (or a Wishing Well pet gift).`
+    }),
+    Object.assign(mk('🧣', 'CAPES', w.W_CAPE || 0.05, sCape), {
+      hint: `${Math.round(sCape * 2 * n)}/${2 * n} cape levels across the group — L1 when a skill hits 99, L2 at 120.`
+    }),
+  ];
+
+  /* WEAKEST SOURCE — SKILLS vs PACK ITEMS only (user ruling: the note is about
+     what the player can DO — pets/capes are rare luck, not a lever). The
+     normalized scores are compared, not the points (the maxes differ). */
+  const EPS = 0.005;
+  let weak;
+  if (sSkill < sInv - EPS) weak = 'skills';
+  else if (sInv < sSkill - EPS) weak = 'items';
+  else weak = 'tie';
+  /* The group's shortest skill (by training progress) — it carries the min()
+     term of the skill score, so naming it makes the action concrete. */
+  let weakSkill = null;
+  if (state) {
+    const d = _dXP120();
+    let best = -1, bestFrac = Infinity;
+    group.forEach((sk, i) => {
+      const s = state.skills[sk];
+      const frac = _dClamp01(s ? (s.trainXP || 0) / d : 0);
+      if (frac < bestFrac) { bestFrac = frac; best = i; }
+    });
+    if (best >= 0) weakSkill = { skill: group[best], frac: bestFrac };
+  }
+
+  return { rows, total, chance: duelWinChance(bossId), rawChance, ceiling,
+           ceilingBinding: rawChance > ceiling + 1e-9, weak, weakSkill };
+}
+/* WEAKEST-SOURCE NOTE (pure — the exact string renderDuel drops into the
+   expanded POWER SOURCES panel). SKILLS vs PACK ITEMS only. Says (1) which
+   source is weakest, (2) why the power reads the way it does, (3) the
+   concrete next action — naming the group's shortest skill so it's one tap
+   away on the TRAIN tab. */
+function duelWeakestNote(bossId) {
+  const bd = duelPowerBreakdown(bossId);
+  const sk = bd.rows[0], it = bd.rows[1];
+  const ws = bd.weakSkill;
+  const wsName = ws && (typeof SKILL_META !== 'undefined') && SKILL_META[ws.skill] ? SKILL_META[ws.skill].name : (ws ? ws.skill : '');
+  const wsLevel = (ws && state && state.skills[ws.skill]) ? levelFromXP(state.skills[ws.skill].xp || 0) : 0;
+  if (sk.pts === 0 && it.pts === 0) {
+    return `WEAKEST SOURCE: ⚔️ SKILLS & 🎒 PACK ITEMS (both at zero) — that's why your power reads ${fmt(Math.round(bd.total * 10000))}. Start with this boss's skills (the 60% lever): ${wsName} is a good first pick, and training drops this group's items as a bonus.`;
+  }
+  if (bd.weak === 'skills') {
+    return `WEAKEST SOURCE: ⚔️ SKILLS (${fmt(sk.pts)} / ${fmt(sk.maxPts)}) — that's what's holding your power down. ${wsName} (${wsLevel}) is your shortest of this boss's skills, and the weakest one drags the group score down the hardest. Train it first, then lift the rest of the group.`;
+  }
+  if (bd.weak === 'items') {
+    return `WEAKEST SOURCE: 🎒 PACK ITEMS (${fmt(it.pts)} / ${fmt(it.maxPts)}) — that's what's holding your power down: you're carrying little of this group's items. Train methods that produce them; higher-tier items are worth more, and each extra item adds a little less than the last.`;
+  }
+  return `WEAKEST SOURCE: ⚔️ SKILLS & 🎒 PACK ITEMS (equally low — ${fmt(sk.pts)}/${fmt(sk.maxPts)} · ${fmt(it.pts)}/${fmt(it.maxPts)}). Either one raises your power; skills are the bigger lever (60% vs 25%), so start with ${wsName} (${wsLevel}).`;
+}
 /* WIN CHANCE (10% → 60%) — raw chance from the weighted power, then capped by the
    TRAINING CEILING (0.20 + 0.40 × groupTrainingProgress) so a hoard alone can't
    buy high odds. Hard-clamped to [10%, 60%]. Pure (no rolls) so tests can pin it. */
@@ -8280,7 +8771,25 @@ function renderDuel() {
   // of rounding to 0 or 1.
   const pw = $('#duel-power');
   if (pw) {
-    pw.innerHTML = `Your Power: <b>${fmt(Math.round(duelPower(boss) * 10000))}</b> · Win Chance: <b>${Math.round(duelWinChance(boss) * 100)}%</b>`;
+    // POWER SOURCES: per-source breakdown (skills / items / pets / capes) with a
+    // "how to get more" hint per row — collapsible (duel.pwOpen, pure UI memory).
+    // The main readout line is unchanged; the panel only adds below it.
+    const bd = duelPowerBreakdown(boss);
+    const rowsHtml = bd.rows.map(r => `
+      <div class="pwr-row">
+        <span class="pwr-ic">${r.icon}</span>
+        <span class="pwr-name">${r.name}</span>
+        <span class="pwr-bar"><i style="width:${r.maxPts ? Math.round(r.pts / r.maxPts * 100) : 0}%"></i></span>
+        <span class="pwr-pts">${fmt(r.pts)} / ${fmt(r.maxPts)}</span>
+      </div>
+      <div class="pwr-hint">${r.hint}</div>`).join('');
+    pw.innerHTML =
+      `Your Power: <b>${fmt(Math.round(bd.total * 10000))}</b> · Win Chance: <b>${Math.round(bd.chance * 100)}%</b>` +
+      (bd.ceilingBinding
+        ? `<div class="pwr-ceiling">⚠️ Win chance is capped at ${Math.round(bd.ceiling * 100)}% by group training — train ALL of this boss’s skills to lift the cap.</div>`
+        : '') +
+      `<button type="button" class="pwr-toggle" data-pw-toggle>${duel.pwOpen ? '▴ HIDE' : '▾ SHOW'} POWER SOURCES</button>` +
+      (duel.pwOpen ? `<div class="pwr-rows"><div class="pwr-weak">${duelWeakestNote(boss)}</div>${rowsHtml}</div>` : '');
   }
   // betting pool (the group's summed XP) + zone cap + MAX BET landing spot
   const pool = duelGroupXP(boss);
@@ -9502,7 +10011,7 @@ function finishFlower(res, token, bet, why, game, ctx) {
     const w = state.well;
     if (w && payout > 0 && (w.gardenRain || 0) > 0) {
       rainCoins = Math.max(0, Math.round((bet || 0) * ((w.gardenRainPct || 0) / 100)));
-      if (rainCoins > 0) state.coins = Math.max(0, (state.coins || 0) + rainCoins);
+      if (rainCoins > 0) state.coins = capCoinAdd(state.coins, rainCoins); // COIN CAP clamps
     }
   }
   // COINS on a flower WIN — mirrors the slots' COIN_RATE_WIN grant exactly: 5% of the
@@ -9946,10 +10455,11 @@ async function spin() {
   audio.spinStart();
   let roll = rollResult(sk, machine.id, slots.lines, betPerLine); // roll the grid, then evaluate the active paylines
   // WISHING WELL one-shots (manual spins only): JACKPOT SUMMON GUARANTEES MEGA+
-  // (the spin is forced when the natural roll falls short), JACKPOT FEVER steps the
-  // tier up. AFK/attract spins never reach this path.
+  // ON A MAX BET SPIN (forced when the natural roll falls short; below max bet
+  // the charge stays banked — the "1-line low-bet 1→99" exploit is closed),
+  // JACKPOT FEVER steps the tier up. AFK/attract spins never reach this path.
   if (state.well && ((state.well.summon || 0) > 0 || (state.well.fever || 0) > 0)) {
-    roll = wellApplySpinOneShots(machine.id, slots.lines, betPerLine, roll);
+    roll = wellApplySpinOneShots(machine.id, slots.lines, betPerLine, roll, !free && staked >= maxTotal);
   }
   let { outcome, strips, winLines, blessing } = roll;
   // WISHING WELL — GOD'S WHISPER / BLESSING GUARANTEE / BLESSING STORM: banked FORCED
@@ -10030,7 +10540,9 @@ async function spin() {
     // ✨ BLESSING — the roguelite moment. The gift choice plays FIRST (the big
     // feeling), then the spin's own win/loss settles underneath it. Auto-spin
     // gets a 10 s pick window, then the window closes (nothing granted) and the
-    // spins resume; a manual spin waits as long as the player needs.
+    // spins resume. AUTO-SELECT runs its own visible countdown and grants a
+    // random gift when it empties — a tap always wins. A manual spin (no
+    // auto-spin, no auto-select) waits as long as the player needs.
     el.classList.add('bless-live');
     const chosen = await runBlessingRound(blessElite);
     el.classList.remove('bless-live');
@@ -10632,38 +11144,10 @@ function renderZones() {
 }
 
 /* ---------------- TAB 4 : INVENTORY ---------------- */
-/* ---------------- RECIPE CHAINS (Pack tab) ----------------
-   For every finished good, walk its producer backwards to build the full
-   `raw → … → final` path. Only chains the player holds something on are shown,
-   so the dropdown always answers: "here is what YOUR materials lead to." */
-function chainOf(itemId, seen) {
-  const stages = [];
-  const se = seen || new Set();
-  const it = ITEMS[itemId];
-  if (se.has(itemId)) { stages.push({ id: itemId, skill: it ? it.skill : null }); return stages; }
-  se.add(itemId);
-  const prods = findProducers(itemId);
-  if (!prods.length) { stages.push({ id: itemId, skill: it ? it.skill : null }); return stages; }
-  const m = prods[0].method; // lowest level requirement = the real entry point
-  const needs = Object.keys(m.needs || {});
-  if (!needs.length) { stages.push({ id: itemId, skill: m.skill }); return stages; }
-  const main = needs[0];
-  const base = chainOf(main, se);
-  base.push({ id: itemId, skill: m.skill, subs: needs.slice(1) });
-  return base;
-}
-function buildChains() {
-  const finals = Object.keys(ITEMS).filter(id => ITEMS[id].kind === 'final');
-  const out = [];
-  for (const f of finals) {
-    const stages = chainOf(f);
-    const held = stages.filter(s => invCount(s.id) > 0);
-    if (!held.length) continue; // only chains the player holds something on
-    out.push({ final: f, stages, heldCount: held.length, holdsFinal: invCount(f) > 0 });
-  }
-  out.sort((a, b) => (b.holdsFinal - a.holdsFinal) || (b.heldCount - a.heldCount) || ITEMS[a.final].name.localeCompare(ITEMS[b.final].name));
-  return out;
-}
+/* RECIPE CHAINS (Pack tab) — chainOf()/buildChains() live in the core slice
+   (next to findProducers) so the Help tab's TRAINING CHAINS section + the dev
+   probes share the SAME walk. renderChains() below renders the Pack-tab view
+   (only the chains the player holds something on). */
 /* #52 — JUMP-TO-METHOD now needs a SECOND TAP to confirm. A single tap just ARMS
    the stage (a highlight + a "tap again to jump" toast); a second tap within 3 s
    commits the jump. Tapping a different stage, or letting the 3 s lapse, re-arms
@@ -10672,9 +11156,10 @@ function buildChains() {
    rebuilds the list simply re-paints the armed highlight via paintChainArm(). */
 let chainJumpArm = { id: null, expires: 0, timer: null };
 function paintChainArm() {
-  const list = $('#inv-chains');
-  if (!list) return;
-  list.querySelectorAll('[data-chain-jump]').forEach(st => {
+  // GLOBAL on purpose: the armed highlight can live on the Pack tab OR the
+  // Help tab's TRAINING CHAINS reference (both render [data-chain-jump] chips).
+  if (!document.querySelectorAll) return;
+  document.querySelectorAll('[data-chain-jump]').forEach(st => {
     const armed = chainJumpArm.id === st.dataset.chainJump;
     st.classList.toggle('chain-armed', armed);
     const j = st.querySelector('.cs-jump');
@@ -10687,33 +11172,12 @@ function disarmChainJump() {
   chainJumpArm = { id: null, expires: 0, timer: null };
   if (was) paintChainArm();
 }
-function renderChains() {
-  const list = $('#inv-chains'), badge = $('#chains-count');
-  if (!list) return;
-  const chains = buildChains();
-  if (badge) badge.textContent = chains.length ? ` (${chains.length})` : '';
-  if (!chains.length) {
-    list.innerHTML = '<div class="chains-empty">Nothing yet — win raw ingredients on the Slots or train on the Train tab, and the full paths from raw material to finished good will appear here.</div>';
-    return;
-  }
-  list.innerHTML = chains.map(c => {
-    const stagesHtml = c.stages.map(s => {
-      const n = invCount(s.id);
-      const sub = (s.subs || []).map(x => ITEMS[x] ? `<span class="chain-sub" title="also needs ${ITEMS[x].name}">+${ITEMS[x].icon}</span>` : '').join('');
-      // Every stage is a JUMP target: tap it to route the Train tab to the exact
-      // method that produces THIS item (jumpToSource picks the most accessible
-      // producer). Works for every item in the chain — raw base up to the final.
-      return `<span class="chain-stage ${n > 0 ? 'held' : ''} ${s.id === c.final ? 'is-final' : ''} chain-jumpable" role="button" data-chain-jump="${s.id}" title="Tap to jump to the method that makes ${ITEMS[s.id] ? ITEMS[s.id].name : s.id}">
-        <span class="cs-top">${ITEMS[s.id] ? ITEMS[s.id].icon : '?'} ${ITEMS[s.id] ? ITEMS[s.id].name : s.id}${n > 0 ? ` <b class="cs-n">×${fmt(n)}</b>` : ''}${sub}<span class="cs-jump" title="Tap to jump to the training method that makes this" aria-hidden="true">⚡</span></span>
-        <span class="cs-skill">${s.skill && SKILL_META[s.skill] ? SKILL_META[s.skill].icon + ' ' + SKILL_META[s.skill].name : '—'}</span>
-      </span>`;
-    }).join('<span class="chain-arrow">→</span>');
-    return `<div class="chain-row">${stagesHtml}</div>`;
-  }).join('');
-  // wire the JUMP-TO-TRAIN affordance on every recipe stage: tapping a stage
-  // routes the Train tab to the exact method that produces THAT specific item.
-  // (jumpToSource switches tabs, selects the skill+method, and toasts the route.)
-  list.querySelectorAll('[data-chain-jump]').forEach(st => {
+/* Shared two-tap ⚡ JUMP-TO-TRAIN wiring for ANY container of
+   [data-chain-jump] chips (Pack-tab chains + Help-tab TRAINING CHAINS both
+   call this). ONE source of truth for the arm → confirm behaviour. */
+function wireChainJumps(container) {
+  if (!container || !container.querySelectorAll) return;
+  container.querySelectorAll('[data-chain-jump]').forEach(st => {
     st.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = st.dataset.chainJump;
@@ -10739,6 +11203,111 @@ function renderChains() {
     });
   });
   paintChainArm(); // re-apply any armed highlight after a rebuild
+}
+function renderChains() {
+  const list = $('#inv-chains'), badge = $('#chains-count');
+  if (!list) return;
+  const chains = buildChains();
+  if (badge) badge.textContent = chains.length ? ` (${chains.length})` : '';
+  if (!chains.length) {
+    list.innerHTML = '<div class="chains-empty">Nothing yet — win raw ingredients on the Slots or train on the Train tab, and the full paths from raw material to finished good will appear here.</div>';
+    return;
+  }
+  list.innerHTML = chains.map(c => {
+    const stagesHtml = c.stages.map(s => {
+      const n = invCount(s.id);
+      const sub = (s.subs || []).map(x => ITEMS[x] ? `<span class="chain-sub" title="also needs ${ITEMS[x].name}">+${ITEMS[x].icon}</span>` : '').join('');
+      // Every stage is a JUMP target: tap it to route the Train tab to the exact
+      // method that produces THIS item (jumpToSource picks the most accessible
+      // producer). Works for every item in the chain — raw base up to the final.
+      return `<span class="chain-stage ${n > 0 ? 'held' : ''} ${s.id === c.final ? 'is-final' : ''} chain-jumpable" role="button" data-chain-jump="${s.id}" title="Tap to jump to the method that makes ${ITEMS[s.id] ? ITEMS[s.id].name : s.id}">
+        <span class="cs-top">${ITEMS[s.id] ? ITEMS[s.id].icon : '?'} ${ITEMS[s.id] ? ITEMS[s.id].name : s.id}${n > 0 ? ` <b class="cs-n">×${fmt(n)}</b>` : ''}${sub}<span class="cs-jump" title="Tap to jump to the training method that makes this" aria-hidden="true">⚡</span></span>
+        <span class="cs-skill">${s.skill && SKILL_META[s.skill] ? SKILL_META[s.skill].icon + ' ' + SKILL_META[s.skill].name : '—'}</span>
+      </span>`;
+    }).join('<span class="chain-arrow">→</span>');
+    return `<div class="chain-row">${stagesHtml}</div>`;
+  }).join('');
+  // wire the JUMP-TO-TRAIN affordance on every recipe stage: tapping a stage
+  // routes the Train tab to the exact method that produces THAT specific item
+  // (shared two-tap logic — the Help-tab TRAINING CHAINS chips use the same).
+  wireChainJumps(list);
+}
+
+/* ---------------- HELP : TRAINING CHAINS (how every item is made) ----------------
+   A READ-ONLY production map of the whole game. The Pack tab shows only the
+   chains the player HOLDS; this reference shows ALL of them:
+     · RAW SOURCES   — every base item straight from a training method (no inputs)
+     · FINISHED GOODS — every recipe, with its full chain (raw → … → final)
+   Every stage chip is labeled with the skill + method that makes it, and
+   reuses the SAME two-tap ⚡ jump-to-train wiring as the Pack tab. Pure data
+   comes from helpChainData()/chainOf() in the core slice — one source of truth. */
+function renderTrainChainsHelp() {
+  const box = $('#help-train-chains');
+  if (!box || typeof ITEMS === 'undefined' || typeof METHODS === 'undefined') return;
+  box.innerHTML = '';
+  const data = helpChainData();
+  // group shell — the exact look of the GAME RULES groups (mkGroup in renderHelp)
+  const mkGroup = (icon, name, tag) => {
+    const g = document.createElement('div');
+    g.className = 'help-group';
+    g.innerHTML = `
+      <button class="hg-head" type="button" aria-expanded="false">
+        <span class="hg-ico">${icon}</span> ${name}
+        <span class="hg-tag">${tag}</span>
+        <span class="hg-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="hg-body hidden"></div>`;
+    const head = g.querySelector('.hg-head');
+    if (head) head.addEventListener('click', () => {
+      const body = g.querySelector('.hg-body');
+      if (!body) return;
+      const open = g.classList.toggle('open');
+      body.classList.toggle('hidden', !open);
+      head.setAttribute('aria-expanded', String(open));
+      audio.click();
+    });
+    box.appendChild(g);
+    return g.querySelector('.hg-body') || null;
+  };
+  // stage chip — Pack-tab look, PLUS the method label + its inputs
+  const stageChip = (id, isFinal) => {
+    const it = ITEMS[id];
+    if (!it) return '';
+    const p = findProducers(id)[0];
+    const meta = (p && SKILL_META[p.skill]) ? SKILL_META[p.skill] : (it.skill && SKILL_META[it.skill]) ? SKILL_META[it.skill] : null;
+    const mLine = (p && p.method) ? `${p.method.name} L${p.method.lvl}` : 'training';
+    const needs = (p && p.method && p.method.needs)
+      ? Object.entries(p.method.needs).map(([k, n]) => `${fmt(n)}× ${ITEMS[k] ? ITEMS[k].name : k}`).join(' + ')
+      : '';
+    return `<span class="chain-stage ${isFinal ? 'is-final' : ''} chain-jumpable" role="button" data-chain-jump="${id}" title="Tap to jump to the method that makes ${it.name}">
+      <span class="cs-top">${it.icon} ${it.name}${isFinal ? '<span class="cs-jump" title="Tap to jump to the training method that makes this" aria-hidden="true">⚡</span>' : ''}</span>
+      <span class="cs-skill">${meta ? meta.icon + ' ' + meta.name : '—'} · ${mLine}</span>
+      ${needs ? `<span class="chain-sub">needs ${needs}</span>` : ''}
+    </span>`;
+  };
+  // 1) RAW SOURCES — grouped by the skill that makes them
+  {
+    const total = data.base.reduce((a, g) => a + g.items.length, 0);
+    const body = mkGroup('⛏️', 'RAW SOURCES', `${total} RAW ITEMS · STRAIGHT FROM TRAINING`);
+    if (body) {
+      body.innerHTML = data.base.map(g => `
+        <div class="tc-skill">${g.meta.icon} ${g.meta.name}</div>
+        <div class="tc-items">${g.items.map(it => stageChip(it.id, false)).join('')}</div>`).join('') +
+        `<div class="tc-legend">📖 No inputs needed — the training method itself makes them. Raw items also drop from 🎰 slot wins.</div>`;
+    }
+  }
+  // 2) FINISHED GOODS — one full chain (raw → … → final) per recipe
+  {
+    const total = data.process.reduce((a, g) => a + g.finals.length, 0);
+    const body = mkGroup('🏭', 'FINISHED GOODS', `${total} RECIPES · RAW → FINISHED`);
+    if (body) {
+      body.innerHTML = data.process.map(g => `
+        <div class="tc-skill">${g.meta.icon} ${g.meta.name}</div>
+        ${g.finals.map(f => `<div class="chain-row">${f.chain.map((s, i) => stageChip(s.id, i === f.chain.length - 1)).join('<span class="chain-arrow">→</span>')}</div>`).join('')}`).join('') +
+        `<div class="tc-legend">📖 Tap a chip to jump to the method that makes it (tap again to confirm). Inputs a recipe needs are listed under the stage that uses them.</div>`;
+    }
+  }
+  wireChainJumps(box);
 }
 
 /* One pack row (raw or finished) — shared by the raw dropdown and the finished list. */
@@ -11021,7 +11590,7 @@ function renderShop() {
         <span class="bc-name">AUTO-SELECT BLESSING</span>
         <span class="bc-dur relic-tag">TOGGLE · FREE</span>
       </div>
-      <div class="bc-desc">When ON, the ✨ gift window auto-picks a random one of the 3 for you after a beat — great for auto-spin. A tap always overrides it.</div>
+      <div class="bc-desc">When ON, the ✨ gift window shows a countdown, then auto-picks a random one of the 3 for you — great for auto-spin. A tap always wins and freezes the clock.</div>
       <div class="bc-buy-row">
         <button class="bc-buy" data-bless-auto="1">${_autoOn ? '⏸ TURN OFF' : '▶ TURN ON'}</button>
         <span class="bc-status ${_autoOn ? 'on' : ''}">${_autoOn ? 'auto-picking for you' : 'you choose by hand'}</span>
@@ -11820,6 +12389,7 @@ function renderAll() {
   renderInv();
   renderShop();
   renderHelp();
+  renderTrainChainsHelp(); // the TRAINING CHAINS reference (Help tab)
   renderHelpStats();
   renderGodTier(); // live GOD TIER counter beside the ASCENSION / RESET card (Help tab)
   renderAchievements();
@@ -12211,8 +12781,9 @@ function init() {
     const m = trainMethod();
     if (!canTrainMethod(m)) return;
     // No base material for this method → the tap can't actually train, so it must NOT
-    // feed the COMBO streak (no free heat while out of supplies). Tactile blip only.
-    if (!canAfford(m.needs || {})) { audio.tap(); return; }
+    // feed the COMBO streak (no free heat while out of supplies). Tactile blip + a toast
+    // that says EXACTLY which materials are missing and which skill produces each.
+    if (!canAfford(m.needs || {})) { audio.tap(); toastOutOfMaterials(m, { force: true }); return; }
     audio.tap();
     // fast-tap chain: taps inside COMBO_TAP_WINDOW stack bonus XP on the finished action
     const chain = bumpCombo();
@@ -12532,6 +13103,14 @@ function init() {
     if (!b || b.disabled) return;
     if (duel.fighting) { showToast('ONE MOMENT', 'Let the fight finish first.'); return; }
     duel.bet = parseInt(b.dataset.duelbet, 10);
+    audio.click();
+    renderDuel();
+  });
+  // POWER SOURCES TOGGLE (#duel-power is re-rendered; delegate to [data-pw-toggle])
+  const duelPowerEl = $('#duel-power');
+  if (duelPowerEl) duelPowerEl.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-pw-toggle]')) return;
+    duel.pwOpen = !duel.pwOpen;
     audio.click();
     renderDuel();
   });

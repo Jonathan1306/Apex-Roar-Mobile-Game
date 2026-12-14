@@ -986,6 +986,11 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .m-body{flex:1;min-width:0;}
 .m-name{font-size:12.5px;font-weight:800;}
 .m-stats{font-size:10px;color:var(--dim);margin-top:2px;font-weight:600;}
+/* GIVES line — the produced item's NAME + what it's good for (slot drops /
+   feeds a processing skill / duel power). Green = what you GET, blue chips =
+   what you NEED, dim = mastery (pure XP, no item). */
+.m-gives{font-size:10px;color:var(--green);margin-top:2px;font-weight:600;line-height:1.45;}
+.m-gives.g-mastery{color:var(--dim);}
 .m-req{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 7px;border-radius:7px;letter-spacing:.05em;}
 .m-req.ok{color:var(--green);background:rgba(61,220,132,.12);}
 .m-req.no{color:var(--red);background:rgba(255,93,108,.12);}
@@ -1002,7 +1007,38 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
   transition:background .12s, transform .1s;
 }
 .need-chip:active{transform:scale(.94);background:rgba(77,163,255,.25);}
+/* SHORT state — this material is missing for the selected method. Red tint + a
+   gentle pulse makes the shortage obvious at a glance (tooltip says where it comes from). */
+.need-chip.short{
+  color:var(--red);
+  background:rgba(255,93,108,.12);
+  border:1px solid rgba(255,93,108,.55);
+  animation:chipShort 1.4s ease-in-out infinite;
+}
+@keyframes chipShort{0%,100%{box-shadow:0 0 0 rgba(255,93,108,0);}50%{box-shadow:0 0 8px rgba(255,93,108,.5);}}
 .need-none{font-size:9.5px;color:var(--dim2);font-weight:700;}
+/* METHOD BRIEFING — the panel in the space above the train button (freed when the
+   selector moved into the top-left banner). Green = what you GET, blue = where
+   it comes from, red pulse = short on a material. Same design language as the
+   picker's GIVES/NEEDS rows. */
+.train-head .train-pill{margin-top:8px;}
+.train-info{
+  display:flex;flex-direction:column;gap:5px;
+  padding:9px 11px;border-radius:12px;
+  background:var(--panel);border:1px solid var(--line);
+}
+.ti-row{display:flex;align-items:baseline;gap:8px;min-width:0;}
+.ti-label{flex:0 0 auto;font-size:8.5px;font-weight:900;letter-spacing:.12em;color:var(--dim);white-space:nowrap;}
+.ti-body{flex:1;min-width:0;font-size:10.5px;font-weight:700;color:var(--text);line-height:1.55;}
+.ti-body .need-chip{margin:1px 3px 1px 0;}
+.ti-gives{color:var(--green);}
+.ti-gives.g-mastery{color:var(--dim);}
+.ti-xp{color:var(--dim);font-weight:700;margin-left:6px;white-space:nowrap;}
+.ni-count{color:var(--dim2);font-weight:800;}
+.ti-src{color:var(--blue);font-weight:700;cursor:pointer;}
+.ti-src:active{opacity:.7;}
+.ti-src.short{color:var(--red);}
+.ti-sep{color:var(--dim2);margin:0 3px;}
 
 /* sourcing popover */
 .sourcing-pop{
@@ -1372,6 +1408,14 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .chain-stage.chain-jumpable:active .cs-skill{color:var(--gold2);}
 .chain-arrow{font-size:15px;font-weight:900;color:var(--gold);opacity:.7;line-height:1;}
 .chain-sub{font-size:11px;opacity:.85;}
+/* HELP TAB — TRAINING CHAINS reference (reuses the Pack-tab chain chips above) */
+.tc-skill{
+  font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--dim2);margin:10px 2px 4px;display:flex;align-items:center;gap:6px;
+}
+.tc-skill:first-child{margin-top:2px;}
+.tc-items{display:flex;flex-wrap:wrap;gap:6px;padding:10px 11px;border-radius:12px;background:var(--panel);border:1px solid var(--line);}
+.tc-legend{font-size:10px;color:var(--dim2);margin-top:10px;line-height:1.5;}
 
 /* ================= SHOP TAB ================= */
 .shop-list{display:flex;flex-direction:column;gap:10px;}
@@ -4155,6 +4199,34 @@ body.low-detail .duel-result-flash.show .drf-word{animation:drfFade 1.6s ease-ou
   font-size:13px;font-weight:800;letter-spacing:.05em;color:var(--dim);line-height:1.6;
 }
 .duel-power b{font-family:'Cinzel',serif;font-size:16px;color:var(--gold2);letter-spacing:.04em;white-space:nowrap;}
+/* POWER SOURCES — the "how am I getting stronger" breakdown (duel arena).
+   One row per source: icon · name · mini bar · pts / max, with a one-line
+   "how to get more" hint under it. Collapsible via .pwr-toggle (duel.pwOpen
+   is pure UI memory, never saved). Mobile: the bar flexes, nothing clips. */
+.duel-power .pwr-toggle{
+  display:block;width:100%;margin-top:10px;padding:7px 10px;
+  background:rgba(77,163,255,.08);border:1px solid rgba(77,163,255,.30);border-radius:8px;
+  color:var(--dim);font-size:10.5px;font-weight:800;letter-spacing:.12em;cursor:pointer;
+}
+.duel-power .pwr-toggle:active{background:rgba(77,163,255,.18);}
+.duel-power .pwr-ceiling{
+  margin-top:8px;padding:6px 10px;border-radius:8px;
+  background:rgba(255,193,7,.08);border:1px solid rgba(255,193,7,.35);
+  font-size:10.5px;font-weight:700;letter-spacing:.02em;line-height:1.5;color:var(--text);
+}
+.duel-power .pwr-rows{margin-top:10px;text-align:left;}
+.duel-power .pwr-weak{
+  padding:7px 10px;border-radius:8px;margin-bottom:4px;
+  background:rgba(61,220,132,.07);border:1px solid rgba(61,220,132,.32);
+  font-size:10.5px;font-weight:600;line-height:1.55;color:var(--text);
+}
+.duel-power .pwr-row{display:flex;align-items:center;gap:8px;margin-top:6px;}
+.duel-power .pwr-ic{flex:0 0 auto;font-size:13px;line-height:1;}
+.duel-power .pwr-name{flex:0 0 auto;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--text);}
+.duel-power .pwr-bar{flex:1 1 auto;min-width:40px;height:6px;border-radius:3px;background:rgba(255,255,255,.10);overflow:hidden;}
+.duel-power .pwr-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,rgba(77,163,255,.9),var(--gold2));}
+.duel-power .pwr-pts{flex:0 0 auto;font-size:10.5px;font-weight:700;color:var(--dim);white-space:nowrap;}
+.duel-power .pwr-hint{font-size:10.5px;font-weight:500;line-height:1.5;color:var(--dim);margin:3px 0 2px 21px;}
 /* ZONE MAX · POOL line (duel): WRAP on a narrow screen — the shared .fg-cap
    ellipsis was clipping the POOL figure on mobile (user request: never cut off).
    Duel-only override; the flower game's cap line keeps its single-line style. */
