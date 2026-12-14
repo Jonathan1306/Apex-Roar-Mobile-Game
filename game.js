@@ -10,7 +10,7 @@
    every device (in-app browser, phone) to fetch a FRESH copy of this file —
    a stale cached game.js was silently serving pre-feature code in the live
    game while the file itself was correct. */
-console.log('[XPBET] build 20261214b — well pocket realtime + offering-memory clobber fix');
+console.log('[XPBET] build 20261214f — train method pill label: exact BUFFS font parity (family/size/weight/spacing) + styles.css versioned for cache');
 
 /* ---------------- CONFIG (tune freely) ---------------- */
 const CONFIG = {
@@ -4963,10 +4963,11 @@ function setTab(id) {
   // lit (entry point AND exit: tapping it is the way back to the launcher).
   const navId = (id === 'slots' || id === 'duel') ? 'games' : id; // slots + duel are entered from the GAME HALL — its button is the entry AND exit
   $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === navId));
-  // AUTO-START (open tab = training begins): switching to the Train tab should
-  // immediately train the skill you have SELECTED (state.selectedSkill) at its
-  // HIGHEST UNLOCKED method — no manual re-tap needed. It survives tab switches,
-  // resumes the grind on re-entry, and re-arms every time you click over.
+  // AUTO-START (open tab = training begins): switching to the Train tab adopts the
+  // skill you have SELECTED (state.selectedSkill). It does NOT auto-pick a method —
+  // the player reads the method's ingredients and chooses for themselves; once a
+  // method is selected it auto-trains while the tab is open. The selection survives
+  // tab switches and resumes on re-entry.
   if (id === 'train') {
     armTrainSelection();
     train.progress = 0;
@@ -5338,7 +5339,9 @@ function showXPPopover(skill) {
   }, CONFIG.XP_POPUP_MS);
 }
 /* GO TRAIN NOW — the button on the skill nameplate (shown from ANY tab) takes the
-   player straight to the Train tab with this skill selected + its best method armed. */
+   player straight to the Train tab with this skill selected. It does NOT auto-pick a
+   method: the player reads the method's ingredients and chooses for themselves, then
+   the selected method auto-trains while the tab is open. */
 function goTrainNow() {
   const sk = xpPopSkill;
   if (!sk) return;
@@ -5417,7 +5420,15 @@ function completeAction(skill, m) {
   if (cb > 0) audio.combo(Math.min(CONFIG.COMBO_MAX, 3 + Math.round(cb * 100)));
   gainLine(`+${fmt(granted)} XP${cb > 0 ? ` <span class="g-combo">COMBO +${Math.round(cb * 100)}%</span>` : ''} · ${produced} · +${coins} 🪙`);
   renderGrid(); renderInv();
-  if (currentTab === 'train') { updateRing(0, 1); refreshTrainSkillLine(); } // live XP # ticks up on the Train tab
+  if (currentTab === 'train') {
+    updateRing(0, 1);
+    refreshTrainSkillLine();
+    // REALTIME NEEDS (Task 1): the GIVES/NEEDS/SOURCES briefing above the button
+    // must tick its "have" counts down the moment an action consumes materials —
+    // not only when renderTrain() happens to run. Scoped to the train tab; cheap
+    // (rebuilds only the #train-info chips), never the full picker dropdown.
+    if (typeof renderTrainInfo === 'function') renderTrainInfo(train.skill);
+  }
   renderComboMeter();
 }
 /* On the Train tab the player should always see the CURRENT XP # of the skill
@@ -5466,20 +5477,12 @@ function tick() {
   if (train._finishing) return; // the "full ring" completion beat is in flight
   const m = trainMethod();
   if (!canTrainMethod(m) || !train.running) return; // locked selection (e.g. Jump To target) never trains
-  // check items each tick so a depletion mid-action doesn't over-consume
+  // check items each tick so a depletion mid-action doesn't over-consume.
+  // STALL (not auto-cycle): when the SELECTED method runs out of supplies we do NOT
+  // silently switch to a different method — the player wants to read this method's
+  // ingredients and choose for themselves. The briefing panel + status line show
+  // EXACTLY what is missing and where to get it; picking a lower method is manual.
   if (!canAfford(m.needs || {})) {
-    const fb = bestAffordableMethod(train.skill);
-    if (fb && fb.id !== m.id) {
-      // AUTO-CYCLE: supplies for the selected method ran out — cascade down the
-      // tier ladder to the highest method that still has supplies, and keep going.
-      train.selectedMethod = fb.id;
-      train.progress = 0;
-      rememberTrainSelection(train.skill, fb.id);
-      { const _miss = missingMaterialsText(m.needs || {});
-        showToast('AUTO-CYCLE', `Out of supplies for ${m.name}${_miss ? ` — missing ${_miss}` : ''}. Grinding ${fb.name} instead.`); }
-      renderTrain();
-      return; // next tick trains the fallback
-    }
     train.progress = 0;
     updateRing(0, 1);
     { const oomTxt = missingMaterialsText(m.needs || {});
@@ -5636,17 +5639,13 @@ function renderTrain() {
   btn.classList.toggle('no-skill', !sk);
   refreshTrainSkillLine();
   renderTrainInfo(sk); // the GIVES / NEEDS / SOURCES briefing (every path: AFK, locked, none)
-  // ---- method selector (one-line pill) + its dropdown list ----
-  const pillName = $('#ms-name');
-  const pillReq = $('#mp-req');
+  // ---- method selector: the app-bar pill is a STATIC "TRAINING METHOD" dropdown
+  //      trigger (it shows no selected-method readout — the picker below lists the
+  //      methods with name + XP/tick + materials). The dropdown header still names
+  //      the skill so the list reads in context; the list is the full render. ----
   const dropSkill = $('#mp-skill');
   const list = $('#method-list');
-  const sel = trainMethod(); // the currently-selected method (null if none)
   if (dropSkill) dropSkill.textContent = meta ? meta.name : '';
-  if (pillName) pillName.textContent = sel ? sel.name : 'Choose a method';
-  if (pillReq) pillReq.textContent = (meta && sel)
-    ? `+${fmt(sel.xp)} XP · ${sel.ticks} ticks${sel.needs ? '' : ' · no mats'}`
-    : (meta ? 'tap to pick' : '');
   if (!sk) {
     if (list) list.innerHTML = '<div class="no-methods">Select a skill to see its training methods.</div>';
     closeMethodDrop();
@@ -5956,42 +5955,27 @@ function methodGivesInline(mm) {
     return `${it.icon} ${it.name}${tags.length ? ' (' + tags.join(' · ') + ')' : ''}`;
   }).join(' + ');
 }
-/* AUTO-START (Train tab): adopt the SELECTED skill (state.selectedSkill) and arm it at
-   the HIGHEST UNLOCKED method. Called when you click over to the Train tab so it always
-   begins grinding what you've picked — no manual re-tap. If the top method's materials
-   are short, cascade to the highest you CAN afford so it starts immediately (the tick
-   loop keeps auto-cycling as supplies shift). Pure-ish + sandbox-safe for unit tests. */
+/* AUTO-START (Train tab): adopt the SELECTED skill (state.selectedSkill). Called when
+   you click over to the Train tab. It does NOT auto-pick a method: the player reads
+   each method's ingredients (briefing panel / picker) and chooses for themselves, then
+   the selected method auto-trains while the tab is open. A stale method from a previous
+   skill is cleared; same-skill re-entry keeps the player's last selection. */
 function armTrainSelection() {
   if (!state) return;
-  // 1) ADOPT THE SELECTED SKILL: the highlighted skill is the one the Train tab grinds.
+  // ADOPT THE SELECTED SKILL: the highlighted skill is the one the Train tab grinds.
+  // NO auto-pick of a method (removed): the player reads each method's ingredients
+  // in the briefing panel / picker and chooses for themselves. A stale method from a
+  // different skill is cleared (methods are per-skill); the same skill re-entry keeps
+  // whatever the player last selected.
   if (state.selectedSkill && state.skills[state.selectedSkill] && train.skill !== state.selectedSkill) {
     train.skill = state.selectedSkill;
     train.selectedMethod = null;
   }
-  // 2) HIGHEST METHOD UNLOCKED: top method your level allows; affordability cascade below.
-  if (train.skill && state.skills[train.skill]) {
-    const lvl = levelFromXP(state.skills[train.skill].xp);
-    const avail = (METHODS[train.skill] || []).filter(x => x.lvl <= lvl);
-    const top = avail.length ? avail[avail.length - 1] : null;
-    let pick = top;
-    if (top && !canAfford(top.needs || {})) {
-      const fb = bestAffordableMethod(train.skill);
-      if (fb) pick = fb; // start on a method you actually have supplies for
-    }
-    if (pick) {
-      train.selectedMethod = pick.id;
-      rememberTrainSelection(train.skill, pick.id);
-    }
-  }
 }
 function selectTrainSkill(skill) {
   train.skill = skill;
-  train.selectedMethod = null;
+  train.selectedMethod = null; // NO auto-pick: the player reads the method's ingredients first, then picks (manual method selection)
   train.progress = 0;
-  const lvl = levelFromXP(state.skills[skill].xp);
-  const avail = METHODS[skill].filter(m => m.lvl <= lvl);
-  train.selectedMethod = avail.length ? avail[avail.length - 1].id : null;
-  if (train.selectedMethod) rememberTrainSelection(skill, train.selectedMethod);
   renderTrain();
 }
 
@@ -10288,10 +10272,36 @@ function afkSpinsTick() {
 }
 /* Apply a net XP delta that can be positive or negative: adds if >= 0, removes
    (with the unconditional 120-floor) if < 0. Real-slot wins can pay less than the
-   total bet, so a "win" can net negative — this is the single place that's safe. */
+   total bet, so a "win" can net negative — this is the single place that's safe.
+   (Still the settle path for AFK spins — the manual spin went stake-at-start.) */
 function applyNetXP(sk, net) {
   if (net >= 0) addXP(sk, net);
   else removeXP(sk, -net); // removeXP applies the 120-floor internally
+}
+/* STAKE-AT-START settle ("go A" — manual spins): the bet already left the skill
+   the instant SPIN was tapped (the XP bar dipped live, like the flower PLANT and
+   the DUEL tap-to-fight). This refunds the stake — a DIRECT add, NO pet bonus,
+   so a maxed skill can't mint XP from a refund — and applies the spin's NET
+   through the same grant path as the old net-at-end model. The FINAL XP is
+   bit-for-bit identical in every case:
+     • WIN (net ≥ 0): refund stakeLost in full, then addXP(net)
+                     → B + net·(1+pet)  (exactly the old result)
+     • LOSS / net < 0: the player pays min(stakeLost, shielded loss) — exactly
+                     the amount the old deduct-at-settle branch removed (the
+                     Shield halves whatever you'd have lost, same as a blank).
+   `stakeLost` is what ACTUALLY left (the 120-floor honoured at deduction); 0 for
+   free spins and for a 120-locked skill. Returns the player's net loss. */
+function settleStakeFirst(sk, stakeLost, net) {
+  if (net >= 0) {
+    if (stakeLost > 0) state.skills[sk].xp = Math.min(CONFIG.MAX_XP, (state.skills[sk].xp || 0) + stakeLost);
+    addXP(sk, net);
+    return 0;
+  }
+  const pf = boostFraction('protect');
+  const shieldedLoss = pf > 0 ? Math.max(1, Math.round(-net * CONFIG.PROTECT_FRACTION * pf)) : -net;
+  const back = Math.max(0, stakeLost - shieldedLoss);
+  if (back > 0) state.skills[sk].xp = Math.min(CONFIG.MAX_XP, (state.skills[sk].xp || 0) + back);
+  return stakeLost - back; // the player's actual net loss (what the bar/banner shows)
 }
 /* Slot loot count — SMALL AND UNIVERSAL (anti-snowball): a spin drops 1–5 units
    on a LOG scale of the total bet, so each zone step still feels like an upgrade
@@ -10550,8 +10560,24 @@ async function spin() {
     const ms = durs ? durs[r] : (CONFIG.REEL_SPIN_BASE_MS + r * CONFIG.REEL_SPIN_STEP_MS);
     audio.clunk(ms / 1000);
   }
+  // STAKE-AT-START ("go A" — manual spins only): the bet LEAVES THE SKILL the
+  // instant SPIN is tapped — the XP bar dips live, exactly like the flower PLANT
+  // and the DUEL tap-to-fight. The result still settles at game end, and the
+  // FINAL XP is bit-for-bit identical to the old net-at-end model (settleStakeFirst:
+  // the stake is refunded with no pet bonus, then the net is granted through the
+  // same addXP path as before). Free spins stake 0 → the bar never moves. The
+  // 120-floor is honoured by removeXP, so a maxed skill may only partially pay;
+  // stakeLost records what ACTUALLY left. Save fails at commit → the stake is
+  // rolled back in commitSlotsCtx (the wager is NOT taken).
+  let stakeLost = 0;
+  if (!free && staked > 0) {
+    const xpBeforeStake = state.skills[sk].xp;
+    removeXP(sk, staked);
+    stakeLost = Math.max(0, xpBeforeStake - state.skills[sk].xp);
+    renderGrid(); // LIVE SKILL BAR: the dip is visible the instant the reels turn
+  }
   // COMMIT THE SPIN (settle-on-leave): the outcome is already rolled (fixed on ctx)
-  // and the stake is already accounted — freeze the context into state.inflight.slots
+  // and the stake has left (or the spin is free) — freeze the context into state.inflight.slots
   // and persist BEFORE any reveal. A leave (tab switch / app hide) or a hard refresh
   // from here on settles THIS exact spin — no dodged loss, no free re-spin, no
   // double-bank. Save fails → the one-shots this spin consumed are returned and the
@@ -10572,7 +10598,7 @@ async function spin() {
       if (d('blessQueue')) spent.blessQueue = d('blessQueue');
       if (d('blessQueueElite')) spent.blessQueueElite = d('blessQueueElite');
     }
-    const baseCtx = { skill: sk, staked, ref, betPerLine, lines: slots.lines, machineId: machine.id, outcome, bonusSideIdx: null, free, ts: Date.now(), settled: false, __spent: spent };
+    const baseCtx = { skill: sk, staked, stakeLost, ref, betPerLine, lines: slots.lines, machineId: machine.id, outcome, bonusSideIdx: null, free, ts: Date.now(), settled: false, __spent: spent }; // stakeLost: what ACTUALLY left the skill at SPIN (120-floor honoured) — the settle refunds off THIS
     if (!commitSlotsCtx(baseCtx)) return;
     committedCtx = baseCtx; // _inflSet stored exactly this reference in state.inflight.slots
   }
@@ -10642,7 +10668,7 @@ async function spin() {
     const side = sides[sideIdx];
     const gross = Math.round(side * betPerLine * boostedPay(1, 'BONUS')); // side × bet-per-line × boosts
     const net = gross - staked;
-    applyNetXP(sk, net);
+    settleStakeFirst(sk, stakeLost, net); // stake already left at SPIN — refund it, then grant the net (bit-for-bit the old net-at-end result)
     const lootId = slotLootDrop(sk, levelFromXP(state.skills[sk].xp));
     const lootN = lootId ? slotLootQty(sk, lootId, staked, true) : 0; // the EXACT quantity added — the banner prints the same number
     if (lootId) addItem(lootId, lootN);
@@ -10676,14 +10702,13 @@ async function spin() {
     $('#machine-msg').className = 'machine-msg good';
     floatXP(`+${fmt(paid)} XP`, 'gain');
   } else if (outcome.name === 'LOSS') {
-    // XP Shield: a shielded loss costs only (level-ramped fraction) of the stake. A MAX
-    // (level-120) skill is floored at the 120 threshold — it can't drop below it — so a loss
-    // only costs excess.
-    const pf = boostFraction('protect');
-    const lostRaw = pf > 0 ? Math.max(1, Math.round(staked * CONFIG.PROTECT_FRACTION * pf)) : staked;
+    // STAKE-AT-START: the bet already left the skill the instant SPIN was tapped —
+    // nothing to deduct now. The XP Shield (when active) refunds a slice of it
+    // back, so the player's NET loss equals EXACTLY what the old deduct-at-settle
+    // branch removed: min(stakeLost, shielded stake). A MAX (level-120) skill is
+    // floored at the 120 threshold (stakeLost = 0) — it can't drop below it.
     const skFloor = (levelFromXP(state.skills[sk].xp) >= CONFIG.MAX_LEVEL) ? XP_TABLE[CONFIG.MAX_LEVEL] : 0;
-    const lost = Math.max(0, Math.min(lostRaw, state.skills[sk].xp - skFloor));
-    if (lost > 0) removeXP(sk, lost);
+    const lost = settleStakeFirst(sk, stakeLost, -staked); // gross = 0 → net = −staked
     addHeat(-CONFIG.HEAT_LOSS_DECAY); // a loss bleeds the streak hard
     el.classList.add('shake');
     setTimeout(() => el.classList.remove('shake'), 500);
@@ -10720,9 +10745,12 @@ async function spin() {
     // less than the bet skipped the shield entirely, so a shielded player still lost
     // the full net. The shield halves whatever you'd have lost, so a shielded loss is
     // always ≤ 50% of the bet (worst case = a blank).
-    const pf = boostFraction('protect');
-    const netApplied = (net < 0 && pf > 0) ? -Math.max(1, Math.round(-net * CONFIG.PROTECT_FRACTION * pf)) : net;
-    applyNetXP(sk, netApplied); // adds if >= 0, removes (120-floored) if < 0
+    // STAKE-AT-START: the bet already left the skill the instant SPIN was tapped.
+    // settleStakeFirst refunds the stake (direct — no pet bonus) and applies the
+    // net EXACTLY as the old net-at-end model did: a win pays addXP(net) on the
+    // restored balance; a line that paid less than the bet keeps the Shield
+    // halving whatever you'd have lost (the SAME rule a blank gets).
+    settleStakeFirst(sk, stakeLost, net);
     if (potPay > 0) addXP(sk, potPay);
     const lootId = slotLootDrop(sk, levelFromXP(state.skills[sk].xp));
     const lootN = lootId ? slotLootQty(sk, lootId, staked, false) : 0; // the EXACT quantity added — the banner prints the same number
@@ -10831,6 +10859,12 @@ function commitSlotsCtx(ctx) {
       if (ctx.__spent.golden) w.golden = (w.golden || 0) + ctx.__spent.golden;
       if (ctx.__spent.magnet) w.magnet = (w.magnet || 0) + ctx.__spent.magnet;
     }
+    // STAKE-AT-START: the bet left the skill BEFORE the commit — the save failed,
+    // so give it straight back (the wager is NOT taken). Mirrors the flower
+    // plant-fail rollback; the direct add can't re-trigger level-ups.
+    if (ctx.stakeLost > 0 && ctx.skill && state.skills[ctx.skill]) {
+      state.skills[ctx.skill].xp = Math.min(CONFIG.MAX_XP, (state.skills[ctx.skill].xp || 0) + ctx.stakeLost);
+    }
     _inflClear('slots');
     slots.spinning = false;
     if (typeof renderSlots === 'function') renderSlots();
@@ -10861,10 +10895,27 @@ function settleSlotsInflight(ctx) {
   if (!ctx.skill || !ctx.outcome || typeof ctx.outcome.name !== 'string') return;
   if (!state.skills || !state.skills[ctx.skill]) return; // corrupt ctx → safe no-op
   const sk = ctx.skill;
-  // ABANDON = LOSS: whatever the frozen outcome was, a spin that never revealed
-  // pays NOTHING. Slots deduct at SETTLE, so the stake is still on the skill —
-  // charge the FULL frozen stake as a loss, with the SAME shield / 120-floor
-  // math as the live LOSS branch. (ctx.free free-spins stake 0 → lost = 0.)
+  if (typeof ctx.stakeLost === 'number') {
+    // STAKE-AT-START ctx ("go A"): the bet ALREADY left the skill at SPIN —
+    // nothing to deduct. ABANDON = LOSS: no payout, no BONUS, no loot — the
+    // stake is simply the player's loss, and the Shield (when active) refunds
+    // its slice of it back, EXACTLY like a live LOSS settle. (Free spins:
+    // stakeLost = 0 → lost = 0.)
+    const pf = boostFraction('protect');
+    const shieldedLoss = (pf > 0 && (ctx.staked || 0) > 0) ? Math.max(1, Math.round(ctx.staked * CONFIG.PROTECT_FRACTION * pf)) : (ctx.staked || 0);
+    const back = Math.max(0, ctx.stakeLost - shieldedLoss);
+    if (back > 0) state.skills[sk].xp = Math.min(CONFIG.MAX_XP, (state.skills[sk].xp || 0) + back);
+    const lost = ctx.stakeLost - back;
+    statBump('losses'); statMax('biggestLoss', lost);
+    if (typeof checkAchievements === 'function') checkAchievements();
+    ctx.settled = true;
+    save(false);
+    return;
+  }
+  // LEGACY ctx (pre-stake-at-start build, or in-flight spin saved by the old
+  // build during the migration window): the stake is still on the skill —
+  // charge it at settle, with the SAME shield / 120-floor math as the old live
+  // LOSS branch. (ctx.free free-spins stake 0 → lost = 0.)
   const pf = boostFraction('protect');
   const lostRaw = pf > 0 ? Math.max(1, Math.round(ctx.staked * CONFIG.PROTECT_FRACTION * pf)) : ctx.staked;
   const skFloor = (levelFromXP(state.skills[sk].xp) >= CONFIG.MAX_LEVEL) ? XP_TABLE[CONFIG.MAX_LEVEL] : 0;

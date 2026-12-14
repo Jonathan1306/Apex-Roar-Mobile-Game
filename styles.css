@@ -51,10 +51,10 @@ html[data-god-skin="t5"]{
    so this flips with the collapsible grid: tall when the 3x8 grid is open, slim
    when it's collapsed to the bar. Defined on #app (the popover is its descendant). */
 #app{--grid-h:320px;}
-#app.grid-collapsed{--grid-h:46px;}
+#app.grid-collapsed{--grid-h:70px;} /* bar is 56px now (two-line XP readout) + wrap padding/border */
 @media (max-width:768px){
   #app{--grid-h:435px;}
-  #app.grid-collapsed{--grid-h:46px;}
+  #app.grid-collapsed{--grid-h:70px;} /* same as desktop — the bar height is identical at all widths */
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 html,body{height:100%;}
@@ -886,6 +886,7 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .xp-suffix{font-size:10px;color:var(--dim);font-weight:800;}
 .bet-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--dim);font-weight:600;}
 .bet-meta .warn{color:var(--red);font-weight:800;font-size:11px;}
+.bet-meta .warn.positive{color:var(--green);} /* privileged (lifetime/Wildarnas) note — good news, not an error */
 .spin-row{display:flex;gap:9px;align-items:stretch;margin-top:2px;}
 .spin-btn{
   flex:1;padding:16px;border-radius:13px;
@@ -934,8 +935,10 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
   .train-title{font-size:13.5px;letter-spacing:.05em;}
   .train-sub{font-size:10.5px;}
 }
-/* SELECTED METHOD — a single tappable pill (the dropdown trigger). Always shows the
-   active method + its XP/tick reward so it's one glance away from the button. */
+/* METHOD PILL — a single tappable pill (the dropdown trigger). Static
+   "TRAINING METHOD" label + caret only: the selected method is chosen INSIDE the
+   picker (every option shows name + XP/tick + materials), so the pill stays short
+   and the ⚡ BUFFS button always fits the app bar. */
 .method-pill{
   display:flex;align-items:center;gap:9px;width:100%;
   padding:9px 12px;border-radius:12px;text-align:left;
@@ -945,12 +948,22 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .method-pill:active{transform:scale(.99);}
 .method-pill[aria-expanded="true"]{border-color:var(--gold);box-shadow:0 0 14px rgba(var(--gold-rgb),.22);}
 .mp-ico{font-size:18px;flex:0 0 auto;}
-.ms-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
-.ms-label{font-size:8px;font-weight:800;letter-spacing:.14em;color:var(--dim);}
-.ms-name{font-size:13px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.ms-req{flex:0 0 auto;font-size:9.5px;font-weight:800;color:var(--dim2);white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis;}
+/* FONT PARITY with the ⚡ BUFFS text (.btt-name): same family/size/weight/spacing
+   so the two words in the app bar read as one visual family — only the color differs. */
+.ms-label{font:800 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.18em;color:var(--dim);white-space:nowrap;}
 .ms-caret{flex:0 0 auto;color:var(--dim);font-size:12px;transition:transform .18s;}
 .method-pill[aria-expanded="true"] .ms-caret{transform:rotate(180deg);color:var(--gold2);}
+/* METHOD PILL IN THE APP BAR — the Train tab's context selector, LEFT of the ⚡ BUFFS
+   button (moved out of the train header). Width is CAPPED (min-width:0 + max-width)
+   so the pill can NEVER push the BUFFS button off the bar: the .bt-spacer
+   (flex:1 1 auto) absorbs the slack and .btt-btn (flex:0 0 auto) never shrinks. */
+#buff-tray .method-pill{
+  width:auto;max-width:55%;min-width:0;flex:0 1 auto;
+  gap:7px;padding:5px 10px;border-radius:10px;
+}
+#buff-tray .mp-ico{font-size:15px;}
+#buff-tray .ms-label{font:800 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.18em;}
+#buff-tray .ms-caret{font-size:10px;}
 /* method picker (dropdown) — overlays the train tab; the list scrolls inside a card */
 .method-drop{
   position:absolute;inset:0;z-index:75;
@@ -1021,7 +1034,6 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
    selector moved into the top-left banner). Green = what you GET, blue = where
    it comes from, red pulse = short on a material. Same design language as the
    picker's GIVES/NEEDS rows. */
-.train-head .train-pill{margin-top:8px;}
 .train-info{
   display:flex;flex-direction:column;gap:5px;
   padding:9px 11px;border-radius:12px;
@@ -1407,6 +1419,16 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .chain-stage.chain-jumpable .cs-skill{color:var(--dim2);}
 .chain-stage.chain-jumpable:active .cs-skill{color:var(--gold2);}
 .chain-arrow{font-size:15px;font-weight:900;color:var(--gold);opacity:.7;line-height:1;}
+/* FINISHED-GOOD NAME LABEL — the simple teal name at the TOP of each recipe's own
+   padded section (the Help-tab TRAINING CHAINS reference, per user request). It tells
+   you which finished good each chain builds at a glance. flex:1 1 100% forces it onto
+   its own full-width line at the top of the wrapping .chain-row. Teal is intentional
+   (the user's own annotation color) — there is no teal var in the palette yet. */
+.chain-row-name{
+  flex:1 1 100%;width:100%;
+  font-size:11px;font-weight:800;letter-spacing:.05em;
+  color:#4fd1c5;margin-bottom:2px;
+}
 .chain-sub{font-size:11px;opacity:.85;}
 /* HELP TAB — TRAINING CHAINS reference (reuses the Pack-tab chain chips above) */
 .tc-skill{
@@ -1539,7 +1561,7 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 /* The always-visible bar — doubles as the expand/collapse toggle. */
 .sg-toggle{
   display:flex;align-items:center;gap:8px;width:100%;
-  min-height:44px;padding:6px 10px;border-radius:11px;
+  min-height:56px;padding:6px 10px;border-radius:11px; /* two-line readout (SKILLS row + XP row) — approved mockup 2026-12-14 */
   background:linear-gradient(160deg,var(--panel2),var(--panel));
   border:1px solid var(--line2);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
@@ -1559,9 +1581,10 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
   transition:width .45s cubic-bezier(.22,1,.36,1);
 }
 /* keep the bar's text above the progress fill — target ONLY the text spans so
-   the .sg-progress container keeps its position:absolute (higher-specificity fix) */
-.sg-toggle > .sg-t-label,
-.sg-toggle > .sg-t-sel,
+   the .sg-progress container keeps its position:absolute (higher-specificity fix).
+   The two-line readout now sits in ONE .sg-t-block, so it gets the lift (its inner
+   spans inherit the stacking context). */
+.sg-toggle > .sg-t-block,
 .sg-toggle > .sg-t-total,
 .sg-toggle > .sg-t-arrow{position:relative;z-index:1;}
 .sg-toggle:active{transform:scale(.985);}
@@ -1578,6 +1601,20 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 }
 .sg-t-sel .sps-ico{font-size:15px;line-height:1;}
 .sg-t-sel b{color:var(--gold2);font-weight:900;margin-left:1px;}
+/* two-line readout (approved mockup 2026-12-14): SKILLS row on top, live XP beneath.
+   The block is the bar's single flex child that grows; line 2 uses tabular numerals
+   so the comma-grouped value doesn't jitter as it ticks. */
+.sg-t-block{
+  flex:1 1 auto;min-width:0;
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
+}
+.sg-t-line{display:flex;align-items:center;gap:5px;min-width:0;}
+.sg-t-xpline{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;}
+.sg-t-xplabel{font-size:9.5px;font-weight:900;letter-spacing:.16em;color:var(--dim);flex:0 0 auto;}
+.sg-t-xpval{
+  font-size:11.5px;font-weight:800;color:var(--gold2);letter-spacing:.01em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
 /* total-level pill */
 .sg-t-total{
   flex:0 0 auto;font-size:11px;font-weight:900;letter-spacing:.02em;
@@ -1751,14 +1788,19 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 }
 
 /* ================= TOAST =================
-   z:118 — the toast anchors at top:64px, right over the buff-tray bar (z:110,
-   which carries the back button) and the zone menu (z:116). It was 80 before,
-   so the tray/back button painted OVER the toast (the "NOT ENOUGH XP" box got
-   trapped behind the ◀ GAMES button). Notifications are transient top-level
-   chrome: they sit ABOVE the bars/drop-downs but BELOW the full-screen modals
-   (z ≥ 120: blessing/crate/reset/legend), so a modal always wins. */
+   GLOBAL (every tab EXCEPT Train): anchored at the top (top:64px), dropping in
+   from above — the ORIGINAL position, restored per user call. TRAIN-TAB ONLY:
+   centred over the big action button (see the body[data-active-tab="train"]
+   ruleset below) — the Train tab's top bar carries the method pill and its
+   bottom bar carries the SKILLS selector, so the user asked for the toast to
+   sit "over the big button" there. pointer-events:none stays GLOBAL: the toast
+   is display-only (title + sub, NO buttons — verified: showToast only sets
+   textContent), so every tap passes straight through it and it can never block
+   a control on any tab. z:118 stays above in-game UI and the nav, below the
+   full-screen modals (z ≥ 120). */
 .toast{
   position:fixed;top:64px;left:50%;transform:translateX(-50%);
+  pointer-events:none;
   /* OPAQUE: the gold/navy gradient is layered OVER a solid base (multi-background)
      so nothing behind the toast can bleed through — same look, zero transparency. */
   background:linear-gradient(160deg,rgba(var(--gold-rgb),.2),rgba(21,26,43,.95)), #141829;
@@ -1770,8 +1812,22 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .toast.hide{animation:toastOut .4s forwards;}
 .toast-title{font-family:'Cinzel',serif;font-size:16px;font-weight:900;letter-spacing:.2em;color:var(--gold2);}
 .toast-sub{font-size:11.5px;font-weight:700;color:var(--text);margin-top:3px;}
+/* TRAIN-TAB RULESET (user call: toast centred over the big button ONLY on the
+   Train tab; every other tab keeps the original top anchor). body[data-active-tab]
+   is stamped by renderBarGameName() on every setTab / garden open-close, so the
+   marker is always in sync with where the player is. These selectors outrank
+   .toast / .toast.hide on specificity, so the overrides hold regardless of order. */
+body[data-active-tab="train"] .toast{
+  top:50%;transform:translate(-50%,-50%);
+  animation-name:toastInTr;
+}
+body[data-active-tab="train"] .toast.hide{animation-name:toastOutTr;}
+/* Global (non-train) toast — the ORIGINAL top drop-in / drop-out. */
 @keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(-16px) scale(.9);}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1);}}
 @keyframes toastOut{to{opacity:0;transform:translateX(-50%) translateY(-14px) scale(.94);}}
+/* Train-tab toast — centred pop-in scale + fade, symmetric in and out. */
+@keyframes toastInTr{from{opacity:0;transform:translate(-50%,-50%) scale(.85);}to{opacity:1;transform:translate(-50%,-50%) scale(1);}}
+@keyframes toastOutTr{to{opacity:0;transform:translate(-50%,-50%) scale(.94);}}
 
 /* ================= CONFETTI ================= */
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:90;overflow:hidden;}
@@ -2220,6 +2276,10 @@ button.hm-toggle{width:100%;border:none;background:transparent;cursor:pointer;co
 .help-group.open .hg-caret{transform:rotate(180deg);}
 .help-group .hg-body{display:flex;flex-direction:column;gap:10px;padding:4px 2px 2px;}
 .help-group .hg-body>*{margin-bottom:0;}
+/* TRAINING CHAINS section: uniform 12px between the "How every item…" note and
+   the first group card — matching the 12px rhythm the group cards already keep
+   between each other (same as the .help-stats + .help-note breather elsewhere). */
+.help-note + #help-train-chains .help-group:first-child{margin-top:12px;}
 
 /* ================= MACHINE ACCENT THEMING ================= */
 .machine{--accent:#f5c542; /* default; renderSlots() sets it per selected machine */}
