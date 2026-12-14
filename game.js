@@ -168,9 +168,18 @@ const CONFIG = {
     PAYOUT: 1.8,        // win multiplier — a win returns bet × 1.8 total (user-approved "1.8")
     WIN_MIN: 0.10,      // win-chance floor (a brand-new player starts at ~10%)
     WIN_MAX: 0.60,      // win-chance ceiling (the boss always keeps the edge; the player can flip it past 50%)
-    POWER_K: 50000,     // curve constant: chance = MIN + (MAX−MIN)·(1 − e^(−power/K)); K = power at ~63% of the range
-    PET_WEIGHT: 25000,  // power per group PET owned (rare → heavy)
-    CAPE_WEIGHT: 50000, // power per group CAPE level (rarest → heaviest)
+    // --- Rebalanced POWER MODEL (Task 2): a fixed 60/25/10/5 blend of NORMALIZED
+    //     [0,1] component scores (skill / inventory / pets / capes) → weightedPower.
+    //     winChance = 10% + 50% × weightedPower, then capped by a TRAINING CEILING so
+    //     high odds depend on TRAINING across the WHOLE group, not a hoard. All pure.
+    W_SKILL: 0.60,      // SKILL weight (70% training-XP progress + 30% total, group-avg w/ weakest-skill min)
+    W_INV: 0.25,        // INVENTORY weight (quality-weighted ln(1+qty) per relevant item, normalized)
+    W_PET: 0.10,        // PETS weight (relevant pets owned / relevant skills)
+    W_CAPE: 0.05,       // CAPES weight (sum relevant cape levels / (2 × relevant skills))
+    TCEIL_BASE: 0.20,   // TRAINING CEILING: winChance ≤ 0.20 + 0.40 × groupTrainingProgress
+    TCEIL_SLOPE: 0.40,  // TRAINING CEILING slope (a hoard alone can't escape the ~20% base)
+    INV_REF: 200000,    // INVENTORY normalizer (SIMULATED: a mid-game pack → ~0.50 score); NOT arbitrary
+    LEVEL_REQ: 50,      // THE GATE: each boss requires level 50 in ALL of its skills before you may fight it
     TOKENS_FOR_AUTO: 500, // BLOODIED TOKENS to spend on the one-time INSTANT-FIGHT unlock (until reset)
     FIGHT_TICKS: 30,    // a fight = 30 ticks (≈30s at rest); 1 tap = 1 tick (speed-up, never a skip)
     TICK_MS: 1000,      // rest interval between ticks (scaled by fxScale() in low-detail)
@@ -1452,6 +1461,13 @@ function activeMachine() {
 function selectMachine(id) {
   const m = machineById(id);
   if (!state) return m;
+  // SWAP-REQUEST DISARM (user ruling): AUTO ON + a tap on a DIFFERENT machine =
+  // a swap request. Auto turns off NOW (so it cannot re-arm the very next settle)
+  // and the in-flight round plays out; the player's NEXT tap then switches, or
+  // — if they leave mid-round — the round settles as a loss. Without this, an
+  // auto-spinning table is effectively un-switchable (the tap is denied, the
+  // settle re-arms, the tap is denied again…).
+  if (typeof slots !== 'undefined' && slots && slots.auto && typeof setAutoSpin === 'function') setAutoSpin(false);
   // GATE (the flower-game rule): no switching machines while a spin is in
   // flight — the reels are rolling the CURRENT machine's table, and a mid-spin
   // switch would re-render under live reels. Let the spin land, then switch.
@@ -1958,7 +1974,7 @@ const SAVE_KEY = 'bumbridge_save_v1'; // legacy storage key name — kept stable
 let state = null;
 function freshState() {
   const skills = {};
-  for (const k of SKILLS) skills[k] = { xp: 0 };
+  for (const k of SKILLS) skills[k] = { xp: 0, trainXP: 0 };
   return {
     skills,
     inv: {},                       // item id -> count
@@ -2039,6 +2055,9 @@ function freshState() {
       seen: {},                 // GODS' ODDS LOG: band id -> [tier codes] the player has landed there (lifetime discovery codex — survives reset)
       reveal: null,             // { band, tier, ts } — the most recent reveal (drives the just-revealed pulse; ephemeral)
     },
+    wellLastOffer: 1000,        // WISHING WELL: the player's last offering size — the shop re-seeds the
+                                // slider/box to it so a rebuy is one tap; falls back to the 1,000 start value
+                                // when the player can no longer afford it (UI memory only, never gameplay state)
     coinEdge: 0,                // Edge of the Coin: +1% flip odds per grant, hard cap 60% total (until reset)
     stats: { spins: 0, wins: 0, losses: 0, biggestWin: 0, biggestLoss: 0, coinsEarned: 0, actionsTrained: 0, gambles: 0, gambleWins: 0, crafts: 0, totalWinnings: 0, xpGambled: 0,
             jackpots: { MINOR: 0, MAJOR: 0, MEGA: 0, JACKPOT: 0 }, // lifetime jackpots landed, per tier (Help → Your Record)
@@ -2062,7 +2081,14 @@ function load() {
     const s = JSON.parse(raw);
     const f = freshState();
     // merge defensively
-    for (const k of SKILLS) if (s.skills && s.skills[k]) f.skills[k] = { xp: Math.max(0, s.skills[k].xp | 0) }; // no MAX_XP cap: a 120 skill's XP may sit above the threshold (up to the 200M cap)
+    for (const k of SKILLS) if (s.skills && s.skills[k]) {
+      const _xp = Math.max(0, s.skills[k].xp | 0); // no MAX_XP cap: a 120 skill's XP may sit above the threshold (up to the 200M cap)
+      // trainXP (Task 2, Duel Arena): XP earned on the TRAIN tab. Old saves have no such
+      // field → migrate trainXP = xp (conservative: nobody loses credit; the whole pool
+      // counts as training-earned). Additive, migration-safe, never lowers progress.
+      const _tx = (s.skills[k].trainXP !== undefined) ? Math.max(0, s.skills[k].trainXP | 0) : _xp;
+      f.skills[k] = { xp: _xp, trainXP: _tx };
+    }
     if (s.inv && typeof s.inv === 'object') f.inv = {};
     if (f.inv !== undefined && s.inv) for (const k of Object.keys(s.inv)) if (ITEMS[k]) f.inv[k] = Math.max(0, s.inv[k] | 0);
     if (ZONES.some(z => z.id === s.zone)) f.zone = s.zone;
@@ -2252,6 +2278,9 @@ function load() {
         ? { band: s.well.reveal.band, tier: s.well.reveal.tier, ts: Math.max(0, s.well.reveal.ts) }
         : null;
     }
+    // WISHING WELL last-offering memory (UI memory — additive, absent in old saves → default 1000).
+    if (typeof s.wellLastOffer === 'number' && isFinite(s.wellLastOffer) && s.wellLastOffer >= 1)
+      f.wellLastOffer = Math.max(CONFIG.WISHING_WELL.MIN_COST, Math.min(CONFIG.WISHING_WELL.MAX_COST, Math.round(s.wellLastOffer)));
     if (typeof s.coinEdge === 'number' && isFinite(s.coinEdge)) {
       f.coinEdge = Math.max(0, Math.min(CONFIG.WISHING_WELL.COIN_EDGE_CAP, Math.round(s.coinEdge)));
     }
@@ -3666,7 +3695,7 @@ function xpGrantedAmount(amount) {
   return (amount > 0 && CONFIG.PETS_ENABLED) ? Math.round(amount * (1 + petXpFraction())) : Math.round(amount);
 }
 /* XP mutation with level tracking */
-function addXP(skill, amount) {
+function addXP(skill, amount, fromTraining) {
   const amt = xpGrantedAmount(amount); // PET BONUS (across the board) applied centrally here
   const before = state.skills[skill].xp;
   // A MAX (level 120) skill's XP is UNBOUNDED on the way up — it climbs past the
@@ -3674,6 +3703,14 @@ function addXP(skill, amount) {
   // The bottom is guarded separately by removeXP's unconditional 120-floor. No top
   // clamp: levelFromXP() already clamps any xp >= MAX_XP to level 120.
   state.skills[skill].xp = Math.max(0, before + amt);
+  // TRAIN XP (Task 2, Duel Arena): the TRAIN-tab path is the ONLY source that bumps
+  // trainXP — the "training vs hoard" split the win-chance formula depends on. It is a
+  // monotonic high-water mark (never reduced by removeXP) and is clamped later in the
+  // power model, so it can safely exceed any single skill's live xp.
+  if (fromTraining && amt > 0) {
+    const _s = state.skills[skill];
+    _s.trainXP = Math.max(0, (_s.trainXP || 0) + amt);
+  }
   const ups = levelUpCount(before, state.skills[skill].xp);
   if (ups > 0) onLevelUps(skill, levelFromXP(state.skills[skill].xp), ups);
   if (amount > 0) maybePetDrop(skill); // a PET_CHANCE chance per positive XP grant to discover this skill's pet
@@ -4469,6 +4506,16 @@ const audio = {
     this.tone(2093, 1.0, 'sine', .08, .9);      // the held top note
     for (let i = 0; i < 14; i++) this.tone(1400 + Math.random() * 1600, .06, 'square', .04, .9 + i * .04); // petal scatter
   },
+  /* --- LEAVE-AS-LOSS (Task 3) — HARD STOP: the instant the player leaves the XPBet
+     tab (app close / browser-tab switch / forced leave), every live voice is killed
+     and the AudioContext is SUSPENDED so nothing keeps humming in the background.
+     `ensure()` resumes the context on the very next user gesture, so audio returns
+     with the next tap — no stuck silence. Safe to call with no context yet. */
+  stop() {
+    this.clearClunks();
+    if (this._hum) { try { this._hum.stop(); } catch {} this._hum = null; }
+    if (this.ctx) { try { this.ctx.suspend(); } catch {} }
+  },
 };
 
 /* ---------------- UI HELPERS ---------------- */
@@ -4506,6 +4553,20 @@ function showToast(title, sub) {
   t.classList.remove('hidden', 'hide');
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.classList.add('hidden'), 420); }, 1800);
+}
+/* NUMERIC-ONLY BET INPUTS (ECON-011) — the ONE shared sanitizer for every bet/offer
+   box in the game (#slot-total-bet-input, #fg-bet-input, #duel-bet-input, #well-input).
+   As the player types, anything that is not a digit is stripped ("abc" → "",
+   "-5" → "5", "1e10" → "110"), so a box can only ever hold a plain non-negative
+   number. The commit handlers stay the backstop: they clamp to the box's max and
+   snap back to a legal value — so no input, typed or pasted, can crash a game or
+   set a negative bet. */
+function sanitizeBetInput(el) {
+  if (!el || el.value === undefined || el.value === null) return '';
+  const raw = String(el.value);
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (digits !== raw) el.value = digits;
+  return digits;
 }
 function flashSaved() {
   // #46 — the Save action now lives in the burger menu row (#bm-save); the
@@ -4768,18 +4829,20 @@ function setTab(id) {
   // offline grant — SPIN WHILE AWAY — which is a separate, presence-gated feature).
   if (id !== 'slots') { if (slots.auto) setAutoSpin(false); cancelDemo(); }
   if (id !== 'games' && typeof flowers !== 'undefined' && flowers.auto) setFlowerAuto(false);
-  // IN-FLIGHT ROUND ON LEAVE (settle-on-leave contract): a round COMMITTED at
-  // bet-time (state.inflight.*) but not yet revealed is SETTLED headlessly the
-  // instant the player leaves — any way of leaving (nav, bar game-name tap, replay
-  // routing — they all funnel through setTab). The already-rolled outcome is paid
-  // out or lost EXACTLY ONCE (idempotent via ctx.settled): no dodged loss, no free
-  // re-roll, no double-bank. Arriving on the GAMES tab with the garden open IS a
-  // leave (closeFlowerGarden below shows the launcher), so it is covered here too.
-  // Slots settle the same way (settleSlotsInflight is S-slice; guarded). The refund
-  // helpers stay defined (tests + the save-fail abort path still use their logic).
-  if (typeof settleFlowerInflight === 'function') settleFlowerInflight(state.inflight && state.inflight.flowers);
-  if (typeof settleDuelInflight === 'function') settleDuelInflight(state.inflight && state.inflight.duel);
-  if (typeof settleSlotsInflight === 'function') settleSlotsInflight(state.inflight && state.inflight.slots);
+  // IN-FLIGHT ROUND ON LEAVE (ABANDON=LOSS contract): a round COMMITTED at
+  // bet-time (state.inflight.*) that the player leaves — any way of leaving
+  // (nav, bar game-name tap, replay routing — they all funnel through setTab) —
+  // settles headlessly as a LOSS EXACTLY ONCE (idempotent via ctx.settled): the
+  // stake stays gone, no reward of any kind, no dodged loss, no free re-roll,
+  // no double-bank. Audio stops with the game; an unresolved WISHING WELL offer
+  // is LOST (GO USE NOW is exempt — it resolves the offer first, which clears
+  // the inflight entry before this navigation runs). Arriving on the GAMES tab
+  // with the garden open IS a leave (closeFlowerGarden below shows the
+  // launcher), so it is covered here too. The "GAME ENDED" toast fires only
+  // when something live was actually interrupted.
+  if (typeof settleLiveOnLeave === 'function' && settleLiveOnLeave()) {
+    if (typeof showToast === 'function') showToast('GAME ENDED', 'You left mid-game — the stake is lost.');
+  }
   if (id !== 'duel' && typeof duelSetArm === 'function') duelSetArm(false); // ARENA: a pending "TAP TO FIGHT" confirm dies with the tab
   if (id === 'zones') renderZones();
   if (id === 'inv') renderInv();
@@ -4842,6 +4905,7 @@ const TUTORIALS = {
   duel: [
     { hl: null, text: 'THE DUEL ARENA ⚔️ — HOLY GROUND. No shop buffs, no blessings, no well wishes: what wins here is TRAINING alone. Your skills, your items, your pets and capes.' },
     { hl: '#duel-boss-row', text: 'CHOOSE YOUR OPPONENT: 👹 WARLORD (combat skills), 🗿 TITAN (gathering), 🐲 FORGEMASTER (processing). Each one fights a WHOLE GROUP of your skills at once — and your zone arms them.' },
+    { hl: '#duel-boss-row', text: '🔒 EARN YOUR WAY IN: a boss is LOCKED until you reach LEVEL 50 in EVERY one of its skills. The lock shows which skills are still short — train them on the TRAIN tab and the boss opens up. This gate is separate from your win chance.' },
     { hl: '#duel-power', text: 'POWER IS THE ONLY CURRENCY: skill levels + pack items + pets + capes for that boss\u2019s group raise your POWER — and your win chance (it starts near 10% and climbs toward 60%). Level up mid-arena and the arena notices.' },
     { hl: '#duel-bets', text: 'SET YOUR STAKE from the XP pool across the boss\u2019s whole group (your zone caps it; MAX BET ⤴ fills it). A win pays ×1.8, split evenly across the group. A loss loses it all — no shield, no softening: this is holy ground.' },
     { hl: '#btn-fight', text: 'TAP FIGHT — the bout plays out over 30 ticks, and every tap speeds it. Earn 500 🩸 BLOODIED TOKENS (one per WIN) to unlock ⚡ INSTANT FIGHT. Good luck, challenger!' },
@@ -5189,7 +5253,7 @@ function completeAction(skill, m) {
   const cb = comboBonus();
   const xpGain = Math.round(trainXp(m) * (1 + cb));
   const granted = xpGrantedAmount(xpGain); // what addXP will actually apply (pet bonus included) —
-  addXP(skill, xpGain); // computed BEFORE so a pet discovered THIS action can't leak into the display
+  addXP(skill, xpGain, true); // TRAINING path → also bumps trainXP (the Duel Arena training-vs-hoard split); display computed before the pet-leak guard
   const coins = Math.round(actionCoins(m) * zoneCoinMult());
   addCoins(coins);
   bumpGrind(1); // daily grind goal counts every completed action
@@ -5736,6 +5800,13 @@ function setZone(id) {
     return false;
   }
   if (state.zone !== z.id) {
+    // LEAVE CONTRACT (abandon=loss): a zone switch IS a leave. A live game in
+    // any tab settles as a LOSS first (stake stays gone, audio stops, an
+    // unresolved well offer fades) — the same rules as any other way of
+    // leaving — before the zone actually changes.
+    if (typeof settleLiveOnLeave === 'function' && settleLiveOnLeave()) {
+      if (typeof showToast === 'function') showToast('GAME ENDED', 'You left mid-game — the stake is lost.');
+    }
     state.zone = z.id;
     save();
     renderAll();
@@ -5954,6 +6025,35 @@ function renderSlots() {
     b.classList.toggle('selected', slots.lines === v);
     b.disabled = false;
   });
+  // DYNAMIC PER-LINE CHIP (item 5) — the per-line value the MAX BET button needs to
+  // reach the max total at the CURRENT line count (e.g. max 3,500 on 10 lines → a
+  // tappable "350" after the 10K denom). Shown ONLY when it exceeds the top static
+  // denomination (10K) — below that a real chip already exists. Rebuilt each render
+  // (the row is static HTML); it carries the same classes, so the loop below picks
+  // it up for lock/selected state automatically.
+  {
+    const dynRow = (typeof document !== 'undefined') ? document.querySelector('#denom-row') : null;
+    const oldDyn = (dynRow && typeof dynRow.querySelector === 'function') ? dynRow.querySelector('#denom-dyn') : null;
+    if (oldDyn && typeof oldDyn.remove === 'function') oldDyn.remove();
+    const dynPerLine = Math.floor(maxTotal / Math.max(1, slots.lines));
+    if (dynRow && typeof dynRow.appendChild === 'function' && isFinite(dynPerLine) && dynPerLine > 10000) {
+      const d = document.createElement('button');
+      d.className = 'denom-opt denom-dyn jk-dyn';
+      d.id = 'denom-dyn';
+      d.type = 'button';
+      d.dataset.betperline = String(dynPerLine);
+      d.textContent = dynPerLine >= 1000 ? ((dynPerLine / 1000).toFixed(1).replace(/\.0$/, '')) + 'K' : String(dynPerLine);
+      d.title = 'PER LINE needed for MAX BET at ' + slots.lines + ' lines';
+      d.addEventListener('click', () => {
+        if (d.classList && d.classList.contains && d.classList.contains('locked')) return;
+        slots.betPerLine = dynPerLine;
+        if (typeof audio !== 'undefined' && audio.click) audio.click();
+        setPaylinesVisible(true); // sizing a bet → reveal which lines are live
+        renderSlots();
+      });
+      dynRow.appendChild(d);
+    }
+  }
   // DENOMINATION (bet-per-line) — locked when lines × denom would exceed the ceiling
   $$('.denom-opt').forEach(b => {
     const v = parseInt(b.dataset.betperline, 10);
@@ -7198,7 +7298,17 @@ function closeWellCrate(res) {
   const modal = $('#well-crate');
   if (modal) modal.classList.add('hidden');
   lastWellResult = null;
-  if (!res) { renderCoins(); return; }
+  // E2 — the offer is now RESOLVED (TAKE IT banked it, or the no-res path below
+  // is a walk-away). Clear the inflight offer BEFORE anything else so the
+  // well-leave guard (loseWellInflight) can never fire on an already-resolved
+  // wish. This is also what makes GO USE NOW a safe tab change: wellGoUseNow
+  // banks here (clearing the inflight) and only then navigates — the buff is
+  // never eaten by the leave-loss rule. The pending skill/god/ticket pickers
+  // below are a SEPARATE, already-committed step (their state lives in
+  // state.well.*, not in state.inflight.well), so clearing is safe with them
+  // open.
+  _inflClear('well');
+  if (!res) { renderCoins(); if (typeof save === 'function') save(false); return; }
   // TAKE IT — BANK the wish now. The shelf-cap gate re-checks here (defense in
   // depth): an active wish is never banked over the cap. Instant wishes always
   // bank (they don't occupy a shelf slot).
@@ -7226,8 +7336,13 @@ function wellDecline(res) {
   const modal = $('#well-crate');
   if (modal) modal.classList.add('hidden');
   lastWellResult = null;
+  // E2 — WALK AWAY resolves the offer: clear the inflight entry so the
+  // well-leave guard (loseWellInflight) can never fire on a declined wish,
+  // and a later tab change is a plain navigation, not a loss.
+  _inflClear('well');
   if (typeof renderCoins === 'function') renderCoins();
   if (typeof showToast === 'function') showToast('WALKED AWAY', 'the gods keep the offering \u2014 the shelf stays free');
+  if (typeof save === 'function') save(false);
   if (typeof renderAll === 'function') renderAll();
 }
 /* GO USE NOW — the route map for wishes that are SPENT inside a specific game.
@@ -7813,6 +7928,19 @@ function refundFlowerInflight() {
    math and skips only the presentation. Idempotent via ctx.settled, so a
    double-leave, a double-load, or a late animation timeout can never double-pay.
    Kept defined even after the leave hooks were rewired from refund to settle. */
+/* LEAVE-AS-LOSS (Task 3) — the leave/refresh half of the garden, ABANDON = LOSS
+   semantics. A committed flower round (state.inflight.flowers) that was never
+   revealed — an app close, a browser-tab switch, a zone/help forced leave, or a
+   hard refresh — is a LOST round: the stake (deducted at PLANT) stays gone, the
+   already-rolled outcome is DISCARDED (a frozen WIN is never paid), and nothing
+   banks — no coins, no garden rain, no black-flower stat. The round one-shots it
+   carried (LUCKY/GOLDEN) are consumed exactly as a normal loss consumes them
+   (wellConsumeGamble with payout 0 → win-only TILT/GARDEN RAIN untouched). The
+   XP SHIELD softens the loss exactly like any other loss (bounded by
+   ctx.stakeLost — the 120-floor may have let less than the full bet leave). The
+   garden is returned to a playable state and auto-play is disarmed. Idempotent
+   via ctx.settled — a double-leave / double-load / late timer can never
+   double-count, refund, or bank. */
 function settleFlowerInflight(ctx) {
   if (!state || !ctx || ctx.settled) return;
   // Invalidate every pending bloom timeout so a late animation can never re-settle.
@@ -7823,45 +7951,23 @@ function settleFlowerInflight(ctx) {
     if (flowers.auto && typeof setFlowerAuto === 'function') setFlowerAuto(false);
     flowers.phase = 'setup';
   }
-  // EXACTLY ONCE: derive the multiplier from the frozen rolls (handFate consumed here if g3).
-  const out = computeFlowerOutcome(ctx);
   const skill = ctx.skill || state.selectedSkill;
   const gN = /g([123])$/.exec(String(ctx.game || ''));
-  const payout = flowerPay(ctx.bet || 0, out.res.mult || 0);
-  if (payout > 0) addXP(skill, payout);
-  // GARDEN RAIN (well) — a garden win spills a portion of the stake back as coins.
-  if (state.well && payout > 0 && (state.well.gardenRain || 0) > 0) {
-    const rainCoins = Math.max(0, Math.round((ctx.bet || 0) * ((state.well.gardenRainPct || 0) / 100)));
-    if (rainCoins > 0) state.coins = Math.max(0, (state.coins || 0) + rainCoins);
-  }
-  // COINS on a flower win (5%, min 1; none when the skill is maxed — no coin farm).
-  if (payout > 0 && !skillIsMaxed(skill)) {
-    const winCoins = Math.max(1, Math.round(payout * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
-    addCoins(winCoins);
-  }
-  // WISHING WELL — consume the wishes this gamble spent (settlement-time, mirrors finishFlower).
-  wellConsumeGamble(ctx.game || null, out.res, payout);
-  statBump('flowerWinnings', payout);
-  statMax('flowerBest', payout);
-  if (out.res.black) {
-    statBump('flowerBlack');
-  } else if ((out.res.mult || 0) > 0) {
-    statBump('flowerWins');
-    if (gN) statBump('flowerWinsG' + gN[1]);
-  } else {
-    statBump('flowerLosses');
-    if (gN) statBump('flowerLossesG' + gN[1]);
-    // XP SHIELD — refund the shielded portion of the lost stake (bounded by stakeLost).
-    const stakeLost = (ctx.stakeLost) || 0;
-    if (stakeLost > 0) {
-      const keep = 1 - shieldLostFraction();
-      if (keep > 0) {
-        const back = Math.max(1, Math.round(stakeLost * keep));
-        const s = ctx.skill || skill;
-        state.skills[s].xp = Math.min(CONFIG.MAX_XP, Math.max(0, state.skills[s].xp + back));
-      }
+  // ABANDON = LOSS — the stake already left at plant time; it stays gone.
+  statBump('flowerLosses');
+  if (gN) statBump('flowerLossesG' + gN[1]);
+  // XP SHIELD — an abandoned round IS a loss, so the shield softens it exactly
+  // like a resolved loss (bounded by what actually left; capped at 200M).
+  const stakeLost = (ctx.stakeLost) || 0;
+  if (stakeLost > 0 && state.skills[skill]) {
+    const keep = 1 - shieldLostFraction();
+    if (keep > 0) {
+      const back = Math.max(1, Math.round(stakeLost * keep));
+      state.skills[skill].xp = Math.min(CONFIG.MAX_XP, Math.max(0, state.skills[skill].xp + back));
     }
   }
+  // WISHING WELL — consume the round one-shots exactly as a normal loss does.
+  if (typeof wellConsumeGamble === 'function') wellConsumeGamble(ctx.game || null, null, 0);
   if (typeof checkAchievements === 'function') checkAchievements();
   ctx.settled = true;
   save(false);
@@ -7943,57 +8049,119 @@ function duelBets() {
   if (cap > chips[chips.length - 1]) chips.push(cap);
   return chips;
 }
-/* POWER = what the player actually BRINGS to this boss. Three components,
-   all scoped to the boss's skill group (Slayer = combat only, by user ruling):
-   1) PACK ITEMS — every item whose skill or chain touches the group, weighted
-      by its tier value (ITEMS[id].xp: coal 35 … dragon-tier 1600) × how many
-      the player holds. Higher training-source items grant more power — the
-      built-in incentive to hoard the good stuff.
-   2) PETS + CAPES — heavy weights (they are rare): PET_WEIGHT per group pet,
-      CAPE_WEIGHT per group cape LEVEL.
-   3) SKILL LEVELS — the raw training: the sum of the group's levels.
-      (Levels, not raw XP: stable, readable, and "train more = stronger".) */
-function duelItemPower(bossId) {
+/* ================= POWER MODEL (rebalanced, Task 2) =================
+   Four NORMALIZED component scores (each clamped to [0,1]) are blended by the
+   fixed CONFIG.DUEL weights into a WEIGHTED POWER in [0,1]. That power drives the
+   win chance, which is ADDITIONALLY capped by a TRAINING CEILING so high odds
+   depend on DIRECT TRAINING across the WHOLE boss group — not one lanced skill
+   plus an item hoard (the exact exploit this rebalance closes). All components
+   read only live state: pure, deterministic, testable. Slayer = combat only. */
+function _dClamp01(x) { return isFinite(x) ? Math.max(0, Math.min(1, x)) : 0; }
+function _dXP120() { return Math.max(1, XP_TABLE[CONFIG.MAX_LEVEL]); } // 104,273,167
+/* SKILL (60%) — 70% training-earned XP progress + 30% total XP progress,
+   averaged across the group with a weakest-skill (min) influence. `trainXP` is
+   the XP a skill earned on the TRAIN tab; total XP is its current `.xp`. */
+function duelSkillScore(bossId) {
+  const group = duelBossGroup(bossId);
+  if (!state || group.length === 0) return 0;
+  const d = _dXP120();
+  const train = [], total = [];
+  for (const sk of group) {
+    const s = state.skills[sk];
+    train.push(_dClamp01((s ? (s.trainXP || 0) : 0) / d));
+    total.push(_dClamp01((s ? Math.max(0, s.xp) : 0) / d));
+  }
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const gtp = 0.7 * mean(train) + 0.3 * Math.min.apply(null, train);
+  return _dClamp01(0.7 * gtp + 0.3 * mean(total));
+}
+/* GROUP TRAINING PROGRESS (0..1) — the input to the win-chance CEILING. Weighted
+   toward the mean but dragged down by the weakest (min) skill, so a one-trick
+   group can't push the ceiling high on its own. */
+function duelGroupTrainingProgress(bossId) {
+  const group = duelBossGroup(bossId);
+  if (!state || group.length === 0) return 0;
+  const d = _dXP120();
+  const train = group.map(sk => _dClamp01((state.skills[sk] ? (state.skills[sk].trainXP || 0) : 0) / d));
+  const mean = train.reduce((a, b) => a + b, 0) / train.length;
+  return _dClamp01(0.7 * mean + 0.3 * Math.min.apply(null, train));
+}
+/* INVENTORY (25%) — quality-weighted ln(1+qty) per relevant item (DIMINISHING
+   returns), normalized against the SIMULATED reference (INV_REF). Quality = the
+   item's tier value (ITEMS[id].xp): higher training-source items grant more. */
+function duelInventoryScore(bossId) {
   const group = new Set(duelBossGroup(bossId));
-  let p = 0;
+  const ref = Math.max(1, CONFIG.DUEL.INV_REF);
+  let raw = 0;
   for (const id in ITEMS) {
     const it = ITEMS[id];
     if (!it || !it.xp) continue;
-    const hits = group.has(it.skill) || (it.chain || []).some(c => group.has(c));
-    if (hits) {
-      const n = (typeof invCount === 'function') ? invCount(id) : ((state && state.inv && state.inv[id]) || 0);
-      if (n > 0) p += it.xp * n;
-    }
+    if (!(group.has(it.skill) || (it.chain || []).some(c => group.has(c)))) continue;
+    const n = (typeof invCount === 'function') ? invCount(id) : ((state && state.inv && state.inv[id]) || 0);
+    if (n > 0) raw += it.xp * Math.log(1 + n);
   }
-  return p;
+  return _dClamp01(raw / ref);
 }
-function duelPetCapePower(bossId) {
+/* PETS (10%) — relevant pets owned / relevant skills. */
+function duelPetScore(bossId) {
   const group = duelBossGroup(bossId);
-  let p = 0;
-  if (!state) return 0;
+  if (!state || group.length === 0) return 0;
+  let n = 0;
+  for (const sk of group) if (typeof ownsPet === 'function' && ownsPet(sk)) n++;
+  return _dClamp01(n / group.length);
+}
+/* CAPES (5%) — sum of relevant cape levels / (2 × relevant skills); L2 is the max. */
+function duelCapeScore(bossId) {
+  const group = duelBossGroup(bossId);
+  if (!state || group.length === 0) return 0;
+  let sum = 0;
   for (const sk of group) {
-    if (typeof ownsPet === 'function' && ownsPet(sk)) p += CONFIG.DUEL.PET_WEIGHT;
     const cl = (typeof capeLevel === 'function') ? capeLevel(sk) : 0;
-    if (cl > 0) p += cl * CONFIG.DUEL.CAPE_WEIGHT;
+    if (cl > 0) sum += Math.min(2, cl);
   }
-  return p;
+  return _dClamp01(sum / (2 * group.length));
 }
-function duelSkillLevelPower(bossId) {
-  if (!state) return 0;
-  return duelBossGroup(bossId).reduce((a, sk) => a + (state.skills[sk] ? levelFromXP(state.skills[sk].xp) : 0), 0);
-}
+/* WEIGHTED POWER (0..1) — the fixed 60/25/10/5 blend. This is the value the
+   win-chance formula uses and (scaled ×10000) the on-screen "Your Power" number. */
 function duelPower(bossId) {
-  return duelItemPower(bossId) + duelPetCapePower(bossId) + duelSkillLevelPower(bossId);
+  const w = CONFIG.DUEL;
+  return _dClamp01(
+    (w.W_SKILL || 0.60) * duelSkillScore(bossId)
+    + (w.W_INV || 0.25) * duelInventoryScore(bossId)
+    + (w.W_PET || 0.10) * duelPetScore(bossId)
+    + (w.W_CAPE || 0.05) * duelCapeScore(bossId)
+  );
 }
-/* WIN CHANCE — a smooth saturation curve between the user-approved endpoints:
-   chance = MIN + (MAX−MIN)·(1 − e^(−power/K)). K = the power at which the
-   player has captured ~63% of the range. Hard-clamped to [10%, 60%] — the
-   boss keeps the edge until the player earns past 50%, then the player leads.
-   Pure (no rolls inside) so tests can assert the curve. */
+/* Back-compat aliases (the old raw-power names stay exported for the test sandbox;
+   each now returns its corresponding NORMALIZED component score). */
+function duelItemPower(bossId) { return duelInventoryScore(bossId); }
+function duelPetCapePower(bossId) { return _dClamp01(duelPetScore(bossId) + duelCapeScore(bossId)); }
+function duelSkillLevelPower(bossId) { return duelSkillScore(bossId); }
+/* WIN CHANCE (10% → 60%) — raw chance from the weighted power, then capped by the
+   TRAINING CEILING (0.20 + 0.40 × groupTrainingProgress) so a hoard alone can't
+   buy high odds. Hard-clamped to [10%, 60%]. Pure (no rolls) so tests can pin it. */
 function duelWinChance(bossId) {
-  const lo = CONFIG.DUEL.WIN_MIN, hi = CONFIG.DUEL.WIN_MAX, k = Math.max(1, CONFIG.DUEL.POWER_K);
-  const c = lo + (hi - lo) * (1 - Math.exp(-duelPower(bossId) / k));
-  return Math.max(lo, Math.min(hi, c));
+  const lo = CONFIG.DUEL.WIN_MIN, hi = CONFIG.DUEL.WIN_MAX;
+  const rawChance = lo + (hi - lo) * duelPower(bossId); // 0.10 + 0.50 × weightedPower
+  const ceiling = (CONFIG.DUEL.TCEIL_BASE || 0.20) + (CONFIG.DUEL.TCEIL_SLOPE || 0.40) * duelGroupTrainingProgress(bossId);
+  return Math.max(lo, Math.min(hi, Math.min(rawChance, ceiling)));
+}
+/* THE LEVEL-50 GATE — each boss requires LEVEL_REQ (50) in ALL of its skills before
+   you may fight it (a separate, displayed gate — NOT an implicit power modifier).
+   duelBossShortfall() returns the per-skill shortfall so the UI can name exactly
+   which skills still need training. */
+function duelBossShortfall(bossId) {
+  const req = (CONFIG.DUEL.LEVEL_REQ || 50);
+  const group = duelBossGroup(bossId);
+  const missing = [];
+  for (const sk of group) {
+    const lvl = (state && state.skills[sk]) ? levelFromXP(state.skills[sk].xp) : 0;
+    if (lvl < req) missing.push({ skill: sk, level: lvl, need: req });
+  }
+  return { ready: missing.length === 0, missing };
+}
+function duelBossUnlocked(bossId) {
+  return duelBossShortfall(bossId).ready;
 }
 /* PAYOUT — ×1.8 the stake. HOLY GROUND: no well/buff multipliers here, ever. */
 function duelPay(stake) {
@@ -8085,25 +8253,34 @@ function renderDuel() {
   const br = $('#duel-boss-row');
   if (br) {
     const gear = duelBossGear();
-    br.innerHTML = DUEL_BOSSES.map(b =>
-      `<button type="button" class="bcard${boss === b.id ? ' sel' : ''}" data-boss="${b.id}">
+    br.innerHTML = DUEL_BOSSES.map(b => {
+      const locked = !duelBossUnlocked(b.id);
+      return `<button type="button" class="bcard${boss === b.id ? ' sel' : ''}${locked ? ' locked' : ''}" data-boss="${b.id}">
          <span class="bc-icon">${b.icon}</span>
          <span class="bc-gear">${gear}</span>
          <span class="bc-name">${b.name}</span>
-         <span class="bc-sub">${b.sub}</span>
-       </button>`).join('');
+         <span class="bc-sub">${locked ? '🔒 ' : ''}${b.sub}</span>
+       </button>`;
+    }).join('');
   }
   const binfo = $('#duel-boss-info');
   if (binfo) {
     const b = duelBossById(boss);
     // The skill group is named ONCE (inside b.desc) — the old second "Mining · Fishing · …"
     // line was removed to keep the info bar clean (user request).
-    binfo.innerHTML = `<b>${b.name}</b> — ${b.desc}`;
+    // THE LEVEL-50 GATE (Task 2): a clearly displayed requirement, not a hidden modifier.
+    const short = duelBossShortfall(boss);
+    const lockNote = short.ready ? '' :
+      ` <span class="duel-lock">🔒 REQUIRES level ${CONFIG.DUEL.LEVEL_REQ} in every skill — still short: ${short.missing.map(m => `${((typeof SKILL_META !== 'undefined') && SKILL_META[m.skill]) ? SKILL_META[m.skill].name : m.skill} (${m.level})`).join(', ')}.</span>`;
+    binfo.innerHTML = `<b>${b.name}</b> — ${b.desc}${lockNote}`;
   }
-  // POWER + WIN CHANCE (the meta readout — "how to get stronger" lives here)
+  // POWER + WIN CHANCE (the meta readout — "how to get stronger" lives here).
+  // Task 2: duelPower() is now a NORMALIZED 0..1 weighted score — display it on the
+  // 0..10,000 scale (×10000) so it reads as a real, granular power number instead
+  // of rounding to 0 or 1.
   const pw = $('#duel-power');
   if (pw) {
-    pw.innerHTML = `Your Power: <b>${fmt(Math.round(duelPower(boss)))}</b> · Win Chance: <b>${Math.round(duelWinChance(boss) * 100)}%</b>`;
+    pw.innerHTML = `Your Power: <b>${fmt(Math.round(duelPower(boss) * 10000))}</b> · Win Chance: <b>${Math.round(duelWinChance(boss) * 100)}%</b>`;
   }
   // betting pool (the group's summed XP) + zone cap + MAX BET landing spot
   const pool = duelGroupXP(boss);
@@ -8132,7 +8309,7 @@ function renderDuel() {
     }).join('');
   }
   const fb = $('#btn-fight');
-  if (fb) fb.classList.toggle('fighting', duel.fighting);
+  if (fb) { fb.classList.toggle('fighting', duel.fighting); fb.disabled = !duelBossUnlocked(boss); }
   // BLOODIED TOKENS panel (the 500-token INSTANT FIGHT progress)
   const tk = $('#duel-tokens');
   if (tk) {
@@ -8282,6 +8459,19 @@ function startDuelFight() {
   if (typeof duelSetArm === 'function') duelSetArm(false); // a fight is starting: void any pending confirm
   const boss = (state.duel && state.duel.boss) || 'combat';
   const group = duelBossGroup(boss);
+  // THE LEVEL-50 GATE (Task 2) — a separate, DISPLAYED gate (not an implicit power
+  // modifier): every skill in this boss's group must be at least level LEVEL_REQ
+  // before you may fight it. Runs BEFORE any deduction, so the stake is never
+  // taken on a blocked fight. This is the hard backstop; the UI also shows it.
+  const short = duelBossShortfall(boss);
+  if (!short.ready) {
+    const need = (short.missing[0] && short.missing[0].need) || CONFIG.DUEL.LEVEL_REQ;
+    const nm = (id) => ((typeof SKILL_META !== 'undefined') && SKILL_META[id]) ? SKILL_META[id].name : id;
+    const names = short.missing.slice(0, 4).map(m => `${nm(m.skill)} (lv ${m.level}/${m.need})`).join(', ');
+    const more = short.missing.length > 4 ? ` +${short.missing.length - 4} more` : '';
+    if (typeof showToast === 'function') showToast('LOCKED ARENA', `This boss needs level ${need} in EVERY one of its skills. Still short: ${names}${more}.`);
+    return false;
+  }
   const pool = duelGroupXP(boss);
   if (pool < 1) {
     showToast('NOT ENOUGH XP', 'Train your skills first — the arena needs XP to stake.');
@@ -8402,39 +8592,30 @@ function finishDuelFight(token, ctx) {
   if (typeof renderGrid === 'function') renderGrid();
   scheduleSave();
 }
-/* IN-FLIGHT REFUND (the template's "leaving mid-round" rule, arena edition):
-   a fight STILL RUNNING when the player leaves the tab — any way of leaving
-   (nav, bar game-name tap, replay routing — they all funnel through setTab) —
-   never settled, so the stake goes back IN FULL (per-skill, bounded by what
-   actually left and by the 200M cap; direct addition, never addXP). The
-   XP shield does NOT apply to ANY duel loss (holy ground — resolved or
+/* ABANDONED-FIGHT KILL (duel arena) — ABANDON=LOSS (Task 1, final ruling).
+   A fight STILL RUNNING (engine live) when this is called is killed: every
+   pending tick timeout is invalidated and the engine is reset. The stake was
+   ALREADY deducted per-skill at fight start and STAYS GONE — no refund: "In
+   the real world if you start a casino game and walk away there is no concept
+   of a refund." NOTE: startDuelFight's save-fail abort keeps its OWN inline
+   restore — there the wager was never taken, so restoring is correct there.
+   The XP shield does NOT apply to ANY duel loss (holy ground — resolved or
    not). doReset() independently kills the engine via its own guard. */
 function refundDuelInflight() {
   if (!state || typeof duel === 'undefined') return false;
   if (!duel.fighting || duel._finished) return false;
-  const ctx = duel._fight;
   duel.busyToken++;                 // invalidate every pending tick timeout
   clearTimeout(duel._tickT);
   duel._fight = null;
   duel.fighting = false;
   duel._finished = true;
-  let back = 0;
-  if (ctx && ctx.perSkill) {
-    for (const sk of Object.keys(ctx.perSkill)) {
-      const lost = ctx.perSkill[sk] || 0;
-      if (lost > 0 && state.skills[sk]) {
-        const r = Math.min(lost, Math.max(0, CONFIG.MAX_XP - state.skills[sk].xp));
-        if (r > 0) { state.skills[sk].xp += r; back += r; }
-      }
-    }
-  }
-  if (back > 0) {
-    scheduleSave();
-    if (typeof showToast === 'function') showToast('FIGHT ABANDONED', 'The boss lets you go — your full stake is back.');
-  }
+  // ABANDON = LOSS: the frozen stake stays gone (no refund loop). The fight
+  // counts as a loss — duelFights / duelGambled were already booked at start.
+  if (typeof showToast === 'function') showToast('FIGHT LOST', 'You walked away — the stake is gone.');
   if (typeof renderGrid === 'function') renderGrid();
   if (typeof renderDuel === 'function') renderDuel();
-  return back > 0;
+  if (typeof save === 'function') save(false);
+  return false;
 }
 /* SETTLE-ON-LEAVE (duel arena) — the leave/refresh half. A fight COMMITTED at
    start (state.inflight.duel) but never revealed is settled here EXACTLY ONCE,
@@ -8452,44 +8633,83 @@ function settleDuelInflight(ctx) {
     duel.fighting = false;
     duel._finished = true;
   }
-  const group = ctx.group || [];
-  if (ctx.win) {
-    const payout = duelPay(ctx.stakeLost);
-    const shares = splitDuelAmount(payout, group);
-    let paid = 0;
-    for (const sk of group) {
-      const amt = shares[sk] || 0;
-      if (amt > 0) { addXP(sk, amt); paid += amt; }
-    }
-    if (paid > 0 && group.some(sk => !skillIsMaxed(sk))) {
-      const winCoins = Math.max(1, Math.round(paid * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
-      addCoins(winCoins);
-    }
-    statBump('duelWins', 1);
-    statMax('duelBest', payout);
-    if (state.duel && typeof state.duel.tokens === 'number') state.duel.tokens = Math.min(100000000, state.duel.tokens + 1);
-  }
-  // loss → the stake stays gone (holy ground; NO shield, no refund).
+  // ABANDON = LOSS (user ruling): a fight the player walks away from is a LOSS. The
+  // stake already left every skill at fight start and stays gone — the frozen WIN is
+  // DISCARDED (no payout, no coins, no bloodied token, no pot). Holy ground: no shield.
+  // duelFights / duelGambled were already counted at fight start (startDuelFight).
   if (typeof checkAchievements === 'function') checkAchievements();
   ctx.settled = true;
   save(false);
 }
-/* #45-ext — BACKGROUND STOP: the exact contract the visibilitychange handler
-   (app hidden / tab switched / minimized) and the pagehide handler (app closed)
-   both call. Nothing live may keep ticking while the player is away — no bloom,
-   no bout, no background audio. Per-game semantics follow the settle-on-leave
-   contract: auto-play OFF, and a COMMITTED flower round / duel fight / slots
-   spin is SETTLED headlessly EXACTLY ONCE (the already-rolled outcome is paid or
-   lost — no dodged loss, no free re-roll, no double-bank). The refund helpers
-   stay defined for the save-fail abort path + tests. */
-function stopLiveGamesOnHide() {
-  if (typeof slots !== 'undefined' && slots && slots.auto) setAutoSpin(false);
-  if (typeof flowers !== 'undefined') {
-    if (typeof setFlowerAuto === 'function' && flowers.auto) setFlowerAuto(false);
-  }
+/* ANY LIVE GAME? — one helper, four games: a spin in flight (slots), a bloom in
+   flight (flowers), a bout in flight (duel), or an UNRESOLVED well offer (the
+   player has not yet chosen TAKE IT / USE NOW / WALK AWAY). Used by the leave
+   paths to decide whether a leave actually interrupted something — the
+   "GAME ENDED" toast fires only then, not on every ordinary tab switch. */
+function anyLiveGame() {
+  if (typeof slots !== 'undefined' && slots && slots.spinning) return true;
+  if (typeof flowers !== 'undefined' && flowers && flowers.phase === 'busy') return true;
+  if (typeof duel !== 'undefined' && duel && duel.fighting) return true;
+  if (state && state.inflight && state.inflight.well && state.inflight.well.reward) return true;
+  return false;
+}
+/* LEAVE-AS-LOSS (wishing well) — the leave half of the well contract. An offer
+   the player has NOT resolved — no TAKE IT, no USE NOW, no WALK AWAY — is LOST
+   when they leave: the coins were already sunk in wellOpen() (the well is a
+   coin-sink + FAVOR builder) and the rolled reward simply fades; nothing is
+   banked and the shelf stays free. GO USE NOW is a VALID leave: it resolves the
+   offer first (closeWellCrate clears state.inflight.well BEFORE navigating), so
+   this guard never fires on that path and the buff is never eaten. Idempotent:
+   a second leave is a no-op. */
+function loseWellInflight() {
+  if (!state || !state.inflight || !state.inflight.well || !state.inflight.well.reward) return false;
+  _inflClear('well');
+  if (typeof showToast === 'function') showToast('THE OFFERING FADES', 'You left the well — the wish is gone.');
+  if (typeof save === 'function') save(false);
+  return true;
+}
+/* LEAVE-SETTLE (shared) — the ONE place every "the player left a live game"
+   path funnels through: setTab (any in-game navigation), setZone (a zone switch
+   IS a leave), and stopLiveGamesOnHide (app hidden / browser tab switched /
+   app closed). Order matters:
+   1) AUDIO stops first — no hum, clunks, or bout ticks follow the player.
+   2) AUTO disarms — no re-arm can fire while the player is away.
+   3) The slots awaits are UNBLOCKED (settle wait → skipSpin, blessing modal →
+      finishBlessRound(null) no-grant, bonus wheel → closeBonusRound) so
+      spin()'s continuation can run, see its ctx already settled as a LOSS, and
+      pay NOTHING (its live-settle guard skips the payout branches).
+   4) The UNRESOLVED well offer is LOST (loseWellInflight).
+   5) Every COMMITTED round settles headlessly EXACTLY ONCE as a LOSS
+      (abandon=loss: the stake stays gone, no reward of any kind — no dodged
+      loss, no free re-roll, no double-bank; idempotent via ctx.settled).
+   Returns true when a live game was actually interrupted (the callers show the
+   "GAME ENDED" toast only then). */
+function settleLiveOnLeave() {
+  if (typeof anyLiveGame !== 'function' || !anyLiveGame()) return false;
+  if (typeof audio !== 'undefined' && audio && typeof audio.spinStop === 'function') audio.spinStop();
+  if (typeof slots !== 'undefined' && slots && slots.auto && typeof setAutoSpin === 'function') setAutoSpin(false);
+  if (typeof flowers !== 'undefined' && flowers && flowers.auto && typeof setFlowerAuto === 'function') setFlowerAuto(false);
+  if (typeof skipSpin === 'function') skipSpin();
+  if (typeof _bless !== 'undefined' && _bless && _bless.resolve && typeof finishBlessRound === 'function') finishBlessRound(null);
+  if (typeof closeBonusRound === 'function') closeBonusRound();
+  if (typeof loseWellInflight === 'function') loseWellInflight();
   if (typeof settleFlowerInflight === 'function') settleFlowerInflight(state && state.inflight && state.inflight.flowers);
   if (typeof settleDuelInflight === 'function') settleDuelInflight(state && state.inflight && state.inflight.duel);
   if (typeof settleSlotsInflight === 'function') settleSlotsInflight(state && state.inflight && state.inflight.slots);
+  return true;
+}
+/* #45-ext — BACKGROUND STOP: the exact contract the visibilitychange handler
+   (app hidden / tab switched / minimized) and the pagehide handler (app closed)
+   both call. Nothing live may keep ticking while the player is away — no bloom,
+   no bout, no background audio. Per-game semantics follow the ABANDON=LOSS
+   contract: auto-play OFF, and a COMMITTED flower round / duel fight / slots
+   spin is SETTLED as a LOSS headlessly EXACTLY ONCE (the stake stays gone — no
+   dodged loss, no free re-roll, no double-bank); an unresolved well offer is
+   LOST. The refund helpers stay defined for the save-fail abort path + tests. */
+function stopLiveGamesOnHide() {
+  if (typeof slots !== 'undefined' && slots && slots.auto) setAutoSpin(false);
+  if (typeof flowers !== 'undefined' && flowers.auto) setFlowerAuto(false);
+  if (typeof settleLiveOnLeave === 'function') settleLiveOnLeave();
 }
 /* INSTANT FIGHT — the 500-token one-time unlock (until reset). Spends the
    tokens, flips the flag; from then on every fight snaps to its rolled
@@ -9769,6 +9989,7 @@ async function spin() {
   // spin aborts (the wager is NOT taken). The BONUS pinwheel side is decided at
   // settle (uniform 1/4) if not captured — the live path is uniform too, so this is
   // EV-neutral and closes the "leave during the pinwheel" window with zero coin loss.
+  let committedCtx = null; // the frozen ctx this spin commits — the A2 flag marks THIS object settled
   {
     const w2 = state.well || {};
     const spent = {};
@@ -9784,11 +10005,23 @@ async function spin() {
     }
     const baseCtx = { skill: sk, staked, ref, betPerLine, lines: slots.lines, machineId: machine.id, outcome, bonusSideIdx: null, free, ts: Date.now(), settled: false, __spent: spent };
     if (!commitSlotsCtx(baseCtx)) return;
+    committedCtx = baseCtx; // _inflSet stored exactly this reference in state.inflight.slots
   }
   const settleWait = isBonus ? slowReel + 700 : (autofastActive() ? CONFIG.AUTOFAST_SETTLE_MS : CONFIG.REEL_SETTLE_WAIT_MS);
   await waitForSettle(settleWait); // resolves early if the player taps to fast-forward
   audio.spinStop();
   el.classList.remove('spinning');
+  // SETTLED-ON-LEAVE GUARD #1 (Task 1): if the player left (tab switch / app
+  // hidden / refresh) while this spin was awaiting, settleLiveOnLeave() has
+  // ALREADY resolved this committed spin as a LOSS — the stake is gone and
+  // ctx.settled is true. This continuation must now be a strict no-op: no
+  // blessing modal, no bonus wheel, NO payout, no pot feed (the guard sits
+  // BEFORE feedPot so an abandoned spin is truly reward-free).
+  if (state && state.inflight && state.inflight.slots && state.inflight.slots.settled) {
+    slots.spinning = false;
+    renderSlots(); renderGrid(); renderInv();
+    return;
+  }
   // the FORTUNE pot is fed by every FORTUNE spin, win or lose — EXCEPT maxed (120)
   // skills: a material farm neither feeds the running pot nor may drain it.
   if (machine.progressive && !skillIsMaxed(sk)) feedPot(potGrowth(staked));
@@ -9814,6 +10047,17 @@ async function spin() {
       $('#machine-msg').textContent = 'The blessing slipped away… the reels roll on.';
       $('#machine-msg').className = 'machine-msg';
     }
+  }
+
+  // SETTLED-ON-LEAVE GUARD #2 (Task 1): the leave can also happen WHILE the
+  // blessing modal was open — guard #1 already passed, and settleLiveOnLeave()
+  // (finishBlessRound(null) → settleSlotsInflight) has since resolved the spin
+  // as a LOSS. The payout cascade must never run for an already-settled ctx:
+  // no BONUS wheel, no win, no pot.
+  if (state && state.inflight && state.inflight.slots && state.inflight.slots.settled) {
+    slots.spinning = false;
+    renderSlots(); renderGrid(); renderInv();
+    return;
   }
 
   if (outcome.name === 'BONUS') {
@@ -9928,14 +10172,18 @@ async function spin() {
       particleBurst(46, machine.accent);
       particleBurst(30, '#ffd97a');
       reelFlash();
+      // JACKPOT TOAST (item 13): a special celebration beat on top of the win plate —
+      // tier-specific, low-detail-safe (toasts spawn no particles).
+      showToast('👑 JACKPOT', '+' + fmt(gross + potPay) + ' XP');
     } else if (outcome.name === 'MEGA' || outcome.name === 'MAJOR') {
       audio.big(); confetti(50);
       vibrate([45, 50, 70]);
       if (outcome.name === 'MEGA') { particleBurst(26, machine.accent); reelFlash(); screenFlash(machine.accent); }
+      showToast(outcome.name === 'MEGA' ? '💎 MEGA JACKPOT' : '🥇 MAJOR JACKPOT', '+' + fmt(gross + potPay) + ' XP');
     } else {
       audio.win();
       vibrate(25);
-      if (outcome.name === 'MINOR') reelFlash();
+      if (outcome.name === 'MINOR') { reelFlash(); showToast('🥈 MINOR JACKPOT', '+' + fmt(gross + potPay) + ' XP'); }
       if ((state.heat || 0) >= CONFIG.HEAT_MAX) audio.heatUp(); // streak-max reward sting
     }
     applyNameplateJackpotColor(jackpotColorForOutcome(outcome.name, machine.accent));
@@ -9964,6 +10212,21 @@ async function spin() {
     $('#machine-msg').textContent = `${tierWord}! ${fmt(gross)} XP to ${SKILL_META[sk].name}${potPay ? ' + POT' : ''}`;
     $('#machine-msg').className = 'machine-msg good';
     floatXP(`+${fmt(paid)} XP`, 'gain');
+  }
+  // A2 (Task 1): the LIVE path just resolved this committed spin (win, loss,
+  // or bonus) — mark the frozen context settled so a LATER leave (tab switch /
+  // app hide / refresh) settles it as a NO-OP. Without this, a spin that
+  // finished but was never re-committed would be re-settled (double-charge) by
+  // settleLiveOnLeave → settleSlotsInflight.
+  // Settlement identity is the ctx OBJECT (settleSlotsInflight checks
+  // ctx.settled), so mark the committed reference captured above — immune to a
+  // `state` reassignment between commit and this line — and keep the state
+  // lookup as a belt-and-braces for the same object in the live game.
+  if (committedCtx && committedCtx.settled === false) {
+    committedCtx.settled = true;
+  }
+  if (state && state.inflight && state.inflight.slots && state.inflight.slots.settled === false) {
+    state.inflight.slots.settled = true;
   }
   slots.spinning = false;
   renderSlots(); renderGrid(); renderInv();
@@ -10005,18 +10268,19 @@ function commitSlotsCtx(ctx) {
   }
   return true;
 }
-/* SETTLE-ON-LEAVE (slots) — the leave/refresh half. A spin that was COMMITTED
-   (state.inflight.slots) but never revealed — a tab switch, an app close, or a
-   hard refresh mid-spin — settles here EXACTLY ONCE, headless: no reel
-   animation, no audio, no DOM, no auto-rearm. It mirrors the LIVE spin() settle
-   branches (BONUS / LOSS / WIN) and skips only the presentation + heat/combo
-   (cosmetic streak, not a wager). wellConsumeSpinCounters / wellApplySpinOneShots
-   / the blessing-queue decrement were ALREADY consumed in spin()'s sync prefix —
-   they are NOT re-consumed here. Idempotent via ctx.settled, so a double-leave,
-   double-load, or a late timer can never double-pay. BONUS: the pinwheel side is
-   decided at settle (uniform 1/4) if it wasn't captured — the live side is also
-   a uniform 1/4, so this is EV-neutral and distribution-matching (it closes the
-   "leave during the pinwheel" window with zero coin loss and zero double-pay). */
+/* SETTLE-ON-LEAVE (slots) — ABANDON=LOSS (Task 1, final ruling). A spin that was
+   COMMITTED (state.inflight.slots) but never revealed — a tab switch, an app
+   close, or a hard refresh mid-spin — settles here EXACTLY ONCE, headless: the
+   frozen stake is charged as a LOSS and NOTHING is awarded — no BONUS pinwheel,
+   no jackpot, no loot, no coins, no pot feed. Ruling: "In the real world if you
+   start a casino game and walk away there is no concept of a refund."
+   The LIVE path marks ctx.settled=true the instant the real spin resolves (see
+   spin()'s A2 flag), so this is a strict no-op after a completed spin — it only
+   ever fires for spins that truly never finished. wellConsumeSpinCounters /
+   wellApplySpinOneShots / the blessing-queue decrement were ALREADY consumed in
+   spin()'s sync prefix — they are NOT re-consumed here. Idempotent via
+   ctx.settled, so a double-leave, double-load, or a late timer can never
+   double-charge. */
 function settleSlotsInflight(ctx) {
   // A malformed / corrupt ctx (partial save, hand-edited state) must be a SAFE no-op,
   // never a throw: the settle path is the last line of defense for a committed stake,
@@ -10024,53 +10288,18 @@ function settleSlotsInflight(ctx) {
   // a valid ctx always has skill + outcome.
   if (!state || !ctx || ctx.settled) return;
   if (!ctx.skill || !ctx.outcome || typeof ctx.outcome.name !== 'string') return;
+  if (!state.skills || !state.skills[ctx.skill]) return; // corrupt ctx → safe no-op
   const sk = ctx.skill;
-  const machine = typeof machineById === 'function' ? machineById(ctx.machineId) : activeMachine();
-  // FORTUNE pot is fed by every FORTUNE spin, win or lose — EXCEPT maxed (120) skills.
-  if (machine && machine.progressive && !skillIsMaxed(sk)) feedPot(potGrowth(ctx.staked));
-  if (ctx.outcome.name === 'BONUS') {
-    const sides = (machine && Array.isArray(machine.pinwheel) && machine.pinwheel.length === 4) ? machine.pinwheel : [10, 30, 90, 110];
-    let sideIdx = ctx.bonusSideIdx;
-    if (sideIdx == null) sideIdx = Math.floor(Math.random() * sides.length); // fair uniform 1/4 (live path is uniform too)
-    const side = sides[sideIdx];
-    const gross = Math.round(side * ctx.betPerLine * boostedPay(1, 'BONUS'));
-    const net = gross - ctx.staked;
-    applyNetXP(sk, net);
-    const lootId = slotLootDrop(sk, levelFromXP(state.skills[sk].xp));
-    const lootN = lootId ? slotLootQty(sk, lootId, ctx.staked, true) : 0;
-    if (lootId) addItem(lootId, lootN);
-    const maxedWin = skillIsMaxed(sk);
-    const winCoins = maxedWin ? 0 : Math.max(0, Math.round(Math.max(0, net) * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
-    if (winCoins > 0) addCoins(winCoins);
-    statBump('wins'); statMax('biggestWin', gross);
-    if (state.stats) state.stats.totalWinnings = (state.stats.totalWinnings || 0) + gross;
-  } else if (ctx.outcome.name === 'LOSS') {
-    const pf = boostFraction('protect');
-    const lostRaw = pf > 0 ? Math.max(1, Math.round(ctx.staked * CONFIG.PROTECT_FRACTION * pf)) : ctx.staked;
-    const skFloor = (levelFromXP(state.skills[sk].xp) >= CONFIG.MAX_LEVEL) ? XP_TABLE[CONFIG.MAX_LEVEL] : 0;
-    const lost = Math.max(0, Math.min(lostRaw, state.skills[sk].xp - skFloor));
-    if (lost > 0) removeXP(sk, lost);
-    statBump('losses'); statMax('biggestLoss', lost);
-  } else {
-    // WIN (default)
-    let potPay = 0;
-    if (machine && machine.progressive && ctx.outcome.name === 'JACKPOT' && !skillIsMaxed(sk)) potPay = payAndResetPot();
-    const gross = computeTierGross(ctx.outcome, ctx.betPerLine, machine.id);
-    const net = gross - ctx.staked;
-    const pf = boostFraction('protect');
-    const netApplied = (net < 0 && pf > 0) ? -Math.max(1, Math.round(-net * CONFIG.PROTECT_FRACTION * pf)) : net;
-    applyNetXP(sk, netApplied);
-    if (potPay > 0) addXP(sk, potPay);
-    const lootId = slotLootDrop(sk, levelFromXP(state.skills[sk].xp));
-    const lootN = lootId ? slotLootQty(sk, lootId, ctx.staked, false) : 0;
-    if (lootId) addItem(lootId, lootN);
-    const maxedWin = skillIsMaxed(sk);
-    const winCoins = maxedWin ? 0 : Math.max(0, Math.round(Math.max(0, net + potPay) * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
-    if (winCoins > 0) addCoins(winCoins);
-    statBump('wins'); statMax('biggestWin', gross + potPay);
-    if (state.stats) state.stats.totalWinnings = (state.stats.totalWinnings || 0) + gross + potPay;
-    bumpJackpot(ctx.outcome.name);
-  }
+  // ABANDON = LOSS: whatever the frozen outcome was, a spin that never revealed
+  // pays NOTHING. Slots deduct at SETTLE, so the stake is still on the skill —
+  // charge the FULL frozen stake as a loss, with the SAME shield / 120-floor
+  // math as the live LOSS branch. (ctx.free free-spins stake 0 → lost = 0.)
+  const pf = boostFraction('protect');
+  const lostRaw = pf > 0 ? Math.max(1, Math.round(ctx.staked * CONFIG.PROTECT_FRACTION * pf)) : ctx.staked;
+  const skFloor = (levelFromXP(state.skills[sk].xp) >= CONFIG.MAX_LEVEL) ? XP_TABLE[CONFIG.MAX_LEVEL] : 0;
+  const lost = Math.max(0, Math.min(lostRaw, state.skills[sk].xp - skFloor));
+  if (lost > 0) removeXP(sk, lost);
+  statBump('losses'); statMax('biggestLoss', lost);
   if (typeof checkAchievements === 'function') checkAchievements();
   ctx.settled = true;
   save(false);
@@ -10999,6 +11228,9 @@ function renderShop() {
     const offerBtn = wb.querySelector('#well-offer-btn');
     const setCost = (c, from) => {
       c = Math.max(W.MIN_COST, Math.min(W.MAX_COST, Math.round(c) || W.MIN_COST));
+      // REMEMBER LAST OFFERING — persist the current value so the shop re-seeds the
+      // slider/box to it on the next visit (one-tap rebuy at the same price).
+      if (state && typeof scheduleSave === 'function') { state.wellLastOffer = c; scheduleSave(); }
       if (from !== 'slider') slider.value = String(wellCostToSlider(c));
       if (from !== 'input') input.value = String(c);
       valueEl.textContent = fmt(c);
@@ -11026,13 +11258,21 @@ function renderShop() {
     });
     slider.addEventListener('input', () => setCost(wellSliderToCost(parseInt(slider.value, 10)), 'slider'));
     input.addEventListener('input', () => {
-      const n = parseInt(String(input.value).replace(/[^0-9]/g, ''), 10);
+      const n = parseInt(sanitizeBetInput(input), 10); // NUMERIC-ONLY (ECON-011): strip non-digits live
       if (n) setCost(n, 'input');
     });
     wb.querySelectorAll('[data-well-preset]').forEach(ch => ch.addEventListener('click', () => {
       audio.click();
       setCost(parseInt(ch.dataset.wellPreset, 10));
     }));
+    // REMEMBER LAST OFFERING — re-seed the slider/box to the player's last value so a
+    // rebuy at the same price is one tap. If they have since fallen below that amount,
+    // fall back to the 1,000 start value (the well's default offering) and remember it.
+    {
+      const _last = (state && typeof state.wellLastOffer === 'number' && isFinite(state.wellLastOffer) && state.wellLastOffer > 0)
+        ? state.wellLastOffer : 1000;
+      setCost(((state.coins || 0) >= _last) ? _last : 1000);
+    }
     offerBtn.addEventListener('click', () => {
       const c = parseInt(input.value, 10) || W.MIN_COST;
       const res = wellOpen(c);
@@ -11215,8 +11455,10 @@ function renderHelp() {
         <div class="hb-syms"><span class="sym-chip bless-chip">✨</span><span class="hb-legend">lands ~1 in 250 · 3 choices · pick one · a gift stacks with your shop boosts</span></div>
       </div>`;
   }
-  const noteEl = $('#help-skill-note');
-  if (noteEl) noteEl.textContent = `One learnable paytable on every machine. Read each line LEFT → RIGHT from reel 1 — the WILD (🃏 joker) substitutes for any face. LOW fruits pay from 2-of-a-kind, everything else from 3. Every lit payline pays, and multiple lines SUM on one spin. TOTAL BET = LINES × PER LINE: more lines = more ways to win, more per line = bigger pays. Three 🎁 BONUS gifts anywhere on the reels open the PINWHEEL round. This is real-slot math — most spins lose, and small wins can be less than your total bet; the big ones pay for it all.`;
+  // The shared-paytable explainer used to sit under the 📜 GAME RULES header;
+  // it is removed now (help item: header sits directly above the 3 game
+  // rule drop-downs) — the full paytable + PINWHEEL rows still render inside
+  // the SLOTS drop-down below.
   // SHARED fixed paytable — one source of truth (CONFIG.PAYTABLE), shown at the
   // CURRENT denomination (bet-per-line) with heat + boosts + capes + luck applied,
   // so the numbers the player reads are the numbers the machine pays.
@@ -11338,7 +11580,7 @@ function renderHelp() {
           <div class="hb-band"><span class="hb-band-r">🎯 50/50</span><span class="hb-band-m">Call RED or BLUE before one bloom grows — correct pays ×${F.G1_PAYOUT}, a miss loses the stake</span></div>
           <div class="hb-band"><span class="hb-band-r">🎲 ODDS OR EVENS</span><span class="hb-band-m">Call the HOT/COLD side of 3 blooms — 2/3 pays ×${F.G2_BASE}, 3/3 pays ×${F.G2_PERFECT_HC}, and each EXACT colour match compounds ×${F.G2_EXACT_MULT}</span></div>
           <div class="hb-band"><span class="hb-band-r">🃏 FLOWER POKER</span><span class="hb-band-m">Your 5 flowers vs the house's 5 — COLOUR poker: the higher hand pays ×${F.G3_WIN}; if you both have the SAME hand it's a PUSH and your stake comes back. After the bloom, your hand shuffles into place so same-colour flowers sit together</span></div>
-          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Your zone caps your bet in EVERY game — Red Bridge 2.5K · Draynar 5K · Faladar 10K · Varrook 15K · Wildarnas 25K (the arena runs 8× higher). Your total max bet = zone base + MAX BET boosts (slots & garden), or zone base × 8 + MAX BET boosts (arena). LIFETIME ZONE locks and Wildarnas keep your highest cap forever (until reset); the seed pack upgrades with your zone (Common → Fine → Mithril → Gilded → Mythic).</span></div>
+          <div class="hb-band"><span class="hb-band-r">🗺 ZONES</span><span class="hb-band-m">Your zone caps your bet in EVERY game — Red Bridge 2.5K · Draynar 5K · Faladar 10K · Varrook 15K · Wildarnas 25K (the arena runs 8× higher). LIFETIME ZONE locks and Wildarnas keep your highest cap forever (until reset); the seed pack upgrades with your zone (Common → Fine → Mithril → Gilded → Mythic).</span></div>
         </div>
         <div class="hb-legend">🛒 Three shop boosts bend the garden (Shop → FLOWER GARDEN BOOSTS): 🌷 BLOOM BONUS — every win +10%→+50% · 🌑 DARK PETAL — the garden's hidden secret blooms a little more often (each level nudges it) · 🧭 TRUE CALL — 50/50 tips +1→+5 pts toward you · all level to L5, time stacks to 1h</div>
       </div>`;
@@ -11355,6 +11597,7 @@ function renderHelp() {
       <div class="hb-body">
         <p>The arena is <b>HOLY GROUND</b>: no shop buffs, no blessings, no Wishing Well wishes — their timers keep counting down, but none of it tips a fight. What you bring is <b>TRAINING</b> — your skills, your items, your pets and capes.</p>
         <div class="hb-bands">
+          <div class="hb-band"><span class="hb-band-r">🔒 LEVEL-50 GATE</span><span class="hb-band-m">A boss is LOCKED until you reach level ${D.LEVEL_REQ} in EVERY one of its skills. The lock shows which are still short — train them on the TRAIN tab to open it up. This gate is separate from your win chance.</span></div>
           <div class="hb-band"><span class="hb-band-r">👹 WARLORD</span><span class="hb-band-m">Fights with your COMBAT group — Attack, Strength, Defence, Hitpoints, Ranged, Prayer, Magic, Slayer</span></div>
           <div class="hb-band"><span class="hb-band-r">🗿 TITAN</span><span class="hb-band-m">Fights with your GATHERING group — Mining, Fishing, Woodcutting, Farming, Hunter, Agility, Thieving</span></div>
           <div class="hb-band"><span class="hb-band-r">🐲 FORGEMASTER</span><span class="hb-band-m">Fights with your PROCESSING group — Smithing, Cooking, Firemaking, Herblore, Fletching, Crafting, Construction, Runecraft</span></div>
@@ -11755,6 +11998,7 @@ function init() {
       setPaylinesVisible(true);
       renderSlots();
     };
+    slotBetInput.addEventListener('input', () => sanitizeBetInput(slotBetInput)); // NUMERIC-ONLY (ECON-011): strip non-digits live
     slotBetInput.addEventListener('change', commitSlotBet);
     slotBetInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); slotBetInput.blur(); } }); // blur → change → commit
   }
@@ -12259,6 +12503,7 @@ function init() {
       audio.click();
       renderFlowers();
     };
+    fgBetInput.addEventListener('input', () => sanitizeBetInput(fgBetInput)); // NUMERIC-ONLY (ECON-011): strip non-digits live
     fgBetInput.addEventListener('change', commitFgBet);
     fgBetInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fgBetInput.blur(); } }); // blur → change → commit
   }
@@ -12364,6 +12609,7 @@ function init() {
       audio.click();
       renderDuel();
     };
+    duelBetInput.addEventListener('input', () => sanitizeBetInput(duelBetInput)); // NUMERIC-ONLY (ECON-011): strip non-digits live
     duelBetInput.addEventListener('change', commitDuelBet);
     duelBetInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); duelBetInput.blur(); } }); // blur → change → commit
   }

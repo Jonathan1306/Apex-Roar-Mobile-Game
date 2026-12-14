@@ -1996,8 +1996,12 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .jk-ico{font-size:17px;line-height:1.05;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));}
 .jk-name{font-size:7px;font-weight:900;letter-spacing:.1em;color:var(--dim);white-space:nowrap;}
 .jk-val{font-size:9px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+/* Item 6: the box border matches the tier's OWN name color (same rule on the help tab) */
+.jk-mini{border-color:rgba(61,220,132,.55);}
 .jk-mini .jk-name{color:var(--green);}
+.jk-minor{border-color:rgba(77,163,255,.6);}
 .jk-minor .jk-name{color:var(--blue);}
+.jk-major{border-color:rgba(167,139,250,.6);}
 .jk-major .jk-name{color:var(--violet);}
 .jk-mega{border-color:rgba(255,159,67,.6);}
 .jk-mega .jk-name{color:#ff9f43;}
@@ -2007,6 +2011,8 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
   background:linear-gradient(135deg,rgba(var(--gold-rgb),.20),var(--panel2));
   animation:jkPulse 1.8s ease-in-out infinite;
 }
+.jk-dyn{border-color:rgba(var(--gold-rgb),.65);background:linear-gradient(135deg,rgba(var(--gold-rgb),.10),var(--panel2));}
+.jk-dyn .jk-name{color:var(--gold2);}
 .jk-jackpot .jk-ico{font-size:19px;}
 .jk-jackpot .jk-name{color:var(--gold2);}
 .jk-jackpot .jk-val{color:var(--gold2);font-size:10px;}
@@ -2489,9 +2495,12 @@ button.hm-toggle{width:100%;border:none;background:transparent;cursor:pointer;co
 .hs-jk-ico{font-size:18px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));}
 .hs-jk-name{font-size:7.5px;font-weight:900;letter-spacing:.08em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
 .hs-jk-val{font-size:15px;font-weight:800;color:var(--text);}
-/* tier accents — same palette as the jackpot strip, so a landed tier reads as "won" */
+/* tier accents — same palette as the jackpot strip, so a landed tier reads as "won".
+   Item 6: the card border matches the tier's OWN name color (mirrors the strip) */
+.hs-jk.jk-minor{border-color:rgba(77,163,255,.6);}
 .hs-jk.jk-minor .hs-jk-name{color:var(--blue);}
 .hs-jk.jk-minor.hit .hs-jk-val{color:var(--blue);}
+.hs-jk.jk-major{border-color:rgba(167,139,250,.6);}
 .hs-jk.jk-major .hs-jk-name{color:var(--violet);}
 .hs-jk.jk-major.hit .hs-jk-val{color:var(--violet);}
 .hs-jk.jk-mega{border-color:rgba(255,159,67,.5);}
@@ -4122,6 +4131,10 @@ body.low-detail .duel-result-flash.show .drf-word{animation:drfFade 1.6s ease-ou
 .duel-boss-row .bc-name{font-family:'Cinzel',serif;font-weight:900;font-size:10px;letter-spacing:.1em;color:var(--text);white-space:nowrap;}
 .duel-boss-row .bcard.sel .bc-name{color:var(--gold2);}
 .duel-boss-row .bc-sub{font-size:8.5px;font-weight:700;letter-spacing:.08em;color:var(--dim);}
+.duel-boss-row .bcard.locked{opacity:.58;filter:grayscale(.45);}
+.duel-boss-row .bcard.locked .bc-sub{color:var(--gold2);}
+.duel-boss-row .bcard.locked .bc-name{color:var(--dim);}
+.duel-boss-info .duel-lock{display:block;margin-top:7px;padding:6px 9px;border-radius:9px;background:rgba(212,61,76,.10);border:1px solid rgba(212,61,76,.40);color:#ff9aa3;font-size:9.5px;font-weight:700;line-height:1.5;letter-spacing:.02em;}
 
 /* BOSS INFO — who you're facing + the skill group it draws power from */
 .duel-boss-info{
