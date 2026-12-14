@@ -2048,6 +2048,7 @@ function freshState() {
             duelFights: 0, duelWins: 0, duelBest: 0, duelGambled: 0 }, // DUEL ARENA lifetime (survive reset)
     achievements: {},               // unlocked achievement id -> unlock timestamp
     ui: { gridCollapsed: null, haptics: true, shopCollapsed: {}, tutGames: false, tutTrain: false, tutSlots: false, tutFlower: false, tutDuel: false, lowDetail: false },  // gridCollapsed null = decide at boot; haptics on by default; shopCollapsed: shop group id -> explicit collapsed (absent now defaults to collapsed); tutGames/tutTrain/tutSlots/tutFlower/tutDuel = first-run tutorials seen; lowDetail off by default (FX on) — an opt-in perf escape hatch
+    inflight: { slots: null, flowers: null, duel: null, well: null }, // the in-flight round (settle-on-leave cheat window) — see resolveInflightOnLoad()
     legend: false,            // DIVINE MARK: earned by resetting from an all-120 state; PERMANENT, drives the divine (non-gold) machine skin
     legendPromptShown: false, // the all-120 "become a god" prompt has fired (once per crossing; reset to false after a wipe so a future all-120 re-triggers it)
     godTier: 0,               // GOD TIER (replayability): total ASCENSIONS performed. God Tier X = X all-120 resets; a normal reset keeps the current tier. Survives every wipe (it IS the counter).
@@ -2289,6 +2290,17 @@ function load() {
       f.stats.duelBest = wn(s.stats.duelBest);
       f.stats.duelGambled = wn(s.stats.duelGambled);
     }
+    // IN-FLIGHT ROUND (settle-on-leave cheat window) — restore the persisted context so
+    // resolveInflightOnLoad() can settle the committed round (or re-open the Well's owed
+    // offering) BEFORE the first paint. The value is plain JSON (rolled data only — no
+    // closures), so a direct copy is safe. Old saves lack the key → the fresh skeleton's
+    // nulls hold (a no-op for every existing player; nothing is minted or lost).
+    if (s.inflight && typeof s.inflight === 'object' && f.inflight) {
+      for (const k of ['slots', 'flowers', 'duel', 'well']) {
+        const v = s.inflight[k];
+        if (v && typeof v === 'object' && !Array.isArray(v)) f.inflight[k] = v;
+      }
+    }
     // WILDARNAS CATCH-UP — a save can already sit at/above the frontier threshold
     // (totals were always allowed to climb to 2760 even before the zone existed),
     // so the live onLevelUps hook may never fire for an existing save. Open the
@@ -2313,6 +2325,96 @@ function save(flash = true) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
   if (flash) flashSaved();
 }
+/* COMMIT-SAVE (settle-on-leave contract) — the same write as save(), but it
+   REPORTS the result: true when the state actually reached localStorage. The
+   four bet-start sites (slots spin / flower plant / duel fight / well open)
+   call this right after freezing their in-flight context: if the write fails,
+   the wager is NOT taken — the caller rolls back its deductions and aborts the
+   round. save() keeps swallowing errors for the fire-and-forget autosave
+   paths, where a failure is tolerable. (In the test sandbox setItem is a
+   no-op success, so the abort path is browser-only.) */
+function commitSave() {
+  if (!state) return false;
+  state.lastSeen = Date.now(); // same offline-earnings anchor as save()
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); return true; } catch { return false; }
+}
+/* ================= IN-FLIGHT CHEAT WINDOW — the settle-on-leave contract ==============
+   A round is COMMITTED the instant its bet is taken: the outcome is ROLLED (fixed) and the
+   stake is DEDUCTED (at risk) before ANY reveal. Leaving — a tab switch, an app close, or a
+   hard refresh — therefore RESOLVES the round rather than re-opening it: the player can never
+   "see the result, then leave to keep a win / dodge a loss / grab a free re-spin."
+
+   Two halves, both idempotent (a token/`settled` flag means a double-leave or double-load can
+   never double-pay or double-refund):
+   1) LEAVE (same page)  -> the live round is SETTLED headlessly (no animation, no audio) and its
+      stake is resolved exactly once. `cancelAndSettle*()` are the leave hooks.
+   2) REFRESH (new page) -> the rolled context was persisted to `state.inflight.*` the instant the
+      bet was taken, so on load `resolveInflightOnLoad()` settles the SAME fixed outcome (or, for
+      the Wishing Well, re-opens the still-owed offering). Nothing is minted and nothing is lost.
+
+   This replaces the old "slots keep spinning in the background after you leave" behaviour and the
+   "refresh mid-spin drops the spin unstaked (a free re-spin)" hole, while preserving the standing
+   rule that a round the player abandons mid-animation still resolves exactly once. */
+function _inflClear(key) {
+  if (!state || !state.inflight) return;
+  state.inflight[key] = null;
+}
+function _inflSet(key, ctx) {
+  if (!state) return;
+  if (!state.inflight) state.inflight = { slots: null, flowers: null, duel: null, well: null };
+  state.inflight[key] = ctx;
+}
+/* REFRESH HALF — settle any committed round that survived a page reload. Called from
+   init() right after load() (BEFORE the first paint). It is a NO-OP for every existing
+   player save (no state.inflight) and idempotent (the `settled` flag + _inflClear mean a
+   double-load can never double-pay).
+
+   The three bet-games SETTLE their committed outcome here (headless — no animation, no
+   audio, no DOM). The Wishing Well is different: its "settle" is a player decision
+   (TAKE IT / WALK AWAY), so it needs the DOM — it is re-opened AFTER renderAll() by
+   reopenWellOfferIfNeeded(). We deliberately leave state.inflight.well intact here.
+
+   Each settle fn is guarded by `typeof === 'function'`: the slots settlement lives in the
+   slot section (absent from the test core-slice), so this dispatcher is safe to execute
+   in both the core sandbox and the full runtime. */
+function resolveInflightOnLoad() {
+  if (!state || !state.inflight) return;
+  const infl = state.inflight;
+  const doSettle = (key) => {
+    const ctx = infl[key];
+    if (!ctx) return;
+    if (!ctx.settled) {
+      const fn = (key === 'slots') ? settleSlotsInflight
+               : (key === 'flowers') ? settleFlowerInflight
+               : (key === 'duel') ? settleDuelInflight
+               : null; // 'well' is handled post-renderAll by reopenWellOfferIfNeeded()
+      if (typeof fn === 'function') {
+        try { fn(ctx); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('inflight settle error:', key, e); }
+      }
+    }
+    _inflClear(key);
+    if (typeof save === 'function') save(false);
+  };
+  doSettle('slots');
+  doSettle('flowers');
+  doSettle('duel');
+  // 'well' left for reopenWellOfferIfNeeded() (needs the DOM to present the offer).
+}
+/* RE-OPEN the Wishing Well's still-owed offering after the first paint. The player's
+   coins were already sunk in wellOpen() (the DESIGN: the well is a coin-sink + FAVOR
+   builder) and the reward was rolled but NOT banked. Re-opening lets the player resolve
+   it exactly as if they had never refreshed: TAKE IT (bank the SAME rolled reward) or
+   WALK AWAY (decline). This closes the SAVE-013 coin-loss window with zero coin loss
+   and zero double-bank (wellApply re-checks the shelf cap). */
+function reopenWellOfferIfNeeded() {
+  if (!state || !state.inflight || !state.inflight.well) return false;
+  const ctx = state.inflight.well;
+  _inflClear('well');
+  if (!ctx.reward) return false;
+  const ok = reopenWellOffer(ctx);
+  if (typeof save === 'function') save(false);
+  return ok;
+}
 function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => save(false), 400);
@@ -2321,10 +2423,24 @@ setInterval(() => save(false), CONFIG.AUTO_SAVE_MS);
 window.addEventListener('beforeunload', () => save(false));
 // #45-ext — APP CLOSE / HARD NAVIGATE: `pagehide` is the reliable "we're dying"
 // event on mobile (beforeunload is not guaranteed). Kill anything still live —
-// an in-flight flower round or duel fight gets its FULL stake refunded (the
-// stake must never die with the page) — then flush a synchronous save so the
-// refund (and the lastSeen offline-earnings anchor) is on disk.
+// a committed in-flight flower round / duel fight / slots spin is SETTLED
+// headlessly exactly once per the settle-on-leave contract (the frozen outcome
+// is paid or lost — no dodged loss, no free re-roll, no double-bank) — then
+// flush a synchronous save so the settlement (and the lastSeen
+// offline-earnings anchor) is on disk.
 window.addEventListener('pagehide', () => { if (typeof stopLiveGamesOnHide === 'function') stopLiveGamesOnHide(); save(false); });
+/* #45-ext / cheat-window — VISIBLE-TAB SWITCH (desktop): the SAME settle-on-leave contract as the
+   pagehide handler. `pagehide` is the reliable "we're dying" event on MOBILE (app close / refresh);
+   `visibilitychange` is the reliable one on DESKTOP (the player switches browser tabs while the page
+   stays alive). Both funnel through stopLiveGamesOnHide() — so an in-flight round settles headlessly
+   the instant the player looks away, and a hard refresh resolves the persisted context on load.
+   Guarded: stopLiveGamesOnHide() is a no-op when nothing is live, so re-arming on every refocus is
+   harmless. */
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (typeof stopLiveGamesOnHide === 'function') stopLiveGamesOnHide(); save(false); }
+  });
+}
 
 function invCount(id) { return state.inv[id] || 0; }
 function addItem(id, n = 1) {
@@ -4652,16 +4768,18 @@ function setTab(id) {
   // offline grant — SPIN WHILE AWAY — which is a separate, presence-gated feature).
   if (id !== 'slots') { if (slots.auto) setAutoSpin(false); cancelDemo(); }
   if (id !== 'games' && typeof flowers !== 'undefined' && flowers.auto) setFlowerAuto(false);
-  // IN-FLIGHT ROUND ON LEAVE (template rule: "a round in progress when the user
-  // leaves refunds the bet"): the garden deducts its stake at PLANT and settles
-  // at bloom — if the player leaves in between (nav button, the bar game-name
-  // tap, replay routing — all funnel through setTab), the round never resolves,
-  // so the stake goes back in full. Arriving on the GAMES tab with the garden
-  // open IS a leave (closeFlowerGarden below shows the launcher), so the refund
-  // covers that path too. The slots need no refund: they deduct at SETTLE, so
-  // an in-flight spin still pays out or loses normally after the player leaves.
-  if (typeof refundFlowerInflight === 'function') refundFlowerInflight();
-  if (typeof refundDuelInflight === 'function') refundDuelInflight(); // ARENA: a fight in flight refunds the stake (template rule)
+  // IN-FLIGHT ROUND ON LEAVE (settle-on-leave contract): a round COMMITTED at
+  // bet-time (state.inflight.*) but not yet revealed is SETTLED headlessly the
+  // instant the player leaves — any way of leaving (nav, bar game-name tap, replay
+  // routing — they all funnel through setTab). The already-rolled outcome is paid
+  // out or lost EXACTLY ONCE (idempotent via ctx.settled): no dodged loss, no free
+  // re-roll, no double-bank. Arriving on the GAMES tab with the garden open IS a
+  // leave (closeFlowerGarden below shows the launcher), so it is covered here too.
+  // Slots settle the same way (settleSlotsInflight is S-slice; guarded). The refund
+  // helpers stay defined (tests + the save-fail abort path still use their logic).
+  if (typeof settleFlowerInflight === 'function') settleFlowerInflight(state.inflight && state.inflight.flowers);
+  if (typeof settleDuelInflight === 'function') settleDuelInflight(state.inflight && state.inflight.duel);
+  if (typeof settleSlotsInflight === 'function') settleSlotsInflight(state.inflight && state.inflight.slots);
   if (id !== 'duel' && typeof duelSetArm === 'function') duelSetArm(false); // ARENA: a pending "TAP TO FIGHT" confirm dies with the tab
   if (id === 'zones') renderZones();
   if (id === 'inv') renderInv();
@@ -6373,12 +6491,16 @@ function wellActiveCount() {
    both. wellOpen() calls PREVIEW only and defers the APPLY to the player's
    "TAKE IT" — so a wish can be WALKED AWAY from (the shelf stays free) while
    the offering still counts toward the GODS' FAVOR. */
-function wellPreview(reward, cost) {
+/* ROLL a wish preview — the single source of truth for what each wish rolls
+   (out = the reveal card, plain JSON) and what it will BANK on "TAKE IT"
+   (mutations = plain-JSON steps, executed later by wellApplyMutations).
+   Splitting the roll from the apply is what lets a mid-offer refresh persist
+   the offer and re-apply the EXACT rolled values later (never re-rolled). */
+function wellRollPreview(reward, cost) {
   const W = CONFIG.WISHING_WELL;
   const now = Date.now();
-  const w = state.well;
   const out = { reward, tier: null, coinsDelta: 0, pending: null };
-  const A = []; // ordered state-mutation steps (run by wellApply on "TAKE IT")
+  const M = []; // plain-JSON state-mutation steps (run by wellApplyMutations on "TAKE IT")
   switch (reward.id) {
     case 'w_nothing':
       break; // the reveal card carries the "no luck" message
@@ -6394,13 +6516,13 @@ function wellPreview(reward, cost) {
       }
       else frac = W.POUCH_FRAC[0] + Math.random() * (W.POUCH_FRAC[1] - W.POUCH_FRAC[0]);
       const n = Math.max(1, Math.round((cost || 0) * frac));
-      A.push(() => { state.coins = Math.max(0, (state.coins || 0) + n); }); // DIRECT: refunds are not coinsEarned
+      M.push({ type: 'addCoinsRaw', n }); // DIRECT: refunds are not coinsEarned
       out.coinsDelta = n;
       break;
     }
     case 'w_scratch': {
       const win = Math.random() < coinFlipChance(); // EDGE OF THE COIN applies
-      if (win) { A.push(() => { state.coins = Math.max(0, (state.coins || 0) + (cost || 0)); }); out.coinsDelta = cost || 0; }
+      if (win) { M.push({ type: 'addCoinsRaw', n: cost || 0 }); out.coinsDelta = cost || 0; }
       out.scratchWin = win;
       break;
     }
@@ -6413,7 +6535,7 @@ function wellPreview(reward, cost) {
         const id = slotLootDrop(sk, lvl);
         if (id) ids.push(id);
       }
-      if (ids.length) A.push(() => { for (const id of ids) addItem(id, 1); });
+      if (ids.length) M.push({ type: 'addItemIds', ids });
       out.scrap = ids;
       break;
     }
@@ -6422,72 +6544,67 @@ function wellPreview(reward, cost) {
       const pool = cand.length ? cand : SKILLS;
       const sk = pool[Math.floor(Math.random() * pool.length)];
       const xp = Math.round(W.NIBBLE_XP[0] + Math.random() * (W.NIBBLE_XP[1] - W.NIBBLE_XP[0]));
-      A.push(() => addXP(sk, xp));
+      M.push({ type: 'addXP', sk, xp });
       out.nibble = { sk, xp };
       break;
     }
     case 'w_autoclick':
-      A.push(() => { w.streakMaxUntil = now + W.STREAK_MAX_MS; });
+      M.push({ type: 'setWell', key: 'streakMaxUntil', value: now + W.STREAK_MAX_MS });
       break;
     case 'w_oil':
-      A.push(() => { w.streakOilUntil = now + W.STREAK_OIL_MS; });
+      M.push({ type: 'setWell', key: 'streakOilUntil', value: now + W.STREAK_OIL_MS });
       break;
     case 'w_lucky':
-      A.push(() => { w.lucky = W.LUCKY_SPINS; w.luckyUntil = now + W.LUCKY_WINDOW_MS; });
+      M.push({ type: 'setWell', key: 'lucky', value: W.LUCKY_SPINS }, { type: 'setWell', key: 'luckyUntil', value: now + W.LUCKY_WINDOW_MS });
       break;
     case 'w_golden':
-      A.push(() => { w.golden = W.GOLDEN_SPINS; w.goldenUntil = now + W.GOLDEN_WINDOW_MS; });
+      M.push({ type: 'setWell', key: 'golden', value: W.GOLDEN_SPINS }, { type: 'setWell', key: 'goldenUntil', value: now + W.GOLDEN_WINDOW_MS });
       break;
     case 'w_magnet':
-      A.push(() => { w.magnet = W.MAGNET_WINS; w.magnetUntil = now + W.MAGNET_WINDOW_MS; });
+      M.push({ type: 'setWell', key: 'magnet', value: W.MAGNET_WINS }, { type: 'setWell', key: 'magnetUntil', value: now + W.MAGNET_WINDOW_MS });
       break;
     case 'w_fortune':
-      A.push(() => { w.fortuneUntil = now + W.FORTUNE_DUR_MS; });
+      M.push({ type: 'setWell', key: 'fortuneUntil', value: now + W.FORTUNE_DUR_MS });
       break;
     case 'w_fever':
-      A.push(() => { w.fever += W.FEVER_SPINS; });
+      M.push({ type: 'addWell', key: 'fever', delta: W.FEVER_SPINS });
       break;
     case 'w_summon':
-      A.push(() => { w.summon += 1; });
+      M.push({ type: 'addWell', key: 'summon', delta: 1 });
       break;
     case 'w_bless3':
-      A.push(() => { w.blessQueue += 3; });
+      M.push({ type: 'addWell', key: 'blessQueue', delta: 3 });
       break;
     case 'w_storm':
-      A.push(() => { w.blessQueue += 5; w.blessQueueElite += 5; });
+      M.push({ type: 'addWell', key: 'blessQueue', delta: 5 }, { type: 'addWell', key: 'blessQueueElite', delta: 5 });
       break;
     case 'w_whisper':
-      A.push(() => { w.blessQueue += 1; });
+      M.push({ type: 'addWell', key: 'blessQueue', delta: 1 });
       break;
     case 'w_maxtime': {
       const b = CONFIG.BOOSTS[Math.floor(Math.random() * CONFIG.BOOSTS.length)];
       if (b) {
         const capMs = b.stackCap || b.dur;
-        A.push(() => {
-          state.boostLevel = state.boostLevel || {};
-          state.boostLevel[b.id] = boostMaxLevel(b.id);
-          state.boosts = state.boosts || {};
-          state.boosts[b.id] = now + capMs; // MAX LEVEL + MAX TIME (cap respected), countdown resumes as usual
-        });
+        M.push({ type: 'setBoostMax', id: b.id, until: now + capMs }); // MAX LEVEL + MAX TIME (cap respected), countdown resumes as usual
         out.maxtime = b.id;
       }
       break;
     }
     case 'w_lamp200k':
     case 'w_lamp1m':
-      A.push(() => { w.pendingLamp = reward.xp || 0; }); // the UI picker finalises it (addXP accepts 120-locked skills)
+      M.push({ type: 'setWell', key: 'pendingLamp', value: reward.xp || 0 }); // the UI picker finalises it (addXP accepts 120-locked skills)
       out.pending = 'skill';
       break;
     case 'w_godskill':
-      A.push(() => { w.pendingGodSkill = 1; }); // the UI picker finalises it (LEVEL 120 to the chosen skill)
+      M.push({ type: 'setWell', key: 'pendingGodSkill', value: 1 }); // the UI picker finalises it (LEVEL 120 to the chosen skill)
       out.pending = 'godskill';
       break;
     case 'w_ticket':
-      A.push(() => { w.pendingTicket = cost || 0; }); // the UI ticket picker (or the refund flow) finalises it
+      M.push({ type: 'setWell', key: 'pendingTicket', value: cost || 0 }); // the UI ticket picker (or the refund flow) finalises it
       out.pending = 'ticket';
       break;
     case 'w_autofast':
-      A.push(() => { state.autofast = true; }); // gifted silently — no toast, no coin charge, no ALREADY-OWNED path
+      M.push({ type: 'setAutofast' }); // gifted silently — no toast, no coin charge, no ALREADY-OWNED path
       break;
     case 'w_pet':
     case 'w_petshower': {
@@ -6500,29 +6617,22 @@ function wellPreview(reward, cost) {
         const sk = missing.splice(idx, 1)[0];
         got.push(sk);
       }
-      if (got.length) A.push(() => {
-        state.pets = state.pets || {};
-        for (const sk of got) { state.pets[sk] = true; if (typeof celebratePet === 'function') celebratePet(sk); }
-      });
+      if (got.length) M.push({ type: 'givePets', sks: got });
       out.pets = got;
       if (!got.length) out.allOwned = true; // every pet already yours → the "followed" message
       break;
     }
     case 'w_edge':
-      A.push(() => { state.coinEdge = Math.min(W.COIN_EDGE_CAP, (state.coinEdge || 0) + 1); });
+      M.push({ type: 'bumpCoinEdge' });
       break;
     case 'w_afk50':
-      A.push(() => { state.afkSpins = Math.min(100000, (state.afkSpins || 0) + W.AFK_VOUCHER_SPINS); });
+      M.push({ type: 'addAfK', delta: W.AFK_VOUCHER_SPINS });
       break;
     case 'w_night': {
       const b = CONFIG.BOOSTS.find(x => x.id === 'afk');
       if (b) {
         const capMs = b.stackCap || b.dur;
-        A.push(() => {
-          const base = Math.max(now, (state.boosts && state.boosts['afk']) || 0);
-          state.boosts = state.boosts || {};
-          state.boosts['afk'] = Math.min(base + b.dur, now + capMs); // +1h toward the 8h cap (Night Shift rules)
-        });
+        M.push({ type: 'extendAfK', durMs: b.dur, now: now, capUntil: now + capMs }); // +1h toward the 8h cap (Night Shift rules)
       }
       break;
     }
@@ -6533,50 +6643,104 @@ function wellPreview(reward, cost) {
         state.coins = Math.max(0, (state.coins || 0) + (cost || 0)); // refund the offering (wellOpen took it; the test path never did)
         out.raiserCap = true; // the reveal spells out the refund
       } else {
-        A.push(() => { state.maxBetBonus = Math.min(CONFIG.MAXBET_BONUS_MAX || 5000, (state.maxBetBonus || 0) + CONFIG.MAXBET_BONUS_STEP); });
+        M.push({ type: 'bumpMaxBet' });
       }
       break;
     case 'w_crown':
-      A.push(() => { w.crown += 1; }); // +2% winnings, until reset (stacks alongside capes)
+      M.push({ type: 'addWell', key: 'crown', delta: 1 }); // +2% winnings, until reset (stacks alongside capes)
       break;
     case 'w_constellation':
-      A.push(() => { w.constellation += 1; }); // +2% pet bonus, until reset (stacks)
+      M.push({ type: 'addWell', key: 'constellation', delta: 1 }); // +2% pet bonus, until reset (stacks)
       break;
     // --- GARDEN BRIDGE (wishes that touch the Flower Garden) ---
     case 'w_tilt':
-      A.push(() => { w.tilt += W.TILT_ROUNDS; }); // next 3 50/50 wins pay ×1.75 (spent on wins — a loss keeps the charge)
+      M.push({ type: 'addWell', key: 'tilt', delta: W.TILT_ROUNDS }); // next 3 50/50 wins pay ×1.75 (spent on wins — a loss keeps the charge)
       break;
     case 'w_gardenrain': {
       // the % of the stake is rolled ONCE at grant time; the reveal names the exact
       // value landed — the player never sees the 30–60 range (user-approved rule)
       const pct = Math.round(W.GARDEN_RAIN_PCT[0] + Math.random() * (W.GARDEN_RAIN_PCT[1] - W.GARDEN_RAIN_PCT[0]));
-      A.push(() => { w.gardenRain += W.GARDEN_RAIN_WINS; w.gardenRainPct = pct; });
+      M.push({ type: 'addWell', key: 'gardenRain', delta: W.GARDEN_RAIN_WINS }, { type: 'setWell', key: 'gardenRainPct', value: pct });
       out.gardenRainPct = pct; // carried to the crate reveal
       break;
     }
     case 'w_gilded':
-      A.push(() => { w.gildedPlants += W.GILDED_PLANTINGS; }); // next 5 plantings wear the GILDED pack (visual/name only)
+      M.push({ type: 'addWell', key: 'gildedPlants', delta: W.GILDED_PLANTINGS }); // next 5 plantings wear the GILDED pack (visual/name only)
       break;
     case 'w_godsplant':
-      A.push(() => { w.godsPlant += 1; }); // one-shot: a free planting at the zone MAX BET
+      M.push({ type: 'addWell', key: 'godsPlant', delta: 1 }); // one-shot: a free planting at the zone MAX BET
       break;
     case 'w_gardenauto':
-      A.push(() => { w.gardenAutoUntil = Math.max(w.gardenAutoUntil || 0, now + W.GARDEN_AUTO_MS); }); // GARDEN FAST for an hour
+      M.push({ type: 'maxWell', key: 'gardenAutoUntil', value: now + W.GARDEN_AUTO_MS }); // GARDEN FAST for an hour
       break;
     case 'w_handfate':
-      A.push(() => { w.handFate += 1; }); // one-shot: the next poker hand steps up one better hand
+      M.push({ type: 'addWell', key: 'handFate', delta: 1 }); // one-shot: the next poker hand steps up one better hand
       break;
     case 'w_darksurge':
-      A.push(() => { w.darkSurge += W.DARK_SURGE_PLANTINGS; }); // next 10 plantings at the rarest hidden-bloom setting (math stays hidden)
+      M.push({ type: 'addWell', key: 'darkSurge', delta: W.DARK_SURGE_PLANTINGS }); // next 10 plantings at the rarest hidden-bloom setting (math stays hidden)
       break;
     case 'w_gardenpass':
-      A.push(() => { w.gardenPassUntil = Math.max(w.gardenPassUntil || 0, now + W.GARDEN_PASS_MS); }); // cap +1 zone tier for an hour
+      M.push({ type: 'maxWell', key: 'gardenPassUntil', value: now + W.GARDEN_PASS_MS }); // cap +1 zone tier for an hour
       break;
     case 'w_darkfavor':
-      A.push(() => { w.darkFavor += 1; }); // one-shot: the next planting blooms the black flower (5×)
+      M.push({ type: 'addWell', key: 'darkFavor', delta: 1 }); // one-shot: the next planting blooms the black flower (5×)
       break;
   }
-  return { reward, cost, out, apply: () => { for (const f of A) f(); } };
+  return { out, mutations: M };
+}
+/* RUN the plain-JSON mutation steps produced by wellRollPreview (called by
+   wellApply on "TAKE IT" and by the reopen path after a mid-offer refresh).
+   The values inside each step were already rolled at grant time — nothing
+   here may roll again. */
+function wellApplyMutations(mutations) {
+  const W = CONFIG.WISHING_WELL;
+  for (const m of (mutations || [])) {
+    switch (m && m.type) {
+      case 'addCoinsRaw':
+        state.coins = Math.max(0, (state.coins || 0) + (m.n || 0)); break; // DIRECT: not coinsEarned
+      case 'addItemIds':
+        for (const id of (m.ids || [])) addItem(id, 1); break;
+      case 'addXP':
+        if (m.sk) addXP(m.sk, m.xp || 0); break;
+      case 'setWell':
+        state.well = state.well || {}; state.well[m.key] = m.value; break;
+      case 'addWell':
+        state.well = state.well || {}; state.well[m.key] = (state.well[m.key] || 0) + (m.delta || 0); break;
+      case 'maxWell':
+        state.well = state.well || {}; state.well[m.key] = Math.max(state.well[m.key] || 0, m.value || 0); break;
+      case 'setBoostMax':
+        state.boostLevel = state.boostLevel || {};
+        state.boostLevel[m.id] = boostMaxLevel(m.id);
+        state.boosts = state.boosts || {};
+        state.boosts[m.id] = m.until; break; // MAX LEVEL + MAX TIME, countdown resumes as usual
+      case 'setAutofast':
+        state.autofast = true; break;
+      case 'givePets': {
+        state.pets = state.pets || {};
+        for (const sk of (m.sks || [])) { state.pets[sk] = true; if (typeof celebratePet === 'function') celebratePet(sk); }
+        break;
+      }
+      case 'bumpCoinEdge':
+        state.coinEdge = Math.min(W.COIN_EDGE_CAP, (state.coinEdge || 0) + 1); break;
+      case 'addAfK':
+        state.afkSpins = Math.min(100000, (state.afkSpins || 0) + (m.delta || 0)); break;
+      case 'extendAfK': {
+        const base = Math.max(m.now || 0, (state.boosts && state.boosts['afk']) || 0);
+        state.boosts = state.boosts || {};
+        state.boosts['afk'] = Math.min(base + (m.durMs || 0), m.capUntil || 0); break; // +1h toward the 8h cap (Night Shift rules)
+      }
+      case 'bumpMaxBet':
+        state.maxBetBonus = Math.min(CONFIG.MAXBET_BONUS_MAX || 5000, (state.maxBetBonus || 0) + CONFIG.MAXBET_BONUS_STEP); break;
+    }
+  }
+}
+/* wellPreview() — unchanged contract for the existing callers (wellApply /
+   wellGrant / wellOpen / wellCashInFavor / tests): { reward, cost, out, apply }.
+   The mutations are plain JSON, so a persisted mid-offer offer can be
+   re-applied later with the EXACT rolled values (reopenWellOffer). */
+function wellPreview(reward, cost) {
+  const r = wellRollPreview(reward, cost);
+  return { reward, cost, out: r.out, mutations: r.mutations, apply: () => { wellApplyMutations(r.mutations); } };
 }
 /* APPLY a previewed wish — runs the state mutations (called on "TAKE IT" and by
    the wellGrant wrapper). The shelf-cap gate lives here (defense in depth): an
@@ -6625,6 +6789,7 @@ function wellOpen(cost) {
   s.wellOpened = (s.wellOpened || 0) + 1;
   s.wellSunk = (s.wellSunk || 0) + cCap;
   const w = state.well;
+  const favorBefore = (w.favor || 0); // SETTLE-ON-LEAVE: pre-offer counter, restored on a save-fail abort
   // GODS' FAVOR — a counter toward 104,273,167. A FULL counter is answered by
   // the GODS THEMSELVES: the gods grant a LEVEL 120 in the skill of the player's
   // choice (the "one step closer to becoming a god" reward — worn at the top
@@ -6653,6 +6818,11 @@ function wellOpen(cost) {
   // "WALK AWAY" declines the wish (the shelf stays free). The offering was
   // taken in wellOpen() — which refuses to open at a full shelf ('shelf').
   const p = wellPreview(reward, cCap);
+  // SETTLE-ON-LEAVE (SAVE-013): a PLAIN-JSON snapshot of the already-rolled reveal.
+  // Captured BEFORE result.__preview is attached (that introduces the circular ref,
+  // which JSON.stringify would throw on). Self-contained: `out` already carries the
+  // reward, so a refresh can re-open this exact offer without re-rolling anything.
+  const outSnapshot = (function(){ try { return JSON.parse(JSON.stringify(p.out)); } catch (e) { return { reward }; } })();
   const result = p.out;
   result.__preview = p; // the pending apply — wellApply() runs it on "TAKE IT"
   result.tier = tier;
@@ -6667,7 +6837,18 @@ function wellOpen(cost) {
   if (tier === 'L') s.wellLegendary = (s.wellLegendary || 0) + 1;
   if (tier === 'E') s.wellEpic = (s.wellEpic || 0) + 1;
   if (typeof checkAchievements === 'function') checkAchievements(); // a wish can cross a well milestone
-  save();
+  // COMMIT THE OFFERING (settle-on-leave / SAVE-013): freeze the rolled offer into
+  // state.inflight.well and persist. A hard refresh mid-offer re-opens THIS EXACT
+  // offer after the first paint (TAKE IT banks the same rolled reward; WALK AWAY
+  // declines) — zero coin loss, zero double-bank. Save fails → the sunk offering is
+  // restored, the favor counter is undone, nothing is granted, the offer aborts.
+  _inflSet('well', { reward, cost: cCap, tier, bandId: band ? band.id : null, outSnapshot, mutations: p.mutations, ts: Date.now(), settled: false });
+  if (!commitSave()) {
+    state.coins = Math.max(0, (state.coins || 0) + cCap); // return the sunk offering
+    if (w) w.favor = favorBefore; // undo the favor feed / reset
+    _inflClear('well');
+    return { error: 'commit' };
+  }
   return result;
 }
 /* CASH IN — the GODS' FAVOR counter is FULL: claim the gods' answer right now
@@ -6682,6 +6863,7 @@ function wellCashInFavor() {
   if (!state) return { error: 'nostate' };
   const w = state.well;
   if ((w.favor || 0) < W.FAVOR_TARGET) return { error: 'notfull' };
+  const favorBefore = (w.favor || 0); // SETTLE-ON-LEAVE: was full — restored on a save-fail abort
   w.favor = 0; // the gods' answer is owed — the counter retires on the claim
   const s = state.stats || (state.stats = {});
   const tier = 'L'; // the gods' answer wears the top tier (reveal color + lifetime stats)
@@ -6689,6 +6871,9 @@ function wellCashInFavor() {
                    desc: 'you are now one step closer to becoming a god — choose a skill to become level ' + CONFIG.MAX_LEVEL };
   // PREVIEW only — banked on the player's "TAKE IT" (same ungated win as wellOpen).
   const p = wellPreview(reward, 0);
+  // SETTLE-ON-LEAVE (SAVE-013): plain-JSON snapshot of the already-rolled reveal
+  // (captured before result.__preview introduces the circular ref). Self-contained.
+  const outSnapshot = (function(){ try { return JSON.parse(JSON.stringify(p.out)); } catch (e) { return { reward }; } })();
   const result = p.out;
   result.__preview = p; // the pending apply — wellApply() runs it on "TAKE IT"
   result.tier = tier;
@@ -6702,8 +6887,41 @@ function wellCashInFavor() {
   s.wellBest = Math.max(s.wellBest || 0, value);
   if (tier === 'L') s.wellLegendary = (s.wellLegendary || 0) + 1;
   if (typeof checkAchievements === 'function') checkAchievements(); // the grant can cross a well milestone
-  save();
+  // COMMIT THE CASH-IN (settle-on-leave / SAVE-013): freeze the rolled gods-grant into
+  // state.inflight.well and persist. A hard refresh mid-claim re-opens THIS EXACT
+  // grant after the first paint. Save fails → the favor counter is restored to full,
+  // nothing is granted, the claim aborts.
+  _inflSet('well', { reward, cost: 0, tier, bandId: null, outSnapshot, mutations: p.mutations, ts: Date.now(), settled: false });
+  if (!commitSave()) {
+    if (w) w.favor = favorBefore;
+    _inflClear('well');
+    return { error: 'commit' };
+  }
   return result;
+}
+/* RE-OPEN a Wishing Well offering that survived a hard refresh mid-offer.
+   SAVE-013: the coins were already sunk in wellOpen()/wellCashInFavor() and the
+   reward was rolled (plain-JSON on ctx) but NOT banked. This rebuilds the crate
+   reveal from the PERSISTED values and presents it — TAKE IT banks the SAME
+   rolled reward (wellApply re-checks the shelf cap), WALK AWAY declines it.
+   NOTHING is re-rolled: ctx.mutations are the already-rolled plain-JSON steps and
+   ctx.outSnapshot is the already-rolled reveal. Returns true if the offer was
+   presented (so reopenWellOfferIfNeeded can persist the cleared inflight). */
+function reopenWellOffer(ctx) {
+  if (!state || !ctx || !ctx.reward) return false;
+  const preview = { reward: ctx.reward, cost: ctx.cost || 0, out: ctx.outSnapshot, apply: () => wellApplyMutations(ctx.mutations) };
+  const res = Object.assign({}, ctx.outSnapshot || {});
+  res.reward = ctx.reward;
+  res.cost = ctx.cost || 0;
+  res.tier = ctx.tier;
+  res.band = (ctx.cost > 0 && typeof wellBand === 'function') ? wellBand(ctx.cost) : null;
+  res.activeWish = (typeof wellWishIsActive === 'function') ? wellWishIsActive(ctx.reward.id) : false;
+  res.shelfCap = (CONFIG.WISHING_WELL && CONFIG.WISHING_WELL.ACTIVE_WISH_CAP) || 10;
+  res.shelfCount = (typeof wellActiveCount === 'function') ? wellActiveCount() : 0;
+  res.capBlocked = res.activeWish && res.shelfCount >= res.shelfCap;
+  res.__preview = preview; // wellApply() runs it on "TAKE IT"
+  if (typeof openWellCrate === 'function') openWellCrate(res);
+  return true;
 }
 /* TICKET PICKER pool — unowned upgrades (incl. the repeatable MAX BET) + unowned
    blessing unlocks. Temporary boosts are NEVER in the pool. `lifetime` counts as
@@ -7585,6 +7803,69 @@ function refundFlowerInflight() {
   if (typeof renderFlowers === 'function') renderFlowers();
   return back > 0;
 }
+/* SETTLE-ON-LEAVE (flowers) — the leave/refresh half of the settle-on-leave
+   contract. A round that was COMMITTED at plant (state.inflight.flowers) but
+   never revealed — the player left the tab, closed the app, or hard-refreshed
+   between plant and bloom — is settled here EXACTLY ONCE, headless: no
+   animation, no audio, no DOM, no auto-rearm. The multiplier is re-derived from
+   the SAME frozen rolls on ctx (computeFlowerOutcome; for g3 this also consumes
+   the one-shot HAND OF FATE exactly once). It mirrors finishFlower's settlement
+   math and skips only the presentation. Idempotent via ctx.settled, so a
+   double-leave, a double-load, or a late animation timeout can never double-pay.
+   Kept defined even after the leave hooks were rewired from refund to settle. */
+function settleFlowerInflight(ctx) {
+  if (!state || !ctx || ctx.settled) return;
+  // Invalidate every pending bloom timeout so a late animation can never re-settle.
+  if (typeof flowers !== 'undefined') {
+    flowers.busyToken++;
+    flowers._finished = true;
+    flowers._round = null;
+    if (flowers.auto && typeof setFlowerAuto === 'function') setFlowerAuto(false);
+    flowers.phase = 'setup';
+  }
+  // EXACTLY ONCE: derive the multiplier from the frozen rolls (handFate consumed here if g3).
+  const out = computeFlowerOutcome(ctx);
+  const skill = ctx.skill || state.selectedSkill;
+  const gN = /g([123])$/.exec(String(ctx.game || ''));
+  const payout = flowerPay(ctx.bet || 0, out.res.mult || 0);
+  if (payout > 0) addXP(skill, payout);
+  // GARDEN RAIN (well) — a garden win spills a portion of the stake back as coins.
+  if (state.well && payout > 0 && (state.well.gardenRain || 0) > 0) {
+    const rainCoins = Math.max(0, Math.round((ctx.bet || 0) * ((state.well.gardenRainPct || 0) / 100)));
+    if (rainCoins > 0) state.coins = Math.max(0, (state.coins || 0) + rainCoins);
+  }
+  // COINS on a flower win (5%, min 1; none when the skill is maxed — no coin farm).
+  if (payout > 0 && !skillIsMaxed(skill)) {
+    const winCoins = Math.max(1, Math.round(payout * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
+    addCoins(winCoins);
+  }
+  // WISHING WELL — consume the wishes this gamble spent (settlement-time, mirrors finishFlower).
+  wellConsumeGamble(ctx.game || null, out.res, payout);
+  statBump('flowerWinnings', payout);
+  statMax('flowerBest', payout);
+  if (out.res.black) {
+    statBump('flowerBlack');
+  } else if ((out.res.mult || 0) > 0) {
+    statBump('flowerWins');
+    if (gN) statBump('flowerWinsG' + gN[1]);
+  } else {
+    statBump('flowerLosses');
+    if (gN) statBump('flowerLossesG' + gN[1]);
+    // XP SHIELD — refund the shielded portion of the lost stake (bounded by stakeLost).
+    const stakeLost = (ctx.stakeLost) || 0;
+    if (stakeLost > 0) {
+      const keep = 1 - shieldLostFraction();
+      if (keep > 0) {
+        const back = Math.max(1, Math.round(stakeLost * keep));
+        const s = ctx.skill || skill;
+        state.skills[s].xp = Math.min(CONFIG.MAX_XP, Math.max(0, state.skills[s].xp + back));
+      }
+    }
+  }
+  if (typeof checkAchievements === 'function') checkAchievements();
+  ctx.settled = true;
+  save(false);
+}
 
 /* ============================================================
    DUEL ARENA — the third game-hall game (player-vs-boss duels).
@@ -8027,6 +8308,26 @@ function startDuelFight() {
   duel._fight = ctx;
   duel.fighting = true;
   duel._finished = false;
+  // COMMIT THE FIGHT (settle-on-leave): the outcome was just rolled (fixed on ctx)
+  // and the stake has left every skill — freeze ctx into state.inflight.duel and
+  // persist BEFORE any reveal. A leave (tab switch / app hide) or a hard refresh
+  // from here on settles THIS exact fight — no dodged loss, no free re-fight, no
+  // double-pay. Save fails → the stake is restored to each skill (bounded by the
+  // 200M cap), the fight aborts (the wager is NOT taken).
+  ctx.ts = Date.now();
+  ctx.settled = false;
+  _inflSet('duel', ctx);
+  if (!commitSave()) {
+    for (const skk of Object.keys(ctx.perSkill || {})) {
+      const lost = ctx.perSkill[skk] || 0;
+      if (lost > 0 && state.skills[skk]) state.skills[skk].xp = Math.min(CONFIG.MAX_XP, Math.max(0, state.skills[skk].xp + lost));
+    }
+    _inflClear('duel');
+    duel._fight = null;
+    duel.fighting = false;
+    if (typeof showToast === 'function') showToast('COULD NOT COMMIT', 'The fight could not be saved — nothing was taken.');
+    return false;
+  }
   duel._tickLeft = CONFIG.DUEL.FIGHT_TICKS;
   resetDuelStage();
   renderDuel();
@@ -8062,6 +8363,7 @@ function finishDuelFight(token, ctx) {
   duel._finished = true;
   duel.fighting = false;
   duel._fight = null;
+  if (ctx) ctx.settled = true; // SETTLE-ON-LEAVE: this fight is now BANKED — the leave/refresh settle paths see the flag and no-op
   clearTimeout(duel._tickT);
   const group = ctx.group || [];
   let payout = 0, winCoins = 0;
@@ -8134,20 +8436,60 @@ function refundDuelInflight() {
   if (typeof renderDuel === 'function') renderDuel();
   return back > 0;
 }
+/* SETTLE-ON-LEAVE (duel arena) — the leave/refresh half. A fight COMMITTED at
+   start (state.inflight.duel) but never revealed is settled here EXACTLY ONCE,
+   headless: the already-rolled ctx.win is paid out (×1.8, even split across the
+   group, + the standard coin grant, +1 BLOODIED TOKEN) or the stake stays gone
+   (HOLY GROUND — the XP SHIELD never applies in the arena). Skips all
+   presentation + auto-rearm. Idempotent via ctx.settled, so a double-leave,
+   double-load, or a late tick timeout can never double-pay. */
+function settleDuelInflight(ctx) {
+  if (!state || !ctx || ctx.settled) return;
+  if (typeof duel !== 'undefined') {
+    duel.busyToken++;
+    if (duel._tickT) clearTimeout(duel._tickT);
+    duel._fight = null;
+    duel.fighting = false;
+    duel._finished = true;
+  }
+  const group = ctx.group || [];
+  if (ctx.win) {
+    const payout = duelPay(ctx.stakeLost);
+    const shares = splitDuelAmount(payout, group);
+    let paid = 0;
+    for (const sk of group) {
+      const amt = shares[sk] || 0;
+      if (amt > 0) { addXP(sk, amt); paid += amt; }
+    }
+    if (paid > 0 && group.some(sk => !skillIsMaxed(sk))) {
+      const winCoins = Math.max(1, Math.round(paid * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
+      addCoins(winCoins);
+    }
+    statBump('duelWins', 1);
+    statMax('duelBest', payout);
+    if (state.duel && typeof state.duel.tokens === 'number') state.duel.tokens = Math.min(100000000, state.duel.tokens + 1);
+  }
+  // loss → the stake stays gone (holy ground; NO shield, no refund).
+  if (typeof checkAchievements === 'function') checkAchievements();
+  ctx.settled = true;
+  save(false);
+}
 /* #45-ext — BACKGROUND STOP: the exact contract the visibilitychange handler
    (app hidden / tab switched / minimized) and the pagehide handler (app closed)
    both call. Nothing live may keep ticking while the player is away — no bloom,
-   no bout, no background audio. Per-game semantics follow the template's
-   "leaving mid-round" rule: auto-play OFF, and an UNSETTLED flower round or
-   duel fight refunds its full stake. (Slots keep their own designed rule: an
-   in-flight spin still settles normally — see setTab.) */
+   no bout, no background audio. Per-game semantics follow the settle-on-leave
+   contract: auto-play OFF, and a COMMITTED flower round / duel fight / slots
+   spin is SETTLED headlessly EXACTLY ONCE (the already-rolled outcome is paid or
+   lost — no dodged loss, no free re-roll, no double-bank). The refund helpers
+   stay defined for the save-fail abort path + tests. */
 function stopLiveGamesOnHide() {
   if (typeof slots !== 'undefined' && slots && slots.auto) setAutoSpin(false);
   if (typeof flowers !== 'undefined') {
     if (typeof setFlowerAuto === 'function' && flowers.auto) setFlowerAuto(false);
-    if (typeof refundFlowerInflight === 'function') refundFlowerInflight();
   }
-  if (typeof refundDuelInflight === 'function') refundDuelInflight();
+  if (typeof settleFlowerInflight === 'function') settleFlowerInflight(state && state.inflight && state.inflight.flowers);
+  if (typeof settleDuelInflight === 'function') settleDuelInflight(state && state.inflight && state.inflight.duel);
+  if (typeof settleSlotsInflight === 'function') settleSlotsInflight(state && state.inflight && state.inflight.slots);
 }
 /* INSTANT FIGHT — the 500-token one-time unlock (until reset). Spends the
    tokens, flips the flag; from then on every fight snaps to its rolled
@@ -8539,6 +8881,7 @@ function plantFlowers(opts) {
   // no matter what the rolls said — the round's 5× jackpot, guaranteed. Spent at plant.
   if (w && w.darkFavor > 0) {
     w.darkFavor = Math.max(0, w.darkFavor - 1);
+    ctx.__spent = ctx.__spent || {}; ctx.__spent.darkFavor = 1; // tracked for the save-fail abort rollback
     if (ctx.game === 'g1') ctx.res = { black: true, color: null, win: false, mult: CONFIG.FLOWER.BLACK_MULT };
     else if (ctx.game === 'g2') ctx.rolls = [{ black: true, color: null }, { black: false, color: null }, { black: false, color: null }];
     else ctx.player = { black: true, blackAt: 0, cards: null };
@@ -8546,9 +8889,9 @@ function plantFlowers(opts) {
   // Per-planting garden wishes — one round = one charge (not per seed):
   // SEED OF THE GODS wears the GILDED pack, DARK SURGE holds the rarest hidden-bloom setting.
   if (w) {
-    if (w.gildedPlants > 0) w.gildedPlants -= 1;
-    if (w.darkSurge > 0) w.darkSurge -= 1;
-    if (godsPlanting) w.godsPlant = Math.max(0, w.godsPlant - 1); // THE GODS PLANT is spent on this round
+    if (w.gildedPlants > 0) { w.gildedPlants -= 1; ctx.__spent = ctx.__spent || {}; ctx.__spent.gilded = 1; }
+    if (w.darkSurge > 0) { w.darkSurge -= 1; ctx.__spent = ctx.__spent || {}; ctx.__spent.surge = 1; }
+    if (godsPlanting) { w.godsPlant = Math.max(0, w.godsPlant - 1); ctx.__spent = ctx.__spent || {}; ctx.__spent.gods = 1; } // THE GODS PLANT is spent on this round
     scheduleSave();
   }
   flowers._round = ctx;
@@ -8575,6 +8918,34 @@ function plantFlowers(opts) {
     // stale. The level number is live too: a loss that crosses a level boundary DOWN
     // shows the new level immediately, like the slots. Presentation only — save-safe.
     renderGrid();
+  }
+  // COMMIT THE ROUND (settle-on-leave): the rolls are frozen on ctx and the
+  // stake has left (or the gods foot it) — freeze ctx into state.inflight and
+  // persist BEFORE any reveal. A leave (tab switch / app hide) or a refresh
+  // from here on settles THIS exact round — no dodged loss, no free re-roll.
+  // Save fails → the wager is NOT taken: the stake is restored, the one-shots
+  // this planting consumed are given back, and the round aborts cleanly.
+  ctx.ts = Date.now();
+  ctx.settled = false;
+  _inflSet('flowers', ctx);
+  if (!commitSave()) {
+    if (ctx.stakeLost > 0 && ctx.skill && state.skills[ctx.skill]) {
+      const back = Math.min(ctx.stakeLost, Math.max(0, CONFIG.MAX_XP - state.skills[ctx.skill].xp));
+      if (back > 0) state.skills[ctx.skill].xp += back;
+    }
+    if (w && ctx.__spent) { // return the well one-shots this planting spent (nothing happened, nothing is lost)
+      if (ctx.__spent.darkFavor) w.darkFavor = (w.darkFavor || 0) + ctx.__spent.darkFavor;
+      if (ctx.__spent.gilded) w.gildedPlants = (w.gildedPlants || 0) + ctx.__spent.gilded;
+      if (ctx.__spent.surge) w.darkSurge = (w.darkSurge || 0) + ctx.__spent.surge;
+      if (ctx.__spent.gods) w.godsPlant = (w.godsPlant || 0) + ctx.__spent.gods;
+    }
+    _inflClear('flowers');
+    flowers.busyToken++; flowers._finished = true; flowers._round = null; flowers.phase = 'setup';
+    if (flowers.auto) setFlowerAuto(false);
+    if (typeof renderGrid === 'function') renderGrid();
+    if (typeof renderFlowers === 'function') renderFlowers();
+    if (typeof showToast === 'function') showToast('COULD NOT COMMIT', 'The round could not be saved — nothing was taken.');
+    return;
   }
   if (typeof checkAchievements === 'function') checkAchievements(); // seeds-sown lines cross here
   audio.plant();
@@ -8892,6 +9263,7 @@ function finishFlower(res, token, bet, why, game, ctx) {
   if (flowers.busyToken !== token) return;
   flowers._finished = true;
   flowers._round = null; // consume the rolled round — a stale animation settle can never re-fire it
+  if (ctx) ctx.settled = true; // SETTLE-ON-LEAVE: this round is now BANKED — the leave/refresh settle paths see the flag and no-op (a double-settle is impossible)
   // SETTLE GUARD: the body below touches the DOM / audio / save. A throw in ANY of it
   // used to abort before `phase='setup'` ran, stranding the garden busy. The finally
   // below now guarantees a playable state no matter what; the error is logged, not lost.
@@ -9332,6 +9704,11 @@ async function spin() {
   const ref = free ? Math.max(1, totalBet) : staked; // free spins pay out at the bet you set
   slots.spinning = true;
   statBump('spins');
+  // SETTLE-ON-LEAVE: snapshot the well one-shots BEFORE any consumption site
+  // (Lucky/Golden/Magnet below, then JACKPOT SUMMON/FEVER + the blessing queue).
+  // The consumed deltas are captured at commit time, just before the first await.
+  const wWell0 = state.well;
+  const wellSnap = wWell0 ? { lucky: wWell0.lucky, golden: wWell0.golden, magnet: wWell0.magnet, summon: wWell0.summon, fever: wWell0.fever, blessQueue: wWell0.blessQueue, blessQueueElite: wWell0.blessQueueElite } : null;
   wellConsumeSpinCounters(); // WISHING WELL: this manual spin spends one Lucky/Golden/Magnet charge (manual path only)
   if (state.stats) state.stats.xpGambled = (state.stats.xpGambled || 0) + staked; // lifetime XP risked
   audio.ensure();
@@ -9383,6 +9760,30 @@ async function spin() {
   for (let r = 0; r < 4; r++) {
     const ms = durs ? durs[r] : (CONFIG.REEL_SPIN_BASE_MS + r * CONFIG.REEL_SPIN_STEP_MS);
     audio.clunk(ms / 1000);
+  }
+  // COMMIT THE SPIN (settle-on-leave): the outcome is already rolled (fixed on ctx)
+  // and the stake is already accounted — freeze the context into state.inflight.slots
+  // and persist BEFORE any reveal. A leave (tab switch / app hide) or a hard refresh
+  // from here on settles THIS exact spin — no dodged loss, no free re-spin, no
+  // double-bank. Save fails → the one-shots this spin consumed are returned and the
+  // spin aborts (the wager is NOT taken). The BONUS pinwheel side is decided at
+  // settle (uniform 1/4) if not captured — the live path is uniform too, so this is
+  // EV-neutral and closes the "leave during the pinwheel" window with zero coin loss.
+  {
+    const w2 = state.well || {};
+    const spent = {};
+    if (wellSnap) {
+      const d = (k) => Math.max(0, (wellSnap[k] || 0) - (w2[k] || 0));
+      if (d('lucky')) spent.lucky = d('lucky');
+      if (d('golden')) spent.golden = d('golden');
+      if (d('magnet')) spent.magnet = d('magnet');
+      if (d('summon')) spent.summon = d('summon');
+      if (d('fever')) spent.fever = d('fever');
+      if (d('blessQueue')) spent.blessQueue = d('blessQueue');
+      if (d('blessQueueElite')) spent.blessQueueElite = d('blessQueueElite');
+    }
+    const baseCtx = { skill: sk, staked, ref, betPerLine, lines: slots.lines, machineId: machine.id, outcome, bonusSideIdx: null, free, ts: Date.now(), settled: false, __spent: spent };
+    if (!commitSlotsCtx(baseCtx)) return;
   }
   const settleWait = isBonus ? slowReel + 700 : (autofastActive() ? CONFIG.AUTOFAST_SETTLE_MS : CONFIG.REEL_SETTLE_WAIT_MS);
   await waitForSettle(settleWait); // resolves early if the player taps to fast-forward
@@ -9576,6 +9977,103 @@ async function spin() {
     }, 700);
   }
   scheduleDemo(); // idle long enough after this and the machine starts showing off
+}
+/* COMMIT-SAVE (slots) — freeze the in-flight spin context and persist it. On a
+   save failure the wager is NOT taken: the one-shots this spin consumed are
+   given back, the spin is aborted, and the reels settle to a safe state. In the
+   test sandbox setItem is a no-op success, so the abort path is browser-only.
+   Defined in the slot section (the S-slice) — guarded by typeof where called
+   from the core-slice leave hooks. */
+function commitSlotsCtx(ctx) {
+  _inflSet('slots', ctx);
+  if (!commitSave()) {
+    const w = state.well;
+    if (w && ctx.__spent) {
+      if (ctx.__spent.summon) w.summon = (w.summon || 0) + ctx.__spent.summon;
+      if (ctx.__spent.fever) w.fever = (w.fever || 0) + ctx.__spent.fever;
+      if (ctx.__spent.blessQueue) w.blessQueue = (w.blessQueue || 0) + ctx.__spent.blessQueue;
+      if (ctx.__spent.blessQueueElite) w.blessQueueElite = (w.blessQueueElite || 0) + ctx.__spent.blessQueueElite;
+      if (ctx.__spent.lucky) w.lucky = (w.lucky || 0) + ctx.__spent.lucky;
+      if (ctx.__spent.golden) w.golden = (w.golden || 0) + ctx.__spent.golden;
+      if (ctx.__spent.magnet) w.magnet = (w.magnet || 0) + ctx.__spent.magnet;
+    }
+    _inflClear('slots');
+    slots.spinning = false;
+    if (typeof renderSlots === 'function') renderSlots();
+    if (typeof showToast === 'function') showToast('COULD NOT COMMIT', 'The spin could not be saved — nothing was taken.');
+    return false;
+  }
+  return true;
+}
+/* SETTLE-ON-LEAVE (slots) — the leave/refresh half. A spin that was COMMITTED
+   (state.inflight.slots) but never revealed — a tab switch, an app close, or a
+   hard refresh mid-spin — settles here EXACTLY ONCE, headless: no reel
+   animation, no audio, no DOM, no auto-rearm. It mirrors the LIVE spin() settle
+   branches (BONUS / LOSS / WIN) and skips only the presentation + heat/combo
+   (cosmetic streak, not a wager). wellConsumeSpinCounters / wellApplySpinOneShots
+   / the blessing-queue decrement were ALREADY consumed in spin()'s sync prefix —
+   they are NOT re-consumed here. Idempotent via ctx.settled, so a double-leave,
+   double-load, or a late timer can never double-pay. BONUS: the pinwheel side is
+   decided at settle (uniform 1/4) if it wasn't captured — the live side is also
+   a uniform 1/4, so this is EV-neutral and distribution-matching (it closes the
+   "leave during the pinwheel" window with zero coin loss and zero double-pay). */
+function settleSlotsInflight(ctx) {
+  // A malformed / corrupt ctx (partial save, hand-edited state) must be a SAFE no-op,
+  // never a throw: the settle path is the last line of defense for a committed stake,
+  // so it resolves cleanly even if the frozen context is incomplete. No balance impact —
+  // a valid ctx always has skill + outcome.
+  if (!state || !ctx || ctx.settled) return;
+  if (!ctx.skill || !ctx.outcome || typeof ctx.outcome.name !== 'string') return;
+  const sk = ctx.skill;
+  const machine = typeof machineById === 'function' ? machineById(ctx.machineId) : activeMachine();
+  // FORTUNE pot is fed by every FORTUNE spin, win or lose — EXCEPT maxed (120) skills.
+  if (machine && machine.progressive && !skillIsMaxed(sk)) feedPot(potGrowth(ctx.staked));
+  if (ctx.outcome.name === 'BONUS') {
+    const sides = (machine && Array.isArray(machine.pinwheel) && machine.pinwheel.length === 4) ? machine.pinwheel : [10, 30, 90, 110];
+    let sideIdx = ctx.bonusSideIdx;
+    if (sideIdx == null) sideIdx = Math.floor(Math.random() * sides.length); // fair uniform 1/4 (live path is uniform too)
+    const side = sides[sideIdx];
+    const gross = Math.round(side * ctx.betPerLine * boostedPay(1, 'BONUS'));
+    const net = gross - ctx.staked;
+    applyNetXP(sk, net);
+    const lootId = slotLootDrop(sk, levelFromXP(state.skills[sk].xp));
+    const lootN = lootId ? slotLootQty(sk, lootId, ctx.staked, true) : 0;
+    if (lootId) addItem(lootId, lootN);
+    const maxedWin = skillIsMaxed(sk);
+    const winCoins = maxedWin ? 0 : Math.max(0, Math.round(Math.max(0, net) * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
+    if (winCoins > 0) addCoins(winCoins);
+    statBump('wins'); statMax('biggestWin', gross);
+    if (state.stats) state.stats.totalWinnings = (state.stats.totalWinnings || 0) + gross;
+  } else if (ctx.outcome.name === 'LOSS') {
+    const pf = boostFraction('protect');
+    const lostRaw = pf > 0 ? Math.max(1, Math.round(ctx.staked * CONFIG.PROTECT_FRACTION * pf)) : ctx.staked;
+    const skFloor = (levelFromXP(state.skills[sk].xp) >= CONFIG.MAX_LEVEL) ? XP_TABLE[CONFIG.MAX_LEVEL] : 0;
+    const lost = Math.max(0, Math.min(lostRaw, state.skills[sk].xp - skFloor));
+    if (lost > 0) removeXP(sk, lost);
+    statBump('losses'); statMax('biggestLoss', lost);
+  } else {
+    // WIN (default)
+    let potPay = 0;
+    if (machine && machine.progressive && ctx.outcome.name === 'JACKPOT' && !skillIsMaxed(sk)) potPay = payAndResetPot();
+    const gross = computeTierGross(ctx.outcome, ctx.betPerLine, machine.id);
+    const net = gross - ctx.staked;
+    const pf = boostFraction('protect');
+    const netApplied = (net < 0 && pf > 0) ? -Math.max(1, Math.round(-net * CONFIG.PROTECT_FRACTION * pf)) : net;
+    applyNetXP(sk, netApplied);
+    if (potPay > 0) addXP(sk, potPay);
+    const lootId = slotLootDrop(sk, levelFromXP(state.skills[sk].xp));
+    const lootN = lootId ? slotLootQty(sk, lootId, ctx.staked, false) : 0;
+    if (lootId) addItem(lootId, lootN);
+    const maxedWin = skillIsMaxed(sk);
+    const winCoins = maxedWin ? 0 : Math.max(0, Math.round(Math.max(0, net + potPay) * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
+    if (winCoins > 0) addCoins(winCoins);
+    statBump('wins'); statMax('biggestWin', gross + potPay);
+    if (state.stats) state.stats.totalWinnings = (state.stats.totalWinnings || 0) + gross + potPay;
+    bumpJackpot(ctx.outcome.name);
+  }
+  if (typeof checkAchievements === 'function') checkAchievements();
+  ctx.settled = true;
+  save(false);
 }
 
 /* ---------------- BONUS ROUND (3 🎁 gifts → the pinwheel) ----------------
@@ -11091,6 +11589,11 @@ function renderAll() {
 function init() {
   state = load();
   migrateCapes(); // MASTERY catch-up: L1 capes (+bounty) for any skill at 99, L2 upgrades for any at 120
+  /* CHEAT WINDOW (refresh half) — BEFORE the first paint, settle any round whose bet was already
+     taken (persisted to state.inflight) or re-open any Wishing Well offering that was still owed.
+     Runs exactly once per load, idempotently: a double-load can't double-settle (the `settled` flag
+     is the guard). It is a no-op for a save with no in-flight context (every existing player save). */
+  if (typeof resolveInflightOnLoad === 'function') resolveInflightOnLoad();
 
   /* WELCOME BACK — offline training while you were away (50% rate, capped).
      Applies BEFORE the first render so the world already shows the grant. */
@@ -11129,6 +11632,10 @@ function init() {
 
   applyGodSkin(); // (#16) stamp the active divine palette (or the original gold) before first paint
   renderAll();
+  /* SAVE-013 (well half) — AFTER the first paint, re-open a Wishing Well offering that
+     survived a hard refresh mid-offer (the DOM is needed to present TAKE IT / WALK AWAY).
+     No-op for every save with no pending well offer (all existing players). */
+  if (typeof reopenWellOfferIfNeeded === 'function') reopenWellOfferIfNeeded();
   renderAfkBadge();
   renderBlessTimer();
   renderComboMeter();
