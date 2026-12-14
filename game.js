@@ -10,7 +10,7 @@
    every device (in-app browser, phone) to fetch a FRESH copy of this file —
    a stale cached game.js was silently serving pre-feature code in the live
    game while the file itself was correct. */
-console.log('[XPBET] build 20261214p — LOW DETAIL toggle added to the burger menu SETTINGS (global, every tab), shared state with the Help-tab switch');
+console.log('[XPBET] build 20261214t — Duel Arena: skill scoring now LEVEL-based (min(120, level) ÷ 120, trainXP-independent) + INV_REF 200,000 → 50,000');
 
 /* ---------------- CONFIG (tune freely) ---------------- */
 const CONFIG = {
@@ -190,13 +190,13 @@ const CONFIG = {
     //     [0,1] component scores (skill / inventory / pets / capes) → weightedPower.
     //     winChance = 10% + 50% × weightedPower, then capped by a TRAINING CEILING so
     //     high odds depend on TRAINING across the WHOLE group, not a hoard. All pure.
-    W_SKILL: 0.60,      // SKILL weight (70% training-XP progress + 30% total, group-avg w/ weakest-skill min)
+    W_SKILL: 0.60,      // SKILL weight (LEVEL-BASED: mean of min(120, skill level) across the boss group ÷ 120 — trainXP-independent)
     W_INV: 0.25,        // INVENTORY weight (quality-weighted ln(1+qty) per relevant item, normalized)
     W_PET: 0.10,        // PETS weight (relevant pets owned / relevant skills)
     W_CAPE: 0.05,       // CAPES weight (sum relevant cape levels / (2 × relevant skills))
     TCEIL_BASE: 0.20,   // TRAINING CEILING: winChance ≤ 0.20 + 0.40 × groupTrainingProgress
     TCEIL_SLOPE: 0.40,  // TRAINING CEILING slope (a hoard alone can't escape the ~20% base)
-    INV_REF: 200000,    // INVENTORY normalizer (SIMULATED: a mid-game pack → ~0.50 score); NOT arbitrary
+    INV_REF: 50000,     // INVENTORY normalizer (reduced 200,000 → 50,000: a dedicated group hoard now saturates I = 1 → its full 25%; skills stay the 60% lever)
     LEVEL_REQ: 50,      // THE GATE: each boss requires level 50 in ALL of its skills before you may fight it
     TOKENS_FOR_AUTO: 500, // BLOODIED TOKENS to spend on the one-time INSTANT-FIGHT unlock (until reset)
     FIGHT_TICKS: 30,    // a fight = 30 ticks (≈30s at rest); 1 tap = 1 tick (speed-up, never a skip)
@@ -4463,6 +4463,25 @@ function renderSkinMenu() {
     if (selectGodSkin(b.dataset.skin)) list.hidden = true;
   }));
 }
+/* The single PET cell builder — used by BOTH the Pack tab board (renderPets) and the
+   Help tab "COLLECTED PETS AND CAPE" dropdown (renderHelpPets), so the two lists are
+   the SAME cells by construction (same markup, same tooltips) and can never drift
+   apart: a pet on the Pack tab is always on the Help tab too. */
+function makePetCell(sk) {
+  const pet = PETS[sk];
+  const has = ownsPet(sk);
+  const cell = document.createElement('div');
+  cell.className = 'pet-cell ' + (has ? 'owned' : 'locked');
+  cell.dataset.skill = sk;
+  cell.innerHTML = `
+    <span class="pet-ico">${pet.icon}</span>
+    <span class="pet-name">${pet.name}</span>
+    <span class="pet-tag">${SKILL_META[sk].name}${has ? ' · UNLOCKED' : ''}</span>`;
+  cell.title = has
+    ? `${pet.name} is with you — +${Math.round(CONFIG.PET_BONUS * 100)}% XP & loot on every action.`
+    : `Gain ${SKILL_META[sk].name} XP to discover ${pet.name} (0.1% per XP grant).`;
+  return cell;
+}
 /* COLLECTED PETS board (Pack tab). One cell per skill: owned pets glow green and show
    UNLOCKED; locked ones show how to earn them. The summary line reads the running total
    bonus. Lives in the core slice so celebratePet() can call it in every context. */
@@ -4477,19 +4496,31 @@ function renderPets() {
   for (const sk of SKILLS) {
     const pet = PETS[sk];
     if (!pet) continue;
-    const has = ownsPet(sk);
-    const cell = document.createElement('div');
-    cell.className = 'pet-cell ' + (has ? 'owned' : 'locked');
-    cell.dataset.skill = sk;
-    cell.innerHTML = `
-      <span class="pet-ico">${pet.icon}</span>
-      <span class="pet-name">${pet.name}</span>
-      <span class="pet-tag">${SKILL_META[sk].name}${has ? ' · UNLOCKED' : ''}</span>`;
-    cell.title = has
-      ? `${pet.name} is with you — +${Math.round(CONFIG.PET_BONUS * 100)}% XP & loot on every action.`
-      : `Gain ${SKILL_META[sk].name} XP to discover ${pet.name} (0.1% per XP grant).`;
-    grid.appendChild(cell);
+    grid.appendChild(makePetCell(sk));
   }
+  if (typeof renderHelpPets === 'function') renderHelpPets(); // keep the Help-tab owned list in sync
+}
+/* The single CAPE cell builder — used by BOTH the Pack tab board (renderCapes) and the
+   Help tab "COLLECTED PETS AND CAPE" dropdown (renderHelpPets), so the two lists are
+   the SAME cells by construction (same markup, same tooltips) and can never drift
+   apart: a cape on the Pack tab is always on the Help tab too. */
+function makeCapeCell(sk) {
+  const meta = SKILL_META[sk];
+  const lv = capeLevel(sk);
+  const perPct = Math.round(CONFIG.CAPE_WIN_BONUS_PER * 100);
+  const cell = document.createElement('div');
+  cell.className = 'cape-cell ' + (lv >= 1 ? (lv === 2 ? 'owned l2' : 'owned') : 'locked');
+  cell.dataset.skill = sk;
+  cell.innerHTML = `
+    <span class="cape-ico">🧣</span>
+    <span class="cape-name">${meta.name}</span>
+    <span class="cape-tag">${lv === 2 ? 'Lv 120 · L2' : lv === 1 ? 'Lv 99 · L1' : 'Lv 99 → L1'}</span>`;
+  cell.title = lv === 2
+    ? `${meta.name} cape (L2) — worth +${perPct * 2}% to slot winnings. Its XP is locked at 120 (the max).`
+    : lv === 1
+      ? `${meta.name} cape (L1) — worth +${perPct}% to slot winnings. Reach level 120 to upgrade it to L2 (+${perPct * 2}%).`
+      : `Reach level 99 in ${meta.name} to earn its cape (L2 at 120).`;
+  return cell;
 }
 /* MASTERED CAPE board (Pack tab). One cell per skill: L1 capes (earned at 99) show
    "Lv 99 · L1", L2 capes (upgraded at 120) glow and show "Lv 120 · L2", locked ones
@@ -4505,26 +4536,11 @@ function renderCapes() {
   const sum = $('#cape-summary');
   if (sum) sum.textContent = `${owned}/${SKILLS.length} mastered (${l2} × L2) · +${bonusPct}% slot winnings · Lv 99 = Cape L1 · Lv 120 = Cape L2`;
   grid.innerHTML = '';
-  const perPct = Math.round(CONFIG.CAPE_WIN_BONUS_PER * 100);
   for (const sk of SKILLS) {
-    const meta = SKILL_META[sk];
-    const lv = capeLevel(sk);
-    const cell = document.createElement('div');
-    cell.className = 'cape-cell ' + (lv >= 1 ? (lv === 2 ? 'owned l2' : 'owned') : 'locked');
-    cell.dataset.skill = sk;
-    cell.innerHTML = `
-      <span class="cape-ico">🧣</span>
-      <span class="cape-name">${meta.name}</span>
-      <span class="cape-tag">${lv === 2 ? 'Lv 120 · L2' : lv === 1 ? 'Lv 99 · L1' : 'Lv 99 → L1'}`;
-    cell.title = lv === 2
-      ? `${meta.name} cape (L2) — worth +${perPct * 2}% to slot winnings. Its XP is locked at 120 (the max).`
-      : lv === 1
-        ? `${meta.name} cape (L1) — worth +${perPct}% to slot winnings. Reach level 120 to upgrade it to L2 (+${perPct * 2}%).`
-        : `Reach level 99 in ${meta.name} to earn its cape (L2 at 120).`;
-    grid.appendChild(cell);
+    grid.appendChild(makeCapeCell(sk));
   }
+  if (typeof renderHelpPets === 'function') renderHelpPets(); // keep the Help-tab owned list in sync
 }
-
 /* ---------------- AUDIO (Web Audio, no assets) ---------------- */
 const audio = {
   ctx: null,
@@ -6726,7 +6742,9 @@ function renderAfkBadge() {
 /* WELCOME-BACK TIPS — a short rotating game tip on EVERY offline-earnings modal.
    The player just got paid for grinding while away — a perfect moment to nudge
    them toward something they may not have discovered yet. Never repeats the
-   same tip twice in a row. */
+   same tip twice in a row.
+   The pool spans EVERY core system: Slots, Training, Pets, Shop, the Flower
+   Garden, the Duel Arena, the Wishing Well, Zones, and Ascension / God Tiers. */
 const WELCOME_TIPS = [
   'On the Slots tab, more lines × per-line = more winning chances per spin. MAX BET plays all 16 lines.',
   'Spam the train button: 10+ fast taps chain bonus XP onto every action — and every 50 taps pays a +1,000 XP bonus.',
@@ -6740,6 +6758,11 @@ const WELCOME_TIPS = [
   'Slot wins drop raw materials for the skill you bet. Process them into finished goods on the Train tab.',
   'The FORTUNE pot grows with every spin you make — and whoever lands it first takes the whole pot.',
   'Check in every day: the daily streak pays bigger and bigger coin rewards.',
+  '🌸 The Flower Garden is three quick games of pure chance — 50/50, Odds or Evens, and Flower Poker. Your zone caps the bet (2,500 → 25,000 XP), and you only risk your selected skill.',
+  '⚔️ The Duel Arena is HOLY GROUND — no buffs or blessings, only your training. Unlock a boss at level 50 in ALL of its skills, then bet an XP pool across that whole group; a win pays ×1.8 split evenly.',
+  '🪣 The Wishing Well (in the Shop) trades coins for random tiered rewards — buffs, pets, XP lamps, bet raisers and more. You can hold 10 active wishes at once; a full shelf seals the well.',
+  '🗺️ Your total level unlocks higher zones (Red Bridge → Draynar → Faladar → Varrook → Wildarnas). Each zone lifts your base max bet across Slots and Garden — and the Arena runs 8× the zone base.',
+  '☄️ Hit 120 in EVERY skill and you can Ascend: a full wipe that restarts the run, but the DIVINE MARK and your GOD TIER survive every reset and unlock the divine (non-gold) machine skins.',
 ];
 let welcomeTipIdx = -1;
 function pickWelcomeTip() {
@@ -8635,34 +8658,25 @@ function duelBets() {
    read only live state: pure, deterministic, testable. Slayer = combat only. */
 function _dClamp01(x) { return isFinite(x) ? Math.max(0, Math.min(1, x)) : 0; }
 function _dXP120() { return Math.max(1, XP_TABLE[CONFIG.MAX_LEVEL]); } // 104,273,167
-/* SKILL (60%) — 70% training-earned XP progress + 30% total XP progress,
-   averaged across the group with a weakest-skill (min) influence. `trainXP` is
-   the XP a skill earned on the TRAIN tab; total XP is its current `.xp`. */
+/* SKILL (60%) — LEVEL-BASED (2026-12-14 rebalance): the mean of min(120, level)
+   across the boss group ÷ 120, where level = levelFromXP(skill.xp). XP earned
+   above level 120 stays WAGERABLE in the stake pool (duelGroupXP is the raw sum
+   of skill XP) but can no longer raise skill Power. `trainXP` is no longer read
+   by the power model at all — the level IS the score. */
 function duelSkillScore(bossId) {
   const group = duelBossGroup(bossId);
   if (!state || group.length === 0) return 0;
-  const d = _dXP120();
-  const train = [], total = [];
+  let totalLevels = 0;
   for (const sk of group) {
-    const s = state.skills[sk];
-    train.push(_dClamp01((s ? (s.trainXP || 0) : 0) / d));
-    total.push(_dClamp01((s ? Math.max(0, s.xp) : 0) / d));
+    const skill = state.skills[sk];
+    if (skill) totalLevels += Math.min(120, levelFromXP(skill.xp));
   }
-  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  const gtp = 0.7 * mean(train) + 0.3 * Math.min.apply(null, train);
-  return _dClamp01(0.7 * gtp + 0.3 * mean(total));
+  return Math.max(0, Math.min(1, totalLevels / (120 * group.length)));
 }
-/* GROUP TRAINING PROGRESS (0..1) — the input to the win-chance CEILING. Weighted
-   toward the mean but dragged down by the weakest (min) skill, so a one-trick
-   group can't push the ceiling high on its own. */
-function duelGroupTrainingProgress(bossId) {
-  const group = duelBossGroup(bossId);
-  if (!state || group.length === 0) return 0;
-  const d = _dXP120();
-  const train = group.map(sk => _dClamp01((state.skills[sk] ? (state.skills[sk].trainXP || 0) : 0) / d));
-  const mean = train.reduce((a, b) => a + b, 0) / train.length;
-  return _dClamp01(0.7 * mean + 0.3 * Math.min.apply(null, train));
-}
+/* GROUP TRAINING PROGRESS (0..1) — the input to the win-chance CEILING. Now
+   IDENTICAL to the skill score (level-based), so the ceiling and the 60% skill
+   lever move together: a fully trained group earns the full 60% ceiling. */
+function duelGroupTrainingProgress(bossId) { return duelSkillScore(bossId); }
 /* INVENTORY (25%) — quality-weighted ln(1+qty) per relevant item (DIMINISHING
    returns), normalized against the SIMULATED reference (INV_REF). Quality = the
    item's tier value (ITEMS[id].xp): higher training-source items grant more. */
@@ -8768,11 +8782,10 @@ function duelPowerBreakdown(bossId) {
      term of the skill score, so naming it makes the action concrete. */
   let weakSkill = null;
   if (state) {
-    const d = _dXP120();
     let best = -1, bestFrac = Infinity;
     group.forEach((sk, i) => {
       const s = state.skills[sk];
-      const frac = _dClamp01(s ? (s.trainXP || 0) / d : 0);
+      const frac = (s ? Math.min(120, levelFromXP(s.xp)) / 120 : 0); // level-based (matches the new skill score)
       if (frac < bestFrac) { bestFrac = frac; best = i; }
     });
     if (best >= 0) weakSkill = { skill: group[best], frac: bestFrac };
@@ -8796,7 +8809,7 @@ function duelWeakestNote(bossId) {
     return `WEAKEST SOURCE: ⚔️ SKILLS & 🎒 PACK ITEMS (both at zero) — that's why your power reads ${fmt(Math.round(bd.total * 10000))}. Start with this boss's skills (the 60% lever): ${wsName} is a good first pick, and training drops this group's items as a bonus.`;
   }
   if (bd.weak === 'skills') {
-    return `WEAKEST SOURCE: ⚔️ SKILLS (${fmt(sk.pts)} / ${fmt(sk.maxPts)}) — that's what's holding your power down. ${wsName} (${wsLevel}) is your shortest of this boss's skills, and the weakest one drags the group score down the hardest. Train it first, then lift the rest of the group.`;
+    return `WEAKEST SOURCE: ⚔️ SKILLS (${fmt(sk.pts)} / ${fmt(sk.maxPts)}) — that's what's holding your power down. ${wsName} (${wsLevel}) is your shortest of this boss's skills — the score is the group's AVERAGE level, so lifting the shortest ones first is the fastest route up. Train it first, then lift the rest of the group.`;
   }
   if (bd.weak === 'items') {
     return `WEAKEST SOURCE: 🎒 PACK ITEMS (${fmt(it.pts)} / ${fmt(it.maxPts)}) — that's what's holding your power down: you're carrying little of this group's items. Train methods that produce them; higher-tier items are worth more, and each extra item adds a little less than the last.`;
@@ -12631,6 +12644,67 @@ function renderAchievements() {
     audio.click();
   });
 }
+
+/* ---------------- HELP : COLLECTED PETS AND CAPE (live owned lists) ----------------
+   Two collapsed dropdown menus (🐾 PETS · 🧣 CAPE) showing EXACTLY what the player
+   currently owns — the bodies are built from the SAME makePetCell()/makeCapeCell()
+   DOM nodes the Pack tab renders, so a pet or cape on the Pack tab is ALWAYS on the
+   Help tab too (same cells, same tooltips, same counts). renderPets()/renderCapes()
+   re-run this on every pet discovery / cape grant / migration / reset, and
+   renderAll() paints it on load. Same two-layer dropdown pattern as ACHIEVEMENTS
+   (rebuilds closed on every render). */
+function renderHelpPets() {
+  const box = $('#help-petcap');
+  if (!box || !state) return;
+  const petOwned = SKILLS.filter(sk => PETS[sk] && ownsPet(sk));
+  const capeOwned = SKILLS.filter(sk => capeLevel(sk) >= 1);
+  const l2 = capeOwned.filter(sk => capeLevel(sk) === 2).length;
+  const perPct = Math.round(CONFIG.PET_BONUS * 100);
+  const capPct = Math.round(CONFIG.CAPE_WIN_BONUS_PER * 100);
+  box.innerHTML = `
+    <div class="help-group">
+      <button class="hg-head" type="button" aria-expanded="false">
+        <span class="hg-ico">🐾</span> PETS
+        <span class="hg-tag">${petOwned.length} / ${SKILLS.length} COLLECTED · +${petOwned.length * perPct}% XP &amp; LOOT</span>
+        <span class="hg-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="hg-body hidden">
+        ${petOwned.length
+          ? '<div class="pet-grid help-petgrid"></div>'
+          : '<div class="help-note">No pets yet — gain XP in any skill to discover its pet (0.1% per XP grant).</div>'}
+        <div class="help-note">Each pet adds +${perPct}% XP and +${perPct}% loot across the board (yours until reset). The full 23-pet board — owned and undiscovered — is on the Pack tab.</div>
+      </div>
+    </div>
+    <div class="help-group">
+      <button class="hg-head" type="button" aria-expanded="false">
+        <span class="hg-ico">🧣</span> CAPE
+        <span class="hg-tag">${capeOwned.length} / ${SKILLS.length} MASTERED · ${l2} × L2</span>
+        <span class="hg-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="hg-body hidden">
+        ${capeOwned.length
+          ? '<div class="cape-grid help-capgrid"></div>'
+          : '<div class="help-note">No capes yet — reach level 99 in a skill to earn its first cape (upgrades to L2 at level 120).</div>'}
+        <div class="help-note">Lv 99 = Cape L1 (+${capPct}% slot winnings) · Lv 120 = L2 (double). All 23 at L2 = +${SKILLS.length * capPct * 2}% winnings. The full 23-cape board is on the Pack tab.</div>
+      </div>
+    </div>`;
+  const pg = box.querySelector('.help-petgrid');
+  if (pg) petOwned.forEach(sk => pg.appendChild(makePetCell(sk)));
+  const cg = box.querySelector('.help-capgrid');
+  if (cg) capeOwned.forEach(sk => cg.appendChild(makeCapeCell(sk)));
+  box.querySelectorAll('.help-group').forEach(g => {
+    const head = g.querySelector('.hg-head');
+    const body = g.querySelector('.hg-body');
+    if (!head || !body) return;
+    head.addEventListener('click', () => {
+      const open = g.classList.toggle('open');
+      body.classList.toggle('hidden', !open);
+      head.setAttribute('aria-expanded', String(open));
+      if (typeof audio !== 'undefined' && audio && audio.click) audio.click();
+    });
+  });
+}
+
 /* TAP-TO-READ: tapping any achievement chip opens a detail card with the full
    name, description, target, reward and live progress (was previously a bare
    title tooltip). Auto-hides after a few seconds. */
@@ -12684,6 +12758,7 @@ function renderAll() {
   renderHelpStats();
   renderGodTier(); // live GOD TIER counter beside the ASCENSION / RESET card (Help tab)
   renderAchievements();
+  renderHelpPets(); // live PETS + CAPE owned lists (Help tab; same cells as the Pack tab)
   renderCoins();
   renderBuffTray(); // the global buff strip mirrors every render pass
   $('#brand-zone-sub').textContent = (ZONES.find(z => z.id === state.zone) || ZONES[0]).name;

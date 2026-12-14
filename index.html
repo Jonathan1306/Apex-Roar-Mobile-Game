@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261214p">
+<link rel="stylesheet" href="styles.css?v=20261214t">
 </head>
 <body>
 <div id="app">
@@ -577,12 +577,20 @@
     </div>
 
     <div class="help-section">
-      <div class="hs-title">🐾 COLLECTED PETS</div>
-      <div class="help-note">Gain XP in any skill — by training, slot wins, Flower Garden wins, Duel Arena victories, Wishing Well rewards, AFK or offline — and there's a 0.1% chance per XP grant to discover that skill's pet. Each pet you own adds +5% XP and +5% loot across the board (yours until reset). Collect all 23 for a +115% boost to everything you do. Track your collection on the Pack tab. <b>Note: pets are lost on account reset — they last until you reset, not across it.</b></div>
+      <div class="hs-title">🐾 COLLECTED PETS AND CAPE</div>
+      <div class="help-note">Gain XP in any skill — by training, slot wins, Flower Garden wins, Duel Arena victories, Wishing Well rewards, AFK or offline — and there's a 0.1% chance per XP grant to discover that skill's pet. Each pet you own adds +5% XP and +5% loot across the board (yours until reset). Collect all 23 for a +115% boost to everything you do. Tap the list below to see exactly which pets are with you.</div>
+      <div class="help-note">Reach level 99 in a skill to earn its <b>CAPE (L1)</b> — worth +1% to slot winnings; reach level 120 to upgrade it to <b>L2</b> (double that bonus). All 23 at L2 = +46% slot winnings. Capes are yours until reset, too.</div>
+      <div class="help-note"><b>Note: pets and capes are lost on account reset — they last until you reset, not across it.</b></div>
+      <!-- COLLECTED PETS AND CAPE — two live dropdowns (🐾 PETS · 🧣 CAPE) showing exactly
+           what the player currently owns. renderHelpPets() in game.js builds them from
+           the SAME makePetCell()/makeCapeCell() DOM nodes the Pack tab renders, so the
+           Help-tab list can never drift from the Pack-tab list (owned = same cells).
+           Same collapsed-dropdown pattern as ACHIEVEMENTS / the game-rule groups. -->
+      <div id="help-petcap" class="help-petcap"></div>
     </div>
 
     <div class="help-section">
-      <div class="hs-title">HOW IT WORKS</div>
+      <div class="hs-title">🔧 HOW IT WORKS</div>
       <ul class="help-list">
         <li><b>Train slow</b> on the Train tab — it auto-trains while the tab is open and every tap adds 1 tick. Actions earn XP, coins, and materials.</li>
         <li><b>Auto-cycle</b> — when your selected method runs out of supplies, training cascades to the highest method that still has supplies (on the Train tab, the AFK engine, and offline earnings) instead of stalling.</li>
@@ -937,6 +945,6 @@
   </div>
 </div>
 
-<script src="game.js?v=20261214p"></script>
+<script src="game.js?v=20261214t"></script>
 </body>
 </html>
