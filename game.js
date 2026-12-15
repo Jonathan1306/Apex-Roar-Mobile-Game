@@ -46,19 +46,23 @@ const CONFIG = {
     // maxLevel = how high the boost levels up (L1 weakest → Lmax strongest).
     // A fresh/expired buy starts at L1; buying again while active raises a level;
     // at Lmax the same button becomes "ADD TIME". price = the L1 cost (L2..Lmax cost more).
-    { id: 'xp',      name: 'XP Surge',     icon: '📈', price: 250, dur: 600000,  stackCap: 3600000,  maxLevel: 5, desc: 'Slow-training XP +10% (L1) → +50% (L5) · buy again to level up' },
-    { id: 'speed',   name: 'Swift Hands',  icon: '🫰', price: 300, dur: 600000,  stackCap: 3600000,  maxLevel: 5, desc: 'Actions finish 1 (L1) → 2 (L5) ticks faster · buy again to level up' },
-    { id: 'loot',    name: 'Loot Doubler', icon: '🎁', price: 350, dur: 600000,  stackCap: 3600000,  maxLevel: 5, desc: 'Slot loot ×1.2 (L1) → ×2 (L5) · buy again to level up' },
-    { id: 'luck',    name: 'Lucky Charm',  icon: '🍀', price: 400, dur: 300000,  stackCap: 3600000,  maxLevel: 5, desc: 'Every payout ×1.01 (L1) → ×1.05 (L5) · buy again to level up' },
-    { id: 'payout',  name: 'Fat Payouts',  icon: '💰', price: 450, dur: 300000,  stackCap: 3600000,  maxLevel: 5, desc: 'Slot wins +5% (L1) → +25% (L5) · buy again to level up' },
-    { id: 'protect', name: 'XP Shield',    icon: '🛡', price: 500, dur: 300000,  stackCap: 3600000,  maxLevel: 5, desc: 'Loss protection 2% (L1) → 10% (L5) — 2% of the XP lost, per level · slots + flower only · buy again to level up' },
-    { id: 'afk',     name: 'Night Shift',  icon: '🌙', price: 400, dur: 3600000, stackCap: 28800000, maxLevel: 1, desc: 'AFK + offline training at FULL speed · 1h ticket, stack up to 8h' },
+    // `scope` = the buff's SCOPE category (badge on the Shop card + the buff tray):
+    //   GENERAL (Slots + Flower Garden) · SLOTS ONLY · FLOWER ONLY · TRAIN/AFK.
+    { id: 'xp',      name: 'XP Surge',     icon: '📈', price: 250, dur: 600000,  stackCap: 3600000,  maxLevel: 5, scope: 'TRAIN',   desc: 'Slow-training XP +10% (L1) → +50% (L5) · buy again to level up' },
+    { id: 'speed',   name: 'Swift Hands',  icon: '🫰', price: 300, dur: 600000,  stackCap: 3600000,  maxLevel: 5, scope: 'TRAIN',   desc: 'Actions finish 1 (L1) → 2 (L5) ticks faster · buy again to level up' },
+    { id: 'loot',    name: 'Loot Doubler', icon: '🎁', price: 350, dur: 600000,  stackCap: 3600000,  maxLevel: 5, scope: 'SLOTS',   desc: 'Slot loot ×1.2 (L1) → ×2 (L5) · buy again to level up' },
+    { id: 'luck',    name: 'Lucky Charm',  icon: '🍀', price: 400, dur: 300000,  stackCap: 3600000,  maxLevel: 5, scope: 'SLOTS',   desc: 'Jackpot odds: +1% (L1) → +5% (L5) more likely to hit ANY jackpot tier · SLOTS ONLY · buy again to level up' },
+    { id: 'payout',  name: 'Fat Payouts',  icon: '💰', price: 450, dur: 300000,  stackCap: 3600000,  maxLevel: 5, scope: 'SLOTS',   desc: 'Slot wins +5% (L1) → +25% (L5) · buy again to level up' },
+    { id: 'protect', name: 'XP Shield',    icon: '🛡', price: 500, dur: 300000,  stackCap: 3600000,  maxLevel: 5, scope: 'GENERAL', desc: 'Loss protection 2% (L1) → 10% (L5) — 2% of the XP lost, per level · slots + flower only · buy again to level up' },
+    { id: 'afk',     name: 'Night Shift',  icon: '🌙', price: 400, dur: 3600000, stackCap: 28800000, maxLevel: 1, scope: 'TRAIN',   desc: 'AFK + offline training at FULL speed · 1h ticket, stack up to 8h' },
     // --- FLOWER GARDEN boosts (group: 'flower' → their own Shop section). Same
     //     level/time machinery as the rest; they only ever bend the FLOWER games. ---
-    { id: 'bloom',     name: 'Bloom Bonus', icon: '🌷', group: 'flower', price: 300, dur: 600000,  stackCap: 3600000, maxLevel: 5, desc: 'Flower Garden wins +5% (L1) → +25% (L5) · every game, no exceptions · buy again to level up' },
-    { id: 'darkpetal', name: 'Dark Petal',  icon: '🌑', group: 'flower', price: 500, dur: 300000,  stackCap: 3600000, maxLevel: 5, desc: 'The garden keeps secrets — this one makes them bloom a little more often · each level nudges the odds by a hair · buy again to level up' },
-    { id: 'truecall',  name: 'True Call',   icon: '🧭', group: 'flower', price: 350, dur: 300000,  stackCap: 3600000, maxLevel: 5, desc: '50/50 call tips toward you +1 pt (L1) → +5 pts (L5) · 49% → up to 54% · buy again to level up' },
+    { id: 'bloom',       name: 'Bloom Bonus',  icon: '🌷', group: 'flower', scope: 'FLOWER', price: 300, dur: 600000,  stackCap: 3600000, maxLevel: 5, desc: 'Flower Garden wins +5% (L1) → +25% (L5) · every game, no exceptions · buy again to level up' },
+    { id: 'darkpetal',   name: 'Dark Petal',   icon: '🌑', group: 'flower', scope: 'FLOWER', price: 500, dur: 300000,  stackCap: 3600000, maxLevel: 5, desc: 'The garden keeps secrets — this one makes them bloom a little more often · each level nudges the odds by a hair · buy again to level up' },
+    { id: 'truecall',    name: 'True Call',    icon: '🧭', group: 'flower', scope: 'FLOWER', price: 350, dur: 300000,  stackCap: 3600000, maxLevel: 5, desc: '50/50 call tips toward you +1 pt (L1) → +5 pts (L5) · 49% → up to 54% · buy again to level up' },
+    { id: 'flowercoins', name: 'Coin Bloom',   icon: '🪙', group: 'flower', scope: 'FLOWER', price: 350, dur: 600000,  stackCap: 3600000, maxLevel: 5, desc: 'Flower Garden coin rewards +2% (L1) → +10% (L5) · every win pays more 🪙 · buy again to level up' },
   ],
+  FLOWER_COINS_BONUS: 0.10,    // Coin Bloom (L5): +10% flower coin rewards (L1 = +2% — 2% per level)
   // --- FREE-SPIN BANK — shared by the ✨ BLESSING "Free Spin Storm" (b_free10):
   //     banked free slot spins (full payout at your bet, zero XP risked). The
   //     Roguelite Relics that used to bank these were removed; the blessing is the
@@ -249,9 +253,23 @@ const CONFIG = {
     low:   [4, 12, 28],   // [2-of, 3-of, 4-of]
     mid:   [24, 70],      // [3-of, 4-of]
     high:  [48, 144],     // [3-of, 4-of]
-    crown: [144, 720],    // [3-of, 4-of]  ← 4-of crown = JACKPOT
+    crown: [144, 720],    // [3-of, 4-of]  (plain fruit win — the JACKPOT tiers come from the gate below)
     wild:  [80, 480],     // [3-of, 4-of]
   },
+  // --- JACKPOT GATE (2026-12 rework) — the four named tiers (MINOR/MAJOR/MEGA/JACKPOT)
+  //     are NO LONGER fruit combos (crown/high/wild 3-4-of). They land ONLY when this
+  //     flat per-spin gate fires, at these "1 in N spins" odds per machine — ~100×
+  //     rarer than the old combos, so a tier landing actually FEELS like a jackpot.
+  //     Fruit wins are plain MINI wins again; the 🎁 pinwheel BONUS is untouched.
+  //     TUNABLE: raise a denominator to make that tier rarer (rollJackpotGate is the
+  //     single consumer). LUCKY CHARM (shop, SLOTS ONLY) multiplies each tier's
+  //     chance by 1/(1 − 1%·level): L1 1/1000→1/990, L5 1/1000→1/950, 1/25000→1/23750.
+  JACKPOT_RARITY: {
+    classic: { MINOR: 1000, MAJOR: 5000, MEGA: 10000, JACKPOT: 25000 },
+    voltage: { MINOR: 1500, MAJOR: 6000, MEGA: 12000, JACKPOT: 30000 },
+    fortune: { MINOR: 1000, MAJOR: 5000, MEGA: 10000, JACKPOT: 25000 },
+  },
+  LUCK_JACKPOT_PER_LEVEL: 0.01, // Lucky Charm (shop): +1% jackpot chance per level (L5 = +5%) — SLOTS ONLY
   LINE_OPTIONS: [1, 3, 5, 10, 16],      // active-payline choices (first N of PAYLINE_DEFS)
   BET_PER_LINE_OPTIONS: [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2000, 5000, 10000], // denomination choices
   // Top rungs reach the Wildarnas 25,000 base max bet EXACTLY (5 × 5000) and carry
@@ -263,7 +281,8 @@ const CONFIG = {
   // bonus is a rare big hit, and RTP stays in the 0.90–0.95 band for every
   // machine × line count.
   SCAT_BONUS_SCALE: 'perline',   // 'perline' = side × bet-per-line (NOT total bet)
-  LUCK_PAYOUT_BUMP: 1.05,        // Lucky Charm: ×1.05 every payout (exploit-proof; EV stays < 1.0)
+  // LUCK_PAYOUT_BUMP retired: Lucky Charm (shop `luck`) no longer multiplies payouts.
+  // It is now a JACKPOT ODDS boost (see LUCK_JACKPOT_PER_LEVEL + rollJackpotGate).
   // --- UPGRADES (coin sinks; yours UNTIL RESET — a reset wipes them, like everything else) —
   // separate from BOOSTS on purpose: boosts are timed tickets, upgrades last the whole run. ---
   UPGRADES: [
@@ -274,6 +293,8 @@ const CONFIG = {
       desc: 'Raise YOUR personal max bet by +1,000 XP in ALL THREE games (slots, garden, arena). Tied to you, not a zone — up to +5,000 total (5 purchases), and you can NEVER lose it to level drops, even if you drop zones (a reset wipes it, like everything else). The well\u2019s BET RAISER is the same +1K step.' },
     { id: 'afkspins',  name: 'SPIN WHILE AWAY', icon: '🌀', price: 500000,   rarity: 'epic',
       desc: 'Bank 100 spins that fire automatically while you are away (AFK). Live machine, multiplier and bet, on your selected skill. Wins bank XP, loot and coins; losses cost XP. Jackpots never land while you are away — they only hit on live spins. Banks stack.' },
+    { id: 'plantaway', name: 'PLANT WHILE AWAY', icon: '🌼', price: 500000,   rarity: 'epic',
+      desc: 'Bank 100 plantings that fire automatically while you are away (AFK), on your selected skill, across all 3 garden games. Wins bank XP and coins; losses cost XP. The 5× BLACK FLOWER never blooms while you are away — it only opens on live plantings. FLOWER GARDEN ONLY (never the Duel Arena). Banks stack.' },
     { id: 'autofast',  name: 'SLOT FAST',       icon: '⏩',  price: 1000000,  rarity: 'epic',
       desc: 'Yours until you reset: every SLOT spin snaps straight to the result — no more waiting on the reels. Bonus rounds still play out in full for the tension. (The Flower Garden has its own GARDEN FAST toggle — same idea, its own switch.)' },
     { id: 'gardenfast', name: 'GARDEN FAST',     icon: '🌸',  price: 1000000,  rarity: 'epic',
@@ -285,6 +306,8 @@ const CONFIG = {
   MAXBET_BONUS_MAX: 5000,      // MAX BET cap: +5,000 TOTAL across purchases (5 buys) — shop, well + tickets all clamp here
   AFK_SPINS_BATCH: 100,        // SPIN WHILE AWAY: spins banked per purchase
   AFK_SPIN_INTERVAL_MS: 3000,  // one banked AFK spin every 3s while away
+  AFK_PLANT_BATCH: 100,        // PLANT WHILE AWAY: plantings banked per purchase
+  AFK_PLANT_INTERVAL_MS: 3000, // one banked away-planting every 3s while away
   AUTOFAST_SETTLE_MS: 120,     // SLOT FAST: the (tiny) settle wait after the reels snap
   /* ============================================================
      WISHING WELL — the Shop's coin-sinker crate (the "big offer").
@@ -482,7 +505,7 @@ const CONFIG = {
   SLOT_MACHINES: [
     {
       id: 'classic', name: 'CLASSIC', icon: '🎰', tag: 'STEADY ODDS', accent: '#f5c542',
-      desc: 'The Red Bridge workhorse. The shared fruit paytable, a big 👑 crown JACKPOT — and the steadiest 🎁 BONUS pinwheel.',
+      desc: 'The Red Bridge workhorse. The shared fruit paytable, the four rare JACKPOT tiers 🥈→👑 — and the steadiest 🎁 BONUS pinwheel.',
       progressive: false,
       pinwheel: [10, 20, 30, 40], // sides pay × bet-per-line (real-slot bonus); avg 25
     },
@@ -516,7 +539,7 @@ const CONFIG = {
     },
     {
       id: 'fortune', name: 'FORTUNE', icon: '👑', tag: 'PROGRESSIVE POT', accent: '#ff5d6c',
-      desc: 'Every spin feeds the FORTUNE POT. The 👑 crown 4-of-a-kind JACKPOT pays the whole pot on top of the 720×. Maxed (120) skills neither feed nor take the pot.',
+      desc: 'Every spin feeds the FORTUNE POT. A 👑 JACKPOT-tier win pays the whole pot on top of the 720×. Maxed (120) skills neither feed nor take the pot.',
       progressive: true,
       pinwheel: [10, 20, 30, 45], // sides pay × bet-per-line; avg 26.25
     },
@@ -1737,6 +1760,7 @@ function startAfkEngine() {
 function afkTick() {
   if (!state || !state.afk) return;
   if (typeof afkSpinsTick === 'function') afkSpinsTick(); // SPIN WHILE AWAY: banked spins fire while you're away
+  if (typeof afkPlantTick === 'function') afkPlantTick(); // PLANT WHILE AWAY: banked plantings fire while you're away
   if (!afkRunning()) { renderAfkBadge(); return; }
   const sk = state.afk.skill;
   const m = (METHODS[sk] || []).find(x => x.id === state.afk.method);
@@ -1800,9 +1824,13 @@ function rememberTrainSelection(skill, methodId) {
    Fixed, learnable tiers:
      LOW    = cherry · orange · lemon · grapes
      MID    = watermelon · bell · star · top-hat
-     HIGH   = money-bag · lucky-7 · crown      ← the jackpots
+     HIGH   = money-bag · lucky-7 · crown      ← big FRUIT wins (plain MINI wins)
      WILD   = joker                            ← substitutes any face
-     BONUS  = gift 🎁                          ← 3 on the line = BONUS ROUND (pinwheel) */
+     BONUS  = gift 🎁                          ← 3 on the line = BONUS ROUND (pinwheel)
+
+     The JACKPOT tiers (MINOR/MAJOR/MEGA/JACKPOT) are NOT fruit combos — they land
+     only when the JACKPOT GATE fires (CONFIG.JACKPOT_RARITY) and paint their own
+     dedicated reel face on the winning line (JACKPOT_FACES below). */
 const CLASSIC_SYMS = [
   { i: 'c_cherry',     icon: '🍒', name: 'Cherry',     cls: 'low'  },
   { i: 'c_orange',     icon: '🍊', name: 'Orange',     cls: 'low'  },
@@ -1834,10 +1862,26 @@ const UNIVERSAL_SYMS = WILDS; // the WILD rides every machine
    so the reels stay ONE learnable paytable and the face always reads as
    "something special just happened". Reel-only — never an item, never loot. */
 const BLESS_SYM = { i: 'c_bless', icon: '✨', name: 'BLESSING', cls: 'bless' };
+/* The four dedicated JACKPOT faces — one per tier (the "coloured reel icon" each
+   jackpot carries, like a real slot). Deliberately NOT part of CLASSIC_SYMS: they
+   can only ever land when the JACKPOT GATE fires in rollResult (painted onto the
+   winning line), so the reels stay ONE learnable fruit paytable and every tier
+   still reads as "something big just happened". They pay nothing on a line by
+   themselves — the tier's own payout is the gate's (see jackpotTiersFor). */
+const JACKPOT_FACES = {
+  MINOR:   { i: 'j_minor',   icon: '🥈', name: 'MINOR JACKPOT', cls: 'jackpot' },
+  MAJOR:   { i: 'j_major',   icon: '🥇', name: 'MAJOR JACKPOT', cls: 'jackpot' },
+  MEGA:    { i: 'j_mega',    icon: '💎', name: 'MEGA JACKPOT',  cls: 'jackpot' },
+  JACKPOT: { i: 'j_jackpot', icon: '👑', name: 'GRAND JACKPOT', cls: 'jackpot' },
+};
 function symMeta(id) {
   const s = CLASSIC_SYMS.find(x => x.i === id);
   if (s) return s;
-  return id === BLESS_SYM.i ? BLESS_SYM : null;
+  if (id === BLESS_SYM.i) return BLESS_SYM;
+  for (const t of Object.keys(JACKPOT_FACES)) {
+    if (JACKPOT_FACES[t].i === id) return JACKPOT_FACES[t];
+  }
+  return null;
 }
 function symIcon(id) {
   const s = symMeta(id);
@@ -1905,7 +1949,8 @@ function randFace() {
 /* Per-line payout in BET-PER-LINE units. base = first non-WILD (all-WILD →
    WILD). A scatter base pays 0 (it's the bonus trigger, not a line symbol).
    run = consecutive faces from the left that are base or WILD. Low fruits pay
-   on 2/3/4-of; every other class pays on 3/4-of (4-of crown = the JACKPOT). */
+   on 2/3/4-of; every other class pays on 3/4-of (every fruit win is a plain
+   MINI win — the JACKPOT tiers come from the gate, not the fruit lines). */
 /* PER-MACHINE PAYTABLE — VOLTAGE pays its own (bigger) values; any machine
    without a `paytable` uses the shared steady table (CONFIG.PAYTABLE). */
 function machinePaytable(id) {
@@ -1954,19 +1999,19 @@ function evaluateGrid(grid, count, machineId = null) {
   return { linePays, total, scatterCount, bonus, winLineIds };
 }
 /* Tier naming for FX + the tier-targeted blessings (b_double / b_bloodline).
-   Priority: BONUS (scatter) > JACKPOT (crown 4-of) > MEGA > MAJOR > MINOR >
-   MINI > LOSS. A crown 3-of reads as MAJOR (pays 144); a crown 4-of is the
-   JACKPOT (pays 720).
-   NOTE: "MINI" is the INTERNAL name for a regular fruit win (low-fruit 3/4-of).
-   Players see it as a plain "WIN" — it is NOT one of the named JACKPOT tiers
-   (MINOR/MAJOR/MEGA/JACKPOT). Never rename the keys below: boostedPay(), the
-   blessings and test.js all key off them. */
+   2026-12 GATE REWORK: the fruit lines pay FRUIT only — every paying line is a
+   plain MINI win. The named JACKPOT tiers (MINOR/MAJOR/MEGA/JACKPOT) come ONLY
+   from the JACKPOT GATE in rollResult (CONFIG.JACKPOT_RARITY) and paint their
+   dedicated reel face. Priority: JACKPOT tier (gate) > BONUS (scatter) > MINI >
+   LOSS. NOTE: "MINI" is the INTERNAL name for a regular fruit win — players see
+   it as a plain "WIN"; it is NOT one of the named JACKPOT tiers. Never rename
+   the keys below: boostedPay(), the blessings and test.js all key off them. */
 const TIER_RANK = { LOSS: 0, MINI: 1, MINOR: 2, MAJOR: 3, MEGA: 4, JACKPOT: 5 };
 function tierForLine(base, run) {
   const cls = SYMBOL_CLASS[base];
-  if (cls === 'crown') return run >= 4 ? 'JACKPOT' : 'MAJOR';
-  if (cls === 'high' || cls === 'wild') return run >= 4 ? 'MEGA' : 'MAJOR';
-  if (cls === 'mid') return 'MINOR';
+  if (cls === 'jackpot') return 'LOSS'; // gate faces pay via the gate, never via a fruit line
+  if (cls === 'bonus' || cls === 'bless') return 'LOSS';
+  if (cls === 'crown' || cls === 'high' || cls === 'wild' || cls === 'mid') return 'MINI';
   if (cls === 'low') return 'MINI';
   return 'LOSS';
 }
@@ -2044,6 +2089,7 @@ function freshState() {
     //  past zone peak after demotion; ceilings only persist via LIFETIME ZONE locks, the
     //  Wildarnas clause, or MAX BET upgrades. Old saves carrying the field: dropped on load.)
     afkSpins: 0,                  // SPIN WHILE AWAY: banked AFK spins
+    afkPlants: 0,                 // PLANT WHILE AWAY: banked AFK flower garden plantings (FLOWER GARDEN ONLY)
     freeSpins: 0,                 // banked free slot spins (✨ Free Spin Storm blessing; cap FREE_SPIN_CAP)
     pets: {},                     // skill id -> true, when that skill's pet is discovered (each = +5% XP & loot)
     capes: {},                    // MASTERY CAPE: skill id -> cape LEVEL (1 = earned at 99 → +1% winnings, 2 = upgraded at 120 → +2%). XP locks at 120. Legacy `true` reads as L1.
@@ -3059,7 +3105,9 @@ function boostedPay(basePay, name, opts) {
   if (boostActive('b_tornado')) m *= 2; // BLESSING TORNADO: every payout ×2
   if (boostActive('b_bloodline') && (name === 'MEGA' || name === 'JACKPOT')) m *= 4; // JACKPOT BLOODLINE
   m *= (1 + capeWinFraction()); // CAPE BONUS: +1% more slot winnings per cape level (L1 = 1×, L2 = 2×); no-op with 0 capes
-  if (boostLevel('luck')) m *= (1 + ((CONFIG.LUCK_PAYOUT_BUMP || 1.05) - 1) * boostFraction('luck')); // LUCKY CHARM: +5% at L5, scales by level
+  // LUCKY CHARM (shop `luck`) is NOW AN ODDS BOOST, not a payout multiplier:
+  // it makes each named jackpot tier +1%/level MORE LIKELY (L5 = +5%) via
+  // rollJackpotGate(). Payout math here is untouched — see CONFIG.LUCK_JACKPOT_PER_LEVEL.
   // WISHING WELL — LUCKY CHARM (well): next 20 spins payout ×1.15 · GOLDEN TOUCH: every win ×2
   if (wellLuckyActive()) m *= CONFIG.WISHING_WELL.LUCKY_MULT;
   if (wellGoldenActive()) m *= CONFIG.WISHING_WELL.GOLDEN_MULT;
@@ -3262,7 +3310,7 @@ function toggleBlessAuto() {
 const BUFF_SCOPE = {
   xp: 'TRAIN', speed: 'TRAIN', afk: 'TRAIN · AFK',
   loot: 'SLOTS', luck: 'SLOTS', payout: 'SLOTS', protect: 'SLOTS + FLOWER',
-  bloom: 'FLOWER', darkpetal: 'FLOWER', truecall: 'FLOWER',
+  bloom: 'FLOWER', darkpetal: 'FLOWER', truecall: 'FLOWER', flowercoins: 'FLOWER',
 };
 /* Wishing Well grants → tray entries. `u` = optional window key (expires if the
    window lapses before the charges are spent). Descriptions show the EXACT value
@@ -3321,6 +3369,8 @@ function collectActiveBuffs() {
     out.push({ key: 'bank:freeSpins', icon: '🌀', name: 'FREE SPINS', desc: 'Banked free slot spins — full payout at your bet, zero XP risked', scope: 'SLOTS', source: '✨ STAR', cls: 'bank', uses: state.freeSpins });
   if ((state.afkSpins || 0) > 0)
     out.push({ key: 'bank:afkSpins', icon: '🎟️', name: 'SPIN WHILE AWAY', desc: 'Banked spins that fire while you are away (jackpots never land while away)', scope: 'AFK', source: 'SHOP · WELL', cls: 'bank', uses: state.afkSpins });
+  if ((state.afkPlants || 0) > 0)
+    out.push({ key: 'bank:afkPlants', icon: '🌼', name: 'PLANT WHILE AWAY', desc: 'Banked flower-garden plantings that fire while you are away (the 5× BLACK FLOWER never blooms while away)', scope: 'FLOWER', source: 'SHOP · WELL', cls: 'bank', uses: state.afkPlants || 0 });
   // 4) Wishing Well — timed windows
   const w = state.well;
   if (w) {
@@ -3865,6 +3915,11 @@ function buyUpgrade(id) {
     state.coins -= u.price;
     state.afkSpins = (state.afkSpins || 0) + CONFIG.AFK_SPINS_BATCH;
     showToast('🌀 SPINS BANKED', `${state.afkSpins} spins will fire while you're away.`);
+  } else if (u.id === 'plantaway') {
+    if ((state.coins || 0) < u.price) { showToast('NOT ENOUGH COINS', `Need ${fmt(u.price)} 🪙 for PLANT WHILE AWAY.`); return; }
+    state.coins -= u.price;
+    state.afkPlants = (state.afkPlants || 0) + CONFIG.AFK_PLANT_BATCH;
+    showToast('🌼 PLANTS BANKED', `${state.afkPlants} plantings will fire in the FLOWER GARDEN while you're away.`);
   } else {
     return;
   }
@@ -6759,12 +6814,18 @@ function renderSlots() {
    A plain fruit win is NOT a jackpot and is deliberately NOT listed here.
    Lives in the box the old heat-streak meter used to occupy. Values are shown WITHOUT
    running heat — heat only ever bumps BASIC wins (MINI/MINOR/MAJOR) and is kept off
-   the big tiers, so the strip stays stable and the heat mechanic stays low-key. */
+   the big tiers, so the strip stays stable and the heat mechanic stays low-key.
+
+   TRIGGER: the four named tiers land ONLY via the JACKPOT GATE (rollJackpotGate,
+   CONFIG.JACKPOT_RARITY — roughly 1/1,000 to 1/25,000 per machine). The `unit`
+   below is each tier's PAYMENT FLOOR (× bet-per-line): the gate paints that tier's
+   dedicated face on a winning line and computeTierGross pays at least the floor.
+   Fruit combos no longer name a tier — every plain fruit win is a MINI. */
 const JACKPOT_TIERS = [
-  { name: 'MINOR',   icon: '🥈', cls: 'jk-minor',   unit: CONFIG.PAYTABLE.mid[1] },   // bell 4-of → 70×
-  { name: 'MAJOR',   icon: '🥇', cls: 'jk-major',   unit: Math.max(CONFIG.PAYTABLE.high[0], CONFIG.PAYTABLE.wild[0], CONFIG.PAYTABLE.crown[0]) }, // best 3-of → 144×
-  { name: 'MEGA',    icon: '💎', cls: 'jk-mega',    unit: Math.max(CONFIG.PAYTABLE.high[1], CONFIG.PAYTABLE.wild[1]) }, // lucky-7 / money-bag 4-of → 480×
-  { name: 'JACKPOT', icon: '👑', cls: 'jk-jackpot', unit: CONFIG.PAYTABLE.crown[1] }, // crown 4-of → 720×
+  { name: 'MINOR',   icon: '🥈', cls: 'jk-minor',   unit: CONFIG.PAYTABLE.mid[1] },   // floor 70×
+  { name: 'MAJOR',   icon: '🥇', cls: 'jk-major',   unit: Math.max(CONFIG.PAYTABLE.high[0], CONFIG.PAYTABLE.wild[0], CONFIG.PAYTABLE.crown[0]) }, // floor 144×
+  { name: 'MEGA',    icon: '💎', cls: 'jk-mega',    unit: Math.max(CONFIG.PAYTABLE.high[1], CONFIG.PAYTABLE.wild[1]) }, // floor 480×
+  { name: 'JACKPOT', icon: '👑', cls: 'jk-jackpot', unit: CONFIG.PAYTABLE.crown[1] }, // floor 720×
 ];
 /* MACHINE-AWARE TIER UNITS — the tier NAMES are identical on every machine
    (lifetime counts + achievements key off the names), but a machine with its
@@ -7756,6 +7817,7 @@ function wellTicketPool() {
     else if (u.id === 'lifetime') owned = state.wildarnasUnlocked === true || (!!(zo && state.lifetime && state.lifetime[zo.id]) && ZONES.every(z => state.lifetime[z.id]));
     else if (u.id === 'maxbet') owned = (state.maxBetBonus || 0) >= (CONFIG.MAXBET_BONUS_MAX || 5000); // repeatable — claimable until the +5K TOTAL cap is reached (at the cap a no-op claim is worse than the refund choice)
     else if (u.id === 'afkspins') owned = (state.afkSpins || 0) > 0;
+    else if (u.id === 'plantaway') owned = (state.afkPlants || 0) > 0;
     else if (u.id === 'gardenfast') owned = !!state.gardenfast; // owned GARDEN FAST drops out of the pool (the ticket's empty-pool duplicate condition becomes reachable)
     if (!owned) pool.push({ kind: 'upgrade', id: u.id, icon: u.icon, name: u.name, desc: u.desc, note: u.id === 'maxbet' ? 'repeatable · +1K (up to +5K total)' : 'until reset' });
   }
@@ -10348,7 +10410,9 @@ function finishFlower(res, token, bet, why, game, ctx) {
   // NO coins (farm mode) — the garden can't be a coin farm either.
   let winCoins = 0;
   if (payout > 0 && !skillIsMaxed(skill)) {
-    winCoins = Math.max(1, Math.round(payout * CONFIG.COIN_RATE_WIN * zoneCoinMult()));
+    // COIN BLOOM (shop, FLOWER ONLY): +2%/level, +10% at L5 — multiplies the flower coin reward.
+    const coinBloom = 1 + (CONFIG.FLOWER_COINS_BONUS || 0) * (typeof boostFraction === 'function' ? boostFraction('flowercoins') : 0);
+    winCoins = Math.max(1, Math.round(payout * CONFIG.COIN_RATE_WIN * zoneCoinMult() * coinBloom));
     addCoins(winCoins);
   }
   // WISHING WELL — settle the wishes this garden gamble spent. Consumed at SETTLEMENT,
@@ -10683,6 +10747,92 @@ function afkSpinOnce() {
   if (typeof checkAchievements === 'function') checkAchievements();
   return { outcome: outcome.name, staked };
 }
+/* ---------------- PLANT WHILE AWAY (banked AFK plantings) ----------------
+   The garden-side twin of SPIN WHILE AWAY: buy 100 at a time. While the player
+   is AWAY (no input for AFK_IDLE_MS), one banked planting fires every
+   AFK_PLANT_INTERVAL_MS — a HEADLESS round of the FLOWER GARDEN (the three
+   games round-robin), at the player's selected bet, on the selected skill.
+   FLOWER GARDEN ONLY: the Duel Arena is never touched. Wins bank XP + coins;
+   losses cost XP (the XP SHIELD still applies). AWAY-PLANT RULE: the 5× BLACK
+   FLOWER jackpot NEVER blooms while away (the rng below can't roll it). Well
+   one-shots are never CONSUMED on the away path. Plantings are held — never
+   consumed — when the skill can't cover 1 XP. */
+let _afkPlantClock = 0;
+let _afkPlantSeq = 0;
+function afkPlantTick() {
+  if (!state || (state.afkPlants || 0) < 1) return;
+  if (typeof userPresent !== 'function' || userPresent()) return; // only while away
+  if (typeof flowerG1 !== 'function') return; // sandbox guard
+  _afkPlantClock += CONFIG.TICK_MS;
+  if (_afkPlantClock < (CONFIG.AFK_PLANT_INTERVAL_MS || 3000)) return;
+  _afkPlantClock = 0;
+  afkPlantOnce();
+}
+function afkPlantOnce() {
+  if (!state) return null;
+  const skill = state.selectedSkill;
+  if (!state.skills[skill]) return null;
+  const xp = Math.floor(state.skills[skill].xp || 0);
+  if (xp < 1) return null;
+  _afkPlantSeq = (_afkPlantSeq || 0) + 1;
+  const game = ['g1', 'g2', 'g3'][(_afkPlantSeq - 1) % 3]; // round-robin the 3 garden games
+  let call = null, picks = null;
+  if (game === 'g1') call = (Math.random() < 0.5) ? 'red' : 'blue';
+  else if (game === 'g2') {
+    const n = CONFIG.FLOWER.COLORS.length;
+    picks = [0, 1, 2].map(() => CONFIG.FLOWER.COLORS[Math.floor(Math.random() * n) % n].id);
+  }
+  const bet = Math.max(1, Math.min(((typeof flowers !== 'undefined' && flowers && flowers.bet) || 1), xp, flowerCap()));
+  const pBlack = flowerBlackP();
+  const rngNoBlack = () => { let v; do { v = Math.random(); } while (v < pBlack); return v; }; // AWAY-PLANT RULE: no 5× BLACK FLOWER
+  const ctx = { game, bet, call: call, picks: picks ? picks.slice() : [] };
+  if (game === 'g1') ctx.res = flowerG1(call, rngNoBlack);
+  else if (game === 'g2') ctx.rolls = [flowerG2Seed(rngNoBlack), flowerG2Seed(rngNoBlack), flowerG2Seed(rngNoBlack)];
+  else { ctx.player = flowerG3Player(rngNoBlack); ctx.house = flowerDraw(5); }
+  const w = state.well || null;
+  const savedFate = w ? (w.handFate || 0) : 0;
+  if (w) w.handFate = 0; // HAND OF FATE one-shot: never CONSUMED on the away path
+  let out;
+  try { out = computeFlowerOutcome(ctx); }
+  finally { if (w) w.handFate = savedFate; }
+  const mult = (out && out.res && out.res.mult) || 0;
+  const payout = flowerPay(bet, mult);
+  const xpBefore = state.skills[skill].xp;
+  removeXP(skill, bet);
+  const stakeLost = Math.max(0, xpBefore - state.skills[skill].xp);
+  statBump('flowerGambled', bet);
+  if (payout > 0) {
+    addXP(skill, payout);
+    statBump('flowerWinnings', payout); statMax('flowerBest', payout);
+    statBump('flowerWins');
+    if (game === 'g1') statBump('flowerWinsG1');
+    else if (game === 'g2') statBump('flowerWinsG2');
+    else statBump('flowerWinsG3');
+    if (!skillIsMaxed(skill)) {
+      const coinBloom = 1 + (CONFIG.FLOWER_COINS_BONUS || 0) * (typeof boostFraction === 'function' ? boostFraction('flowercoins') : 0);
+      addCoins(Math.max(1, Math.round(payout * CONFIG.COIN_RATE_WIN * zoneCoinMult() * coinBloom)));
+      if (w && (w.gardenRain || 0) > 0) {
+        const rain = Math.max(0, Math.round(bet * ((w.gardenRainPct || 0) / 100)));
+        if (rain > 0) state.coins = capCoinAdd(state.coins, rain);
+      }
+    }
+  } else {
+    statBump('flowerLosses');
+    if (game === 'g1') statBump('flowerLossesG1');
+    else if (game === 'g2') statBump('flowerLossesG2');
+    else statBump('flowerLossesG3');
+    // XP SHIELD: the player pays bet × shieldLostFraction() (L5 → 90%; none → 100%).
+    const keep = 1 - shieldLostFraction();
+    if (keep > 0) {
+      const back = Math.max(1, Math.round(stakeLost * keep));
+      state.skills[skill].xp = Math.min(CONFIG.MAX_XP, Math.max(1, state.skills[skill].xp + back));
+    }
+  }
+  state.afkPlants = Math.max(0, (state.afkPlants || 0) - 1);
+  scheduleSave();
+  if (typeof checkAchievements === 'function') checkAchievements();
+  return { game, bet, payout };
+}
 function afkGrantWin(sk, net, outcome, totalBet, potPay, isBonus) {
   applyNetXP(sk, net); // adds if >= 0, removes (120-floored) if < 0
   if (potPay > 0) addXP(sk, potPay);
@@ -10694,12 +10844,42 @@ function afkGrantWin(sk, net, outcome, totalBet, potPay, isBonus) {
   if (state.stats) state.stats.totalWinnings = (state.stats.totalWinnings || 0) + gained;
   bumpJackpot(outcome && outcome.name); // no-op on the away path (noJackpot guarantees a named tier never lands) — kept as the single choke point
 }
+/* JACKPOT GATE — the single source of the four NAMED jackpot tiers
+   (MINOR/MAJOR/MEGA/JACKPOT). One flat per-spin trigger (the same spirit as the
+   ✨ blessing's 1-in-250 face roll), tuned PER MACHINE in CONFIG.JACKPOT_RARITY —
+   every number lives in CONFIG so rarity can be re-tuned in one place. The fruit
+   lines themselves never yield a named tier anymore: every fruit win is a plain
+   MINI. Tiers are tested rarest-first (JACKPOT → MINOR) so a single gate roll
+   returns at most ONE tier.
+   LUCKY CHARM (shop, SLOTS ONLY) makes each tier MORE LIKELY TO HIT:
+   +1% per level (L1 → +1%, L5 → +5%) — the tier's denominator shrinks
+   (1/1000 → 1/990 at L1 … 1/950 at L5). It is an ODDS boost, never a payout
+   boost.
+   AWAY SPINS NEVER REACH THE GATE: rollResult passes noJackpot=true for SPIN
+   WHILE AWAY, and the gate is suppressed entirely — the four named tiers are
+   live + auto spins only (the FORTUNE pot therefore only grows while away).
+   Returns the tier name ('JACKPOT' | 'MEGA' | 'MAJOR' | 'MINOR') or null. */
+function rollJackpotGate(machineId) {
+  const rar = (CONFIG.JACKPOT_RARITY || {})[machineId] || null;
+  if (!rar) return null;
+  const lvl = (typeof boostLevel === 'function') ? boostLevel('luck') : 0;
+  const shrink = lvl > 0 ? Math.max(0.01, 1 - (CONFIG.LUCK_JACKPOT_PER_LEVEL || 0.01) * lvl) : 1;
+  for (const tier of ['JACKPOT', 'MEGA', 'MAJOR', 'MINOR']) {
+    const d = rar[tier];
+    if (!d || d <= 0) continue;
+    if (Math.random() < (1 / (d * shrink))) return tier;
+  }
+  return null;
+}
 /* ROLL-THEN-EVALUATE (real slot). Roll the 3×4 grid by per-reel FREQUENCY,
    then evaluate every ACTIVE payline left-to-right with WILDS + the fixed
    per-line paytable. The payout is the SUM of every paying line, in
    BET-PER-LINE units — multiple lines can win on one spin (a real-slot hallmark).
    `lineCount` = number of active paylines (first N of PAYLINE_DEFS); `betPerLine`
-   is the denomination (the payout units are scaled by it at the call site). */
+   is the denomination (the payout units are scaled by it at the call site).
+   The four NAMED jackpot tiers land ONLY via the JACKPOT GATE (rollJackpotGate,
+   CONFIG.JACKPOT_RARITY) — see there for the away-spin suppression + Lucky Charm
+   odds boost. forceMega (JACKPOT SUMMON) forces a MEGA gate tier. */
 function rollResult(skill = null, machineId = null, lineCount = 5, betPerLine = 10, forceMega = false, noJackpot = false) {
   const machine = machineId ? machineById(machineId)
     : (typeof state !== 'undefined' && state && state.machine) ? activeMachine()
@@ -10733,6 +10913,24 @@ function rollResult(skill = null, machineId = null, lineCount = 5, betPerLine = 
       name = 'LOSS';
     }
   }
+  // JACKPOT GATE — the four NAMED tiers land ONLY here (rollJackpotGate /
+  // CONFIG.JACKPOT_RARITY). Away spins (noJackpot) never reach the gate. When a
+  // tier fires, its DEDICATED jackpot face (JACKPOT_FACES) is painted onto the
+  // first active payline — the "coloured reel icon" of the win — and the tier's
+  // own floor payout (computeTierGross) is the prize; any fruit lines that also
+  // landed still pay as extra credit. The gate line leads winLineIds so the
+  // highlight + settle FX land on it.
+  let gateTier = null;
+  if (!noJackpot) {
+    gateTier = forceMega ? 'MEGA' : rollJackpotGate(machine.id);
+    if (gateTier) {
+      const firstLine = activeLinesFor(lineCount)[0];
+      for (let c = 0; c < 4; c++) grid[firstLine.rows[c]][c] = JACKPOT_FACES[gateTier].i;
+      ev = evaluateGrid(grid, lineCount, machine.id); // gate faces pay 0 on a line — the tier floor pays
+      ev.winLineIds = [firstLine.id].concat(ev.winLineIds.filter(x => x !== firstLine.id));
+      name = gateTier;
+    }
+  }
   let outcome = {
     name,
     linePays: ev.linePays,
@@ -10747,34 +10945,16 @@ function rollResult(skill = null, machineId = null, lineCount = 5, betPerLine = 
   // when the ~1-in-250 trigger fires and no timed blessing is active (a free gift,
   // never a payout — EV-neutral, so the hidden house edge is untouched).
   let blessed = false;
-  if (canRollBlessing() && Math.random() < (CONFIG.ROGUE_CHANCE || 0)) {
+  // The gate's faces own the winning line — the ✨ must never paint over them.
+  if (!gateTier && canRollBlessing() && Math.random() < (CONFIG.ROGUE_CHANCE || 0)) {
     blessed = true;
     const rows = PAYLINE_DEFS[0].rows; // the middle straight
     grid[rows[1]][1] = BLESS_SYM.i;
     grid[rows[2]][2] = BLESS_SYM.i;
     grid[rows[3]][3] = BLESS_SYM.i;
   }
-  // JACKPOT SUMMON — GUARANTEE MEGA or better on this spin. If the natural roll fell
-  // short, pin the first ACTIVE payline to a Lucky-7 4-of-a-kind (a true MEGA) and
-  // re-evaluate. Done AFTER the cosmetic blessing trigger so the guaranteed line is what
-  // the reels actually show (no ✨ overwriting the 7s), and the blessing is retired so
-  // the summon stands on its own (no double-dip, no orphaned blessing round).
-  if (forceMega && wellTierRank(outcome.name) < 4) {
-    blessed = false;
-    const firstLine = activeLinesFor(lineCount)[0]; // always the middle straight
-    for (let c = 0; c < 4; c++) grid[firstLine.rows[c]][c] = 'c_seven';
-    ev = evaluateGrid(grid, lineCount, machine.id);
-    name = deriveOutcomeName(ev.linePays, ev.bonus);
-    outcome = {
-      name,
-      linePays: ev.linePays,
-      totalUnits: ev.total,
-      scatterCount: ev.scatterCount,
-      bonus: ev.bonus,
-      bonusSide: ev.bonus ? (machine.pinwheel || [10, 30, 90, 110]) : null,
-      winLineIds: ev.winLineIds,
-    };
-  }
+  // (JACKPOT SUMMON's forceMega guarantee is handled by the JACKPOT GATE above —
+  // it forces a MEGA tier + paints the MEGA face. No separate re-pin block needed.)
   // Build strips. LAYOUT: [17 random, TOP, MIDDLE, BOTTOM, trailing randoms].
   // Strip index STRIP_RANDOM_CELLS (18) settles on the MIDDLE row. grid[0]=top /
   // [1]=mid / [2]=bottom per reel, so a lit win-line crosses the winning faces
@@ -12089,6 +12269,8 @@ function renderShop() {
             : `UP TO +${fmt(CONFIG.MAXBET_BONUS_MAX)} TOTAL`;
     } else if (u.id === 'afkspins') {
       extra = `${state.afkSpins || 0} SPINS BANKED`;
+    } else if (u.id === 'plantaway') {
+      extra = `${state.afkPlants || 0} PLANTS BANKED · FLOWER GARDEN ONLY`;
     }
     const afford = (state.coins || 0) >= u.price;
     const fastOwnedToggle = (isFast && owned);
@@ -12133,6 +12315,7 @@ function renderShop() {
     if (u.id === 'lifetime') return !!(state.lifetime && state.lifetime[zo.id]);
     if (u.id === 'maxbet') return (state.maxBetBonus || 0) > 0;
     if (u.id === 'afkspins') return (state.afkSpins || 0) > 0;
+    if (u.id === 'plantaway') return (state.afkPlants || 0) > 0;
     return false;
   }).length;
   list.appendChild(shopGroup('upgrades', '🏆', 'Upgrades · until reset', ownU > 0 ? `${ownU} owned` : `${CONFIG.UPGRADES.length} available`, upgBody));
@@ -12486,7 +12669,7 @@ function renderHelp() {
     { cls: 'low',   name: 'LOW FRUITS',   pays: '2 · 3 · 4 of a kind',              vals: CONFIG.PAYTABLE.low,   rowCls: 't-mini' },
     { cls: 'mid',   name: 'MID FRUITS',   pays: '3 · 4 of a kind',                  vals: CONFIG.PAYTABLE.mid,   rowCls: 't-minor' },
     { cls: 'high',  name: 'HIGH SYMBOLS', pays: '3 · 4 of a kind',                  vals: CONFIG.PAYTABLE.high,  rowCls: 't-major' },
-    { cls: 'crown', name: 'CROWN',        pays: '3 · 4 of a kind (4 = the JACKPOT)', vals: CONFIG.PAYTABLE.crown, rowCls: 't-jack' },
+    { cls: 'crown', name: 'CROWN',        pays: '3 · 4 of a kind (top plain-fruit win)', vals: CONFIG.PAYTABLE.crown, rowCls: 't-jack' },
     { cls: 'wild',  name: 'WILD',         pays: '3 · 4 of a kind · substitutes any face', vals: CONFIG.PAYTABLE.wild, rowCls: 't-wild' },
   ];
   const tableSec = document.createElement('div');
@@ -12566,7 +12749,7 @@ function renderHelp() {
       ${m.progressive ? `<div class="pay-row t-jack">
         <div class="pay-left">
           <div class="pay-tier">FORTUNE POT</div>
-          <div class="pay-pattern">every FORTUNE spin feeds it 1% of your bet — a 👑 crown 4-of-a-kind JACKPOT pays the whole pot on top of the 720×</div>
+          <div class="pay-pattern">every FORTUNE spin feeds it 1% of your bet — a 👑 JACKPOT-tier win pays the whole pot on top of the 720×</div>
           <div class="pay-syms"><span class="sym-chip">👑</span><span class="sym-chip">👑</span><span class="sym-chip">👑</span><span class="sym-chip">👑</span></div>
         </div>
         <div class="pay-right"><div class="pay-mult">POT</div><div class="pay-net">maxed (120) skills neither feed nor take it</div></div>
