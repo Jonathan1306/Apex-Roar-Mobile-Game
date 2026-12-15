@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261217d">
+<link rel="stylesheet" href="styles.css?v=20261217h">
 </head>
 <body>
 <div id="app">
@@ -332,7 +332,6 @@
         <button id="btn-spin" class="spin-btn">SPIN</button>
         <button id="btn-auto" class="auto-btn">AUTO
 <span>OFF</span></button>
-        <span id="afk-spin-chip" class="afk-spin-chip hidden" title="Spins banked — they fire automatically while you're away">🌀 0</span>
       </div>
       <div class="odds-note">Real-slot math: the reels decide, the paytable pays. TOTAL BET = LINES × PER LINE — bigger bets light more of the board and pay more per win.<br><b>The catch:</b> with more lines lit, your stake is bigger, so a small line-win can still net <b>under</b> your total bet. Big bets = bigger swings — only risk what you're happy to lose.</div>
     </div>
@@ -553,6 +552,18 @@
       </div>
     </div>
 
+    <!-- ======================= XP & LEVELS (build 20261217h) =======================
+         Two collapsed dropdown menus (XP — HOW IT WORKS · XP LEVEL TABLE) that sit
+         JUST AFTER the TUTORIAL ISLAND section, per the user's ask. renderHelpXP()
+         in game.js builds them from the SAME XP_TABLE the game uses, so the table
+         can never drift from the machine. The table is a vertically scrollable list
+         (levels 1→120) styled after the wishing-well skill picker, capped so it
+         fits a phone. -->
+    <div class="help-section">
+      <div class="hs-title">📈 XP &amp; LEVELS</div>
+      <div id="help-xp" class="help-xp"></div>
+    </div>
+
     <div class="help-section">
       <div class="hs-title">📜 GAME RULES</div>
       <div id="help-paytable"></div>
@@ -598,7 +609,7 @@
         <li><b>Shop</b> boosts are timed and stackable — buy the same boost again to extend its timer: better odds, fatter payouts, double loot, an XP shield, faster actions, and an XP surge. Active buffs cap at 1h; Night Shift (AFK training) stacks up to 8h.</li>
         <li><b>Daily bonus</b> — claim once a day in the Shop. Consecutive days build your streak: 100 🪙 per streak day, up to 500 🪙.</li>
         <li><b>DOUBLE UP</b> — after any win, risk your net winnings on a fair coin toss: heads and they double — keep doubling on every heads, there's no limit — tails and they're gone — your stake comes back. The coin is fair, so the house edge never changes. Auto-spin banks wins instantly.</li>
-        <li><b>Daily grind</b> — complete 50 training actions in a day (Train tab, AFK grind, and offline all count) to claim 150 🪙 in the Shop. Resets at midnight.</li>
+        <li><b>Daily grind</b> — 5 levels a day in the Shop: 50 / 150 / 300 / 500 / 1,000 training actions (Train tab, AFK grind, and offline all count) pay 50 / 150 / 300 / 500 / 1,000 🪙. Collecting pays every level you have hit, and the counter keeps running to the next. Resets at midnight.</li>
         <li><b>Overnight training</b> — your last trained skill keeps grinding while you're away (welcome-back grant), at half speed / 2× the ticks, capped at 8h / 500 actions. It earns XP, items, and coins, so there's always a reason to check back the next day.</li>
       </ul>
       <div class="help-note">The house edge is hidden. Your luck is not. — odds tuned 49–51%</div>
@@ -908,7 +919,7 @@
   <div class="wp-card">
     <div class="wp-ico">🎫</div>
     <div class="wp-title">SHOP TICKET</div>
-    <div class="wp-sub">Claim ONE free item from the Shop — upgrades and blessing unlocks only, never temp boosts</div>
+    <div class="wp-sub">Claim ONE free item from the Shop — upgrades, blessing unlocks, or a Max-Bet Counter; never temp boosts</div>
     <div class="wp-list" id="well-ticket-list"></div>
     <div id="well-ticket-refund" class="wp-refund hidden">
       <div class="wp-refund-msg">You own every upgrade and blessing the gods can name. They offer a refund of your offering — <b>at least half</b> of what you gave.</div>
@@ -944,6 +955,6 @@
   </div>
 </div>
 
-<script src="game.js?v=20261217d"></script>
+<script src="game.js?v=20261217h"></script>
 </body>
 </html>

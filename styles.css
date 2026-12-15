@@ -19,6 +19,15 @@
   --red:#ff5d6c;
   --blue:#4da3ff;
   --violet:#a78bfa;
+  /* FLOWER GARDEN RESULT HIGHLIGHTS (ODDS OR EVENS rings + 50/50 verdict) — a
+     STATIC, standardised scheme, chosen so it can NEVER be mistaken for one of
+     the six bloom colours (red·orange·yellow·blue·teal·purple). White is not a
+     bloom; hot-magenta is a distinct "wrong" no bloom uses. These are NOT in the
+     god-skin blocks, so they stay identical on every ascension (god-skin only
+     re-tints the gold identity, never these). */
+  --fg-win:#e9eefb;     /* correct side (readok) — soft white ring + ✓ */
+  --fg-bonus:#ffffff;   /* exact match (readexact) — brighter DOUBLE white ring */
+  --fg-loss:#ff3d8b;    /* wrong side (readbad) — hot magenta ring + ✗ */
   --nav-h:64px;
   --safe-b:env(safe-area-inset-bottom,0px);
 }
@@ -442,6 +451,19 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .bd-row .bd-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
 .bd-row .bd-scope{font-size:9px;font-weight:800;letter-spacing:.08em;color:#8be9fd;border:1px solid rgba(139,233,253,.4);border-radius:999px;padding:2px 6px;}
 .bd-row .bd-meta{font-size:11px;font-weight:700;color:var(--gold2);}
+/* COUNTER PROGRESS BAR (build 20261217h) — the max-bet counter buffs (XP GLITCH /
+   ARMOUR TRIMMER) show a thin live fill bar toward the 250-bet goal so progress
+   is visible at a glance, not just in the "N/250" text. Sits between the desc
+   and the foot; the in-place tick in renderBuffTray() animates the fill. */
+.bd-row .bd-cbar{
+  height:6px;border-radius:999px;overflow:hidden;margin:1px 0 7px;
+  background:rgba(0,0,0,.35);border:1px solid rgba(var(--gold-rgb),.25);
+}
+.bd-row .bd-cbar-fill{
+  display:block;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,var(--gold-deep),var(--gold) 55%,var(--gold2));
+  box-shadow:0 0 8px rgba(var(--gold-rgb),.6);transition:width .35s ease;
+}
 /* source tints — the same language as the old chips (star blue / well violet / bank green) */
 .bd-row.bless{border-color:rgba(124,182,255,.55);border-left-color:#7cb6ff;background:linear-gradient(135deg,rgba(124,182,255,.16),rgba(124,182,255,.04));}
 .bd-row.bless .bd-name,.bd-row.bless .bd-meta{color:#9ecbff;}
@@ -1346,6 +1368,10 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .zc-bets{font-size:12px;font-weight:800;color:var(--gold2);letter-spacing:.04em;}
 .zc-desc{font-size:11px;color:var(--dim);font-weight:600;line-height:1.5;}
 .zc-maxbet{font-size:10.5px;font-weight:700;color:var(--dim2);}
+/* Part E (build 20261217e): the WILDARNAS frontier note — "can never be lost" —
+   styled to read as a special bonus fact (gold-tinted, slightly emphasized) while
+   keeping the same small type scale as the other zone-card lines. */
+.zc-never{font-size:10.5px;font-weight:800;color:var(--gold2);letter-spacing:.03em;line-height:1.5;}
 .zone-progress{margin-top:2px;}
 .zp-labels{display:flex;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--dim);margin-bottom:6px;}
 .zp-bar{height:10px;border-radius:5px;background:var(--panel2);overflow:hidden;border:1px solid var(--line);}
@@ -1584,6 +1610,18 @@ button.zone-chip:active{transform:scale(.96);box-shadow:0 1px 4px rgba(var(--gol
 .bc-status{font-size:10.5px;font-weight:800;color:var(--dim);letter-spacing:.03em;flex:0 1 auto;min-width:0;}
 .bc-status.on{color:var(--green);}
 .bc-status.poor{color:var(--red);}
+/* COUNTER PROGRESS BAR (build 20261217h) — the shop's max-bet counter cards
+   (XP GLITCH / ARMOUR TRIMMER) show a live fill bar toward the 250-bet goal
+   while a window is running, mirroring the buff-tray bar. */
+.boost-card .counter-bar{
+  height:8px;border-radius:999px;overflow:hidden;margin:8px 0 2px;
+  background:rgba(0,0,0,.35);border:1px solid rgba(var(--gold-rgb),.28);
+}
+.boost-card .counter-bar-fill{
+  display:block;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,var(--gold-deep),var(--gold) 55%,var(--gold2));
+  box-shadow:0 0 8px rgba(var(--gold-rgb),.6);transition:width .35s ease;
+}
 /* BUY MAX — the one-tap "straight to max level + max time" button. Same
    family as the single buy, but a hotter amber so the two reads instantly.
    Sizing is inherited from .bc-buy — always the same size as the single buy. */
@@ -2332,6 +2370,30 @@ button.hm-toggle{width:100%;border:none;background:transparent;cursor:pointer;co
    between each other (same as the .help-stats + .help-note breather elsewhere). */
 .help-note + #help-train-chains .help-group:first-child{margin-top:12px;}
 
+/* ================= HELP : XP & LEVELS (build 20261217h) =================
+   The XP LEVEL TABLE is a VERTICALLY SCROLLABLE list (levels 1→120) that must fit
+   a phone: height-capped with momentum scrolling, one compact row per level
+   (L# · cumulative XP · optional milestone badge). Row language mirrors the
+   wishing-well skill picker (.ws-row) — same soft card, same type scale. */
+.help-xp .help-list{margin:0;padding:0;list-style:none;}
+.xp-table{
+  max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  display:flex;flex-direction:column;gap:5px;padding:2px 4px 2px 2px;margin:2px -2px;
+}
+.xp-row{
+  display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,.045);border:1px solid rgba(var(--gold-rgb),.20);
+  border-radius:9px;padding:7px 11px;
+}
+.xp-lvl{flex:0 0 auto;min-width:40px;font-family:'Cinzel',serif;font-weight:900;font-size:13px;letter-spacing:.04em;color:var(--gold2);}
+.xp-req{flex:1 1 auto;min-width:0;text-align:right;font-weight:700;font-size:12.5px;letter-spacing:.02em;color:var(--text);}
+.xp-ms{
+  flex:0 0 auto;font-size:8.5px;font-weight:800;letter-spacing:.08em;white-space:nowrap;
+  color:#06231a;background:linear-gradient(135deg,#7cf3c8,#34d399);
+  border-radius:999px;padding:2.5px 8px;
+}
+.xp-ms-max{color:#2a1a02;background:linear-gradient(135deg,#ffe08a,#f08c1a);}
+
 /* ================= MACHINE ACCENT THEMING ================= */
 .machine{--accent:#f5c542; /* default; renderSlots() sets it per selected machine */}
 .machine.spinning .reel-frame{box-shadow:inset 0 8px 20px rgba(0,0,0,.7), 0 0 22px rgba(var(--gold-rgb),.45);}
@@ -2620,6 +2682,10 @@ button.hm-toggle{width:100%;border:none;background:transparent;cursor:pointer;co
 .help-stats + .help-note{margin-top:12px;}
 /* #25: a clear breath between the last achievement row and the milestones note */
 #help-achieve + .help-note{margin-top:14px;}
+/* Part D (build 20261217e): a uniform breath between the last PETS/CAPE note and
+   the dropdown block that follows it — the same 12px rhythm the TRAINING CHAINS
+   group and the YOUR RECORD stats already keep between their notes and cards. */
+.help-note + .help-petcap{margin-top:12px;}
 .hs-cell{
   background:var(--panel2);border:1px solid var(--line2);border-radius:12px;
   padding:10px 12px;display:flex;flex-direction:column;gap:3px;
@@ -2667,13 +2733,6 @@ button.hm-toggle{width:100%;border:none;background:transparent;cursor:pointer;co
 .hs-jk.jk-jackpot.hit{box-shadow:0 0 14px rgba(var(--gold-rgb),.3);}
 @media (max-width:380px){.hs-jk-ico{font-size:16px;}.hs-jk-val{font-size:13px;}}
 
-/* SPIN WHILE AWAY — banked-spin chip next to the spin controls (Slots tab) */
-.afk-spin-chip{
-  display:inline-flex;align-items:center;gap:4px;align-self:center;
-  font-size:11px;font-weight:800;color:var(--violet);letter-spacing:.05em;
-  background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.45);
-  border-radius:999px;padding:6px 12px;
-}
 /* --- ROGUELITE RELICS (Shop) — short, tiered chaos: UNCOMMON → LEGENDARY --- */
 .boost-card.relic .bc-name{letter-spacing:.03em;}
 .relic-tag{letter-spacing:.08em;font-size:9.5px;}
@@ -3936,8 +3995,8 @@ body.low-detail #fg-stage.celebrate{animation:none;}
   transition:opacity .25s ease,transform .25s ease;
 }
 .fg-verdict.show{opacity:1;transform:none;}
-.fg-verdict.ok{color:var(--green);text-shadow:0 0 8px rgba(61,220,132,.45);}
-.fg-verdict.bad{color:var(--red);text-shadow:0 0 8px rgba(255,93,108,.35);}
+.fg-verdict.ok{color:var(--fg-win);text-shadow:0 0 8px rgba(233,238,251,.55);}
+.fg-verdict.bad{color:var(--fg-loss);text-shadow:0 0 8px rgba(255,61,139,.5);}
 /* FLOWER POKER — the HAND NAMEPLATES under each row: the WINNER's hand is green,
    the LOSER's red (a push is gold — neither won). min-height holds the stage
    layout steady before the first round settles, so the empty plates never shift
@@ -3965,10 +4024,17 @@ body.low-detail #fg-stage.celebrate{animation:none;}
 .fg-plant svg{width:76%;height:76%;display:block;}
 .fg-plant.seed{opacity:.92;}
 .fg-plant:not(.seed){transform:scale(1.1);border-color:#6a5230;}
-.fg-plant.sprout{box-shadow:inset 0 3px 9px rgba(0,0,0,.72),0 0 15px rgba(124,240,176,.34);}
-.fg-plant.readok{border-color:var(--green);box-shadow:0 0 15px rgba(61,220,132,.5),inset 0 3px 9px rgba(0,0,0,.6);}
-.fg-plant.readexact{border-color:var(--gold);box-shadow:0 0 18px rgba(var(--gold-rgb),.65),inset 0 3px 9px rgba(0,0,0,.6);}
-.fg-plant.readbad{border-color:var(--red);box-shadow:0 0 13px rgba(255,93,108,.42),inset 0 3px 9px rgba(0,0,0,.6);}
+/* sprout glow is NEUTRAL (soft white) so it never reads as a green bloom or a
+   "win" — the result ring below is the only colour that means win/loss. */
+.fg-plant.sprout{box-shadow:inset 0 3px 9px rgba(0,0,0,.72),0 0 15px rgba(233,238,251,.3);}
+/* ODDS OR EVENS RESULT RINGS — a fixed, bloom-safe, ascension-proof scheme:
+   white = you called the right side (HOT/COLD) · brighter DOUBLE white = you
+   nailed the EXACT colour too · hot magenta = wrong side. The exact state is a
+   THICKER double ring so it reads as the top result even though it shares the
+   white family with a plain "right side". */
+.fg-plant.readok{border-color:var(--fg-win);box-shadow:0 0 15px rgba(233,238,251,.55),inset 0 3px 9px rgba(0,0,0,.6);}
+.fg-plant.readexact{border-width:3px;border-color:var(--fg-bonus);box-shadow:0 0 0 3px rgba(255,255,255,.22),0 0 20px rgba(255,255,255,.8),inset 0 3px 9px rgba(0,0,0,.6);}
+.fg-plant.readbad{border-color:var(--fg-loss);box-shadow:0 0 15px rgba(255,61,139,.55),inset 0 3px 9px rgba(0,0,0,.6);}
 .fg-plant.blackflower{
   transform:scale(1.24);border-color:#000;
   animation:blackPulse 1.05s ease-in-out infinite;
@@ -4105,6 +4171,15 @@ body.low-detail .fg-plant.fg-shuffle{animation:none;}
 .fg-dot.active{opacity:1;transform:scale(1.13);border-color:#fff;box-shadow:0 0 12px var(--dot,#666),inset 0 -3px 6px rgba(0,0,0,.4);}
 .fg-pick-choice{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--dim);min-width:50px;text-align:right;}
 .fg-legend{display:flex;gap:12px;justify-content:center;font-size:8.5px;font-weight:800;letter-spacing:.06em;color:var(--dim2);flex-wrap:wrap;}
+/* RESULT-RING LEGEND (game screen) — live colour swatches that match the exact
+   rings a bloom gets, so the meaning is visible next to the picker. */
+.fg-legend.fg-result-legend{gap:11px;color:var(--dim);}
+.fg-legend.fg-result-legend span{display:inline-flex;align-items:center;gap:5px;}
+.fg-legend.fg-result-legend .sw{width:12px;height:12px;border-radius:50%;display:inline-block;flex:0 0 auto;}
+.fg-legend.fg-result-legend .sw-ok{background:var(--fg-win);box-shadow:0 0 6px rgba(233,238,251,.8);}
+.fg-legend.fg-result-legend .sw-bonus{background:var(--fg-bonus);box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 9px rgba(255,255,255,.85);}
+.fg-legend.fg-result-legend .sw-bad{background:var(--fg-loss);box-shadow:0 0 6px rgba(255,61,139,.6);}
+body.low-detail .fg-legend.fg-result-legend .sw{box-shadow:none;}
 .fg-hands{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 11px;}
 .fg-hands summary{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--gold2);cursor:pointer;}
 .fg-hands ol{margin:8px 0 6px 18px;font-size:11px;line-height:1.7;color:var(--text);font-weight:600;}
