@@ -4,27 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0c14">
-<!-- NO-CACHE (2026-12-14): the offering-memory bug was a STALE CACHED game.js —
-     browsers happily re-served an older copy of this file (the script tag was
-     unversioned). These headers + the ?v= build stamp below force a fresh fetch. -->
+
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>XpBet — XP Gambling & Idle Training</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+
+
+
 <link rel="stylesheet" href="styles.css?v=20261217h">
 </head>
 <body>
 <div id="app">
 
-  <!-- ======================= TOP BAR ======================= -->
+  
   <header id="topbar">
-    <!-- BURGER MENU (top-left, #46) — the brand block IS the menu button. Tap it
-         to open the menu: ZONE (the one and only zone selector), SAVE, SOUND,
-         VIBRATE, and HELP. The old top-right icon buttons (save / sound /
-         haptic) moved in here, and a Help shortcut was added. -->
+    
     <div class="brand-zone" id="brand-zone">
       <button class="brand" id="burger-btn" type="button" title="Menu" aria-expanded="false">
         <div class="brand-mark">☰</div>
@@ -34,8 +29,7 @@
         </div>
       </button>
       <div class="burger-menu" id="burger-menu" hidden>
-        <!-- ZONE — the one and only zone selector. A collapsed SUB-MENU: the
-             ZONE row expands the list (renderZoneMenu fills #zone-menu). -->
+        
         <button class="bm-row bm-zone-toggle" id="zone-toggle" type="button" aria-expanded="false">
           <span class="bm-ico">🗺️</span><span class="bm-label">Zone</span><span class="bm-state" id="zone-toggle-state">▾</span>
         </button>
@@ -65,34 +59,15 @@
     </div>
   </header>
 
-  <!-- ======================= GLOBAL APP BAR (fixed height, ALWAYS visible) =======================
-       One bar under the topbar — always the SAME height whether or not buffs are
-       running, so the layout never jumps when an effect starts or expires.
-       RIGHT : ⚡ ACTIVE EFFECTS — one tappable row + count + chevron. The drop-down
-               list (right-anchored) shows every active buff the player is carrying
-               — Shop boosts, ✨ star blessings, Wishing Well grants, spin banks —
-               each with its effect + exactly what is left (level / uses / time);
-               a row that is gone means the effect is spent. The list overlays the
-               tab (never scrolls off-screen). With 0 buffs the row stays, just
-               dimmed at count 0 — that is what keeps the bar's height constant. -->
+  
   <div id="buff-tray" aria-live="polite">
-    <!-- TRAIN-TAB METHOD SELECTOR — the app bar's LEFT slot while the Train tab is
-         active (renderBarGameName toggles it). Same header as the ⚡ BUFFS button,
-         left side of the screen. Tap it to open the method picker (the full-screen
-         dropdown that closes the moment you choose, so the train button never
-         moves). Hidden on every other tab — the bar keeps its constant height. -->
+    
     <button id="method-pill" class="method-pill hidden" type="button" aria-expanded="false">
       <span class="mp-ico">⚒</span>
       <span class="ms-label">TRAINING METHOD</span>
       <span class="ms-caret" aria-hidden="true">▾</span>
     </button>
-    <!-- GAME NAME — the standard top-left spot (renderBarGameName): shows 🎰 SLOTS or
-         🌸 FLOWER GARDEN while inside a game; blank everywhere else. It shares the
-         bar's left slot with the method pill (mutually exclusive: a game name only
-         shows on game tabs, the pill only on the Train tab). The name used to live
-         in each game's own head row; it moved here so every game template reads
-         [GAME NAME] ··· [⚡ ACTIVE EFFECTS] and the head row below is free for the
-         win plate + MAX BET. -->
+    
     <span class="bar-gamename" id="bar-gamename"></span>
     <div class="bt-spacer"></div>
     <button id="buff-tray-btn" class="btt-btn" type="button" aria-expanded="false" title="Your active buffs">
@@ -107,12 +82,9 @@
     </div>
   </div>
 
-  <!-- ======================= TAB 0 : GAMES (the launcher) =======================
-       The landing tab. Lists the playable games; the ENTIRE slot game is bundled
-       behind the SLOTS card (unchanged mechanics — it routes into #tab-slots), and
-       FLOWER GARDEN is the new 3-game bundle. Framework for future games: GAMES[]. -->
+  
   <main id="tab-games" class="tab">
-    <!-- LAUNCHER — the game cards (rendered by renderGames() from the GAMES registry) -->
+    
     <div id="games-launcher" class="games-launcher">
       <div class="gl-head">
         <div class="gl-title">🎲 GAME HALL</div>
@@ -121,27 +93,16 @@
       <div id="games-cards" class="games-cards"></div>
     </div>
 
-    <!-- FLOWER GARDEN — the 3-game bundle (in-tab view, toggled by openFlowerGarden) -->
+    
     <div id="flower-garden" class="hidden">
-      <!-- STANDARD HEAD ROW (same template as SLOTS): LEFT = the WIN PLATE (result
-           readout — moved off the stage), RIGHT = MAX BET ⤴. The game name itself
-           now lives in the app bar above (#bar-gamename). -->
+      
       <div class="fg-head game-headrow">
-        <!-- THE WIN PLATE — the STANDARD 2-LINE model (identical to the slots'
-           #result-banner): line 1 = label + amount ("WIN — +12 XP" /
-           "LOST — −12 XP" / "🌑 BLACK FLOWER — JACKPOT — +5,000 XP"),
-           line 2 = "ADDITIONAL LOOT — <resources> <coins>" (hidden when empty),
-           both clamped to ONE line (ellipsis if long) so the plate never grows.
-           ALWAYS present in the layout (hidden = opacity/visibility only) — so
-           MAX BET ⤴ stays pinned to the RIGHT edge of the head row at all times,
-           whether or not a result is on the plate. -->
+        
         <div id="fg-banner" class="fg-banner">
           <div class="fgb-tier" id="fgb-tier">—</div>
           <div class="fgb-win" id="fgb-win"></div>
         </div>
-        <!-- MAX BET ⤴ (the zone picker lives in the topbar brand button — the
-             standard spot, every tab). MAX BET fills the bet to the top of what
-             you can pay under your zone's cap. -->
+        
         <div class="fg-top-chips">
           <button class="zone-chip right fg-maxbet" id="fg-maxbet" type="button" title="Tap to set your bet to the max">
             <span class="zone-chip-label">MAX BET ⤴</span>
@@ -150,41 +111,29 @@
         </div>
       </div>
       <div class="fg-stats" id="fg-stats"></div>
-      <!-- BANKED GARDEN WISHES (Wishing Well grants that touch this garden) — a quiet
-           chip row, hidden when nothing is banked (renderFlowers) -->
+      
       <div class="fg-wishes" id="fg-wishes"></div>
-      <!-- the STAGE: plant slots + the result banner (flow-owned; renderAll never rebuilds it).
-           The seed-pouch icon is GONE — the stage IS the whole game window now, floored to
-           the slot machine's 216px reel height (styles.css #fg-stage min-height) so the
-           two games feel like the same family. The result banner now lives ON the stage
-           (it used to overlay the pouch): centered over the bed, tap to dismiss. -->
+      
       <div class="fg-stage-wrap">
         <div id="fg-stage">
           <div class="fg-slots" id="fg-slots"></div>
-          <!-- TAP HINT (mirrors the slot's .tap-hint): the stage is tappable — the label
-               flips with the phase (renderFgTapHint): idle = plant · busy = skip the bloom -->
+          
           <div class="tap-hint fg-tap-hint" id="fg-tap-hint">TAP THE GARDEN TO PLANT</div>
-          <!-- THE RESULT PLATE MOVED: #fg-banner now lives in the standard head row
-               above (LEFT, across from MAX BET) — the stage stays clear for the blooms. -->
+          
         </div>
       </div>
-      <!-- the 3 selectable games (rendered by renderFlowers) — positioned BELOW the
-           gameplay window and ABOVE the bet value window, mirroring the slots table
-           (reels → machine selector → bet panel). -->
+      
       <div class="fg-row" id="fg-row"></div>
-      <!-- bet chips (rendered by renderFlowers) -->
+      
       <div class="fg-bets" id="fg-bets"></div>
-      <!-- ZONE cap readout + CUSTOM BET entry (granular). MAX BET ⤴ now lives in the
-           top chip row (next to YOU ARE IN), mirroring the slots layout. -->
+      
       <div class="fg-cap-row">
         <span class="fg-cap" id="fg-cap">ZONE MAX 2,500 XP</span>
         <input type="number" id="fg-bet-input" class="fg-bet-input" inputmode="numeric" min="1" step="1" placeholder="BET XP" aria-label="Custom bet (XP)" />
       </div>
-      <!-- per-game picker: G1 colour call / G2 three picks / G3 poker-hands dropdown (renderFlowers) -->
+      
       <div class="fg-picker" id="fg-picker"></div>
-      <!-- PLANT (the big call) + AUTO (free auto-play, garden edition) — mirroring the
-           slots layout: the big button on the LEFT, AUTO on the RIGHT. While a round
-           is blooming, PLANT becomes ⏩ SKIP — tap it to jump to the bloom. -->
+      
       <div class="fg-action-row">
         <button id="btn-plant" class="plant-btn" type="button">🌱 PLANT</button>
         <button id="btn-fg-auto" class="fg-auto-btn" type="button" title="Auto-play: the garden replants itself, round after round">AUTO<br>OFF</button>
@@ -192,21 +141,12 @@
     </div>
   </main>
 
-  <!-- ======================= TAB 1 : SLOTS (bundled behind the SLOTS card) ======================= -->
+  
   <main id="tab-slots" class="tab hidden">
 
-    <!-- STANDARD HEAD ROW (same template as FLOWER GARDEN): LEFT = the WIN PLATE
-         (result readout — moved off the reels), RIGHT = MAX BET ⤴. The game name
-         itself now lives in the app bar above (#bar-gamename). The MAX BET button
-         keeps its id + job (one tap = bet goes to the zone max). -->
+    
     <div class="slots-title-row game-headrow">
-      <!-- THE WIN PLATE — the STANDARD 2-LINE model (identical to the flower
-           garden's #fg-banner): line 1 = label + amount
-           ("WIN — +12 XP" / "NO LUCK — −12 XP" / "BONUS WIN — +2,000 XP" /
-           "JACKPOT — +720 XP"), line 2 = "ADDITIONAL LOOT — <resources> <coins>"
-           (hidden when empty), all clamped to ONE line (ellipsis if long).
-           The emoji-combo line is GONE by design — the payline highlighted on
-           the reels already shows the win source. -->
+      
       <div id="result-banner" class="result-banner">
         <div class="rb-tier" id="rb-tier">—</div>
         <div class="rb-win" id="rb-win"></div>
@@ -217,25 +157,19 @@
       </button>
     </div>
 
-    <!-- WIN ROW — pinned up top (was below the bet panel, off-screen on mobile). It is
-         now JUST the DOUBLE UP button, full width, so the tappable target is always on
-         screen and never half-cut. The win AMOUNT + "why it paid" readout moved onto
-         the result banner over the reels. -->
+    
     <div id="win-row" class="win-row">
       <button id="btn-gamble" class="gamble-btn hidden">⚡ RISK IT</button>
     </div>
 
-    <!-- WISHING WELL active buffs that apply to SLOTS — a quiet chip row mirroring
-         the flower game's #fg-wishes (same shape, gold tint for the machine). It
-         sits just under the RISK bar, above the reels, and hides itself (:empty)
-         when nothing is banked, so it never adds clutter. -->
+    
     <div class="slot-wishes" id="slot-wishes"></div>
 
-    <!-- Reels -->
+    
     <div class="machine" id="machine">
       <div class="machine-head">
         <div class="lamp l1"></div><div class="lamp l2"></div><div class="lamp l3"></div><div class="lamp l4"></div><div class="lamp l5"></div>
-        <!-- STAR BLESSING TIMER: live countdown of the active ✨ blessing (by the lamps, top-right) -->
+        
         <div class="buff-timer hidden" id="buff-timer" title="Active star blessing">
           <span class="bt-ico" id="bt-ico">✨</span>
           <span class="bt-name" id="bt-name">Blessing</span>
@@ -252,9 +186,8 @@
           <div class="reel"><div class="reel-strip" id="strip-3"></div></div>
         </div>
         <svg class="paylines-svg" id="paylines-svg" viewBox="0 0 100 216" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <!-- THE WIN PLATE MOVED: #result-banner now lives in the standard head row
-             above (LEFT, across from MAX BET) — the reels stay clear for the spin. -->
-        <!-- the DOUBLE UP coin, shown ON the reels while the toss is in the air (tap to land it) -->
+        
+        
         <div id="flip-coin" class="flip-coin hidden">🪙</div>
         <div class="spin-shadow top"></div>
         <div class="spin-shadow bottom"></div>
@@ -265,7 +198,7 @@
       </div>
     </div>
 
-    <!-- FORTUNE progressive pot — visible only while the FORTUNE machine is selected -->
+    
     <div id="pot-display" class="pot-display hidden">
       <span class="pot-crown">👑</span>
       <span class="pot-label">FORTUNE POT</span>
@@ -273,21 +206,19 @@
       <span class="pot-note">every spin feeds it · the JACKPOT pays it all · maxed (120) skills are excluded</span>
     </div>
 
-    <!-- HEAT — the visible win-streak meter: wins build it, losses bleed it -->
+    
     <div id="heat-meter" class="heat-meter"></div>
 
-    <!-- Machine selector (Cash Tornado-style: pick your machine) -->
+    
     <div class="machine-row" id="machine-row"></div>
 
-    <!-- Bet controls — pinned; nothing above them shifts when a result shows -->
+    
     <div class="bet-panel">
       <div class="bet-row">
         <span class="bet-mult-label">PAYLINES · BET PER LINE</span>
         <span class="payline-readout" id="payline-readout">5 PAYLINES ACTIVE</span>
       </div>
-      <!-- REAL-SLOT betting: two dials exactly like a physical machine.
-           LINES = which paylines are lit (first N of the 16-line table).
-           PER LINE = the denomination. TOTAL BET = lines × denomination. -->
+      
       <div class="dial-row">
         <span class="dial-label">LINES</span>
         <div class="opt-row" id="line-row">
@@ -316,8 +247,7 @@
           <button class="denom-opt" type="button" data-betperline="10000">10K</button>
         </div>
       </div>
-      <!-- LIVE payout preview: the shared fixed paytable at the current denomination.
-           Reserved height, updates in place — the page never shifts. -->
+      
       <div class="pay-preview" id="pay-preview"></div>
       <div class="bet-row">
         <span class="bet-amount-label" id="bet-amount-label">TOTAL BET 50 XP · 5 lines × 10</span>
@@ -337,17 +267,9 @@
     </div>
   </main>
 
-  <!-- ======================= DUEL ARENA (the 3rd game-hall table; behind the DUEL ARENA card) =======================
-       The player-vs-boss arena — its own <main> (the slots pattern): the GAMES
-       card routes openDuelArena() → setTab('duel'). The STAGE is flow-owned
-       (resetDuelStage / renderDuel / stepDuelTick) — renderAll never rebuilds it.
-       HOLY GROUND: no buffs, no blessings, no well wishes — training only. -->
+  
   <main id="tab-duel" class="tab hidden">
-    <!-- STANDARD HEAD ROW (the template, same as SLOTS + FLOWER GARDEN): LEFT =
-         the WIN PLATE (the strict TWO-LINE model — persistent, tap to dismiss),
-         RIGHT = MAX BET ⤴. The game name lives in the app bar above
-         (#bar-gamename → ⚔️ DUEL ARENA). The plate reuses the shared .fg-banner
-         skin so all three tables read identically. -->
+    
     <div class="duel-head game-headrow">
       <div id="duel-banner" class="fg-banner">
         <div class="fgb-tier" id="duelb-tier">—</div>
@@ -360,70 +282,55 @@
         </button>
       </div>
     </div>
-    <!-- LIFETIME READOUT (wins · losses · best spoils) — the arena's score strip -->
+    
     <div class="fg-stats" id="duel-stats"></div>
-    <!-- THE STAGE: YOU vs the BOSS (the outcome is rolled at FIGHT — the HP bars
-         are pure choreography across FIGHT_TICKS ticks) + the tap hint. Tappable:
-         idle → FIGHT · busy → 1 tap = 1 tick of speed. -->
+    
     <div class="duel-stage-wrap">
       <div id="duel-stage">
         <div id="duel-fighters"></div>
         <div class="tap-hint duel-tap-hint" id="duel-tap-hint">TAP THE ARENA TO FIGHT</div>
-        <!-- TAP-TO-FIGHT CONFIRM (accidental-start guard): the FIRST tap (FIGHT
-             button or the arena) ARMS this overlay instead of starting the bout.
-             A SECOND tap on it FIRES the fight. Tapping any other control (bet
-             chips, boss, MAX BET, the stake box) dismisses it and lets that control
-             work — the "let me change my bet" escape hatch between fights. -->
+        
         <div id="duel-tap-fight" class="duel-tap-fight hidden">
           <div class="dtf-ico">⚔️</div>
           <div class="dtf-title">TAP TO FIGHT</div>
           <div class="dtf-sub">tap again to begin · tap a control to change your bet</div>
         </div>
-        <!-- RESULT FLASH: the verdict word ("VICTORY" / "DEFEATED") that slams across
-             the arena the moment a fight settles — makes the end-of-fight unmistakable
-             on top of the result plate + celebrate rim. Pure theatre, non-interactive,
-             low-detail-safe. -->
+        
         <div id="duel-result-flash" class="duel-result-flash hidden"></div>
       </div>
     </div>
-    <!-- BOSS SELECTOR (the arena's "machine selector": 3 bosses, each a WHOLE skill
-         group — rendered by renderDuel, the zone's gear on every card) -->
+    
     <div class="duel-boss-row" id="duel-boss-row"></div>
-    <!-- BOSS INFO — who you're facing + the skill group it draws power from -->
+    
     <div class="duel-boss-info" id="duel-boss-info"></div>
-    <!-- POWER + WIN CHANCE — the meta readout: skill levels + items + pets + capes
-         raise POWER; the chance climbs 10% → 60% as you do -->
+    
     <div class="duel-power" id="duel-power"></div>
-    <!-- STAKE CHIPS (zone-scaled; the top chip is the zone's cap — renderDuel) -->
+    
     <div class="duel-bets" id="duel-bets"></div>
-    <!-- ZONE cap + group-pool readout + CUSTOM STAKE entry (granular stakes) -->
+    
     <div class="duel-cap-row fg-cap-row">
       <span class="fg-cap" id="duel-cap">ZONE MAX 20,000 XP</span>
       <input type="number" id="duel-bet-input" class="fg-bet-input" inputmode="numeric" min="1" step="1" placeholder="STAKE XP" aria-label="Custom stake (XP)" />
     </div>
-    <!-- FIGHT (the big call — becomes SPEED-UP while a bout runs) + ⚡ INSTANT
-         (the 500-bloodied-token one-time unlock, until reset) -->
+    
     <div class="duel-action-row">
       <button id="btn-fight" class="duel-fight-btn" type="button">⚔️ FIGHT</button>
       <button id="btn-duel-auto" class="duel-auto-btn" type="button" title="Bank 500 BLOODIED TOKENS to unlock INSTANT FIGHT (until reset)">⚡ INSTANT<br>500 🩸</button>
     </div>
-    <!-- BLOODIED TOKENS panel (1 per WIN; 500 unlocks ⚡ INSTANT) -->
+    
     <div class="duel-tokens" id="duel-tokens"></div>
   </main>
 
-  <!-- ======================= TAB 2 : TRAIN ======================= -->
+  
   <main id="tab-train" class="tab hidden">
     <div class="train-head">
       <div class="train-head-main">
         <div class="train-title">TRAINING: <span id="train-skill-name" class="ts-skill">—</span></div>
         <div class="train-sub" id="train-skill-line">Tap a skill below to select it</div>
         <div class="train-sub train-sub-next hidden" id="train-next-line"></div>
-        <!-- SELECTED METHOD — moved OUT of this header into the APP BAR (the same
-             header as the ⚡ BUFFS button, left side of the screen — #method-pill in
-             #buff-tray). It is visible only while this tab is active. -->
+        
       </div>
-      <!-- TAP STREAK — moved OFF the button and pinned top-right so it's always visible
-           while the training button stays dead-centre. +1 per tap, rolls off when idle. -->
+      
       <div id="tap-streak" class="tap-streak">
         <div class="ts-flame">🔥</div>
         <div class="ts-num" id="ts-num">0</div>
@@ -431,21 +338,17 @@
       </div>
     </div>
 
-    <!-- AFK badge — lights up when the away-grind (half speed) takes over -->
+    
     <div id="afk-badge" class="afk-badge hidden"></div>
 
-    <!-- METHOD BRIEFING — lives in the freed space above the train button: what the
-         selected method GIVES, what it NEEDS (live have/need, tap a chip to jump to
-         its source), and WHERE each input comes from. Rendered by renderTrainInfo(). -->
+    
     <div id="train-info" class="train-info">
       <div class="ti-row" id="ti-gives"><span class="ti-label">🎁 GIVES</span><span class="ti-body">—</span></div>
       <div class="ti-row" id="ti-needs"><span class="ti-label">⛓ NEEDS</span><span class="ti-body">—</span></div>
       <div class="ti-row" id="ti-sources"><span class="ti-label">🧭 SOURCES</span><span class="ti-body">—</span></div>
     </div>
 
-    <!-- ACTION STAGE — the tap-to-train button is anchored dead-centre of the available
-         screen (flex:1 + centered). It never shifts vertically, no matter the method
-         picker or streak state. -->
+    
     <div class="action-stage">
       <div id="action-wrap">
         <svg id="ring" viewBox="0 0 200 200">
@@ -460,12 +363,12 @@
         </button>
       </div>
       <div class="action-status" id="action-status">Auto-trains while this tab is open · pauses when you leave this tab · every tap adds 1 tick</div>
-      <!-- COMBO meter — fast taps chain bonus XP onto finished actions; persists through completions -->
+      
       <div id="combo-meter" class="combo-meter"></div>
       <div class="gain-log" id="gain-log"></div>
     </div>
 
-    <!-- METHOD PICKER (dropdown) — overlays the screen; closes on selection or an outside tap -->
+    
     <div id="method-drop" class="method-drop hidden">
       <div class="method-pick">
         <div class="mp-head"><span class="mp-title">CHOOSE A METHOD</span><span class="mp-skill" id="mp-skill"></span></div>
@@ -474,7 +377,7 @@
     </div>
   </main>
 
-  <!-- ======================= TAB 3 : ZONES ======================= -->
+  
   <main id="tab-zones" class="tab hidden">
     <div class="zones-head">
       <div class="zones-title">THE FIVE ZONES</div>
@@ -491,7 +394,7 @@
     </div>
   </main>
 
-  <!-- ======================= TAB 4 : INVENTORY ======================= -->
+  
   <main id="tab-inv" class="tab hidden">
     <div class="inv-head">
       <div class="inv-title">PACK</div>
@@ -505,7 +408,7 @@
     </div>
     <div class="inv-groups" id="inv-groups"></div>
 
-    <!-- COLLECTED PETS — one per skill; each owned pet = +5% XP & loot across the board (yours until reset) -->
+    
     <div class="inv-pets">
       <div class="inv-pets-head">
         <span class="inv-pets-title">🐾 COLLECTED PETS</span>
@@ -514,7 +417,7 @@
       <div id="pet-grid" class="pet-grid"></div>
     </div>
 
-    <!-- MASTERED CAPES — one per skill; each cape = +1% slot winnings per cape level (yours until reset). XP locks at 120 (not 99). -->
+    
     <div class="inv-pets">
       <div class="inv-pets-head">
         <span class="inv-pets-title">🧣 MASTERED CAPES</span>
@@ -524,7 +427,7 @@
     </div>
   </main>
 
-  <!-- ======================= TAB 5 : SHOP ======================= -->
+  
   <main id="tab-shop" class="tab hidden">
     <div class="inv-head">
       <div class="inv-title">SHOP</div>
@@ -534,11 +437,9 @@
     <div class="shop-list" id="shop-list"></div>
   </main>
 
-  <!-- ======================= TAB 6 : HELP ======================= -->
+  
   <main id="tab-help" class="tab hidden">
-    <!-- (The old "WINNING COMBINATIONS" header + real-slot-math note was removed from the
-         top of the page — the paytable still lives inside the SLOTS drop-down under GAME
-         RULES, where its own description covers how the lines are read.) -->
+    
 
     <div class="help-section">
       <div class="hs-title">📖 TUTORIAL ISLAND</div>
@@ -552,13 +453,7 @@
       </div>
     </div>
 
-    <!-- ======================= XP & LEVELS (build 20261217h) =======================
-         Two collapsed dropdown menus (XP — HOW IT WORKS · XP LEVEL TABLE) that sit
-         JUST AFTER the TUTORIAL ISLAND section, per the user's ask. renderHelpXP()
-         in game.js builds them from the SAME XP_TABLE the game uses, so the table
-         can never drift from the machine. The table is a vertically scrollable list
-         (levels 1→120) styled after the wishing-well skill picker, capped so it
-         fits a phone. -->
+    
     <div class="help-section">
       <div class="hs-title">📈 XP &amp; LEVELS</div>
       <div id="help-xp" class="help-xp"></div>
@@ -591,11 +486,7 @@
       <div class="help-note">Gain XP in any skill — by training, slot wins, Flower Garden wins, Duel Arena victories, Wishing Well rewards, AFK or offline — and there's a 0.1% chance per XP grant to discover that skill's pet. Each pet you own adds +5% XP and +5% loot across the board (yours until reset). Collect all 23 for a +115% boost to everything you do. Tap the list below to see exactly which pets are with you.</div>
       <div class="help-note">Reach level 99 in a skill to earn its <b>CAPE (L1)</b> — worth +1% to slot winnings; reach level 120 to upgrade it to <b>L2</b> (double that bonus). All 23 at L2 = +46% slot winnings. Capes are yours until reset, too.</div>
       <div class="help-note"><b>Note: pets and capes are lost on account reset — they last until you reset, not across it.</b></div>
-      <!-- COLLECTED PETS AND CAPE — two live dropdowns (🐾 PETS · 🧣 CAPE) showing exactly
-           what the player currently owns. renderHelpPets() in game.js builds them from
-           the SAME makePetCell()/makeCapeCell() DOM nodes the Pack tab renders, so the
-           Help-tab list can never drift from the Pack-tab list (owned = same cells).
-           Same collapsed-dropdown pattern as ACHIEVEMENTS / the game-rule groups. -->
+      
       <div id="help-petcap" class="help-petcap"></div>
     </div>
 
@@ -617,12 +508,7 @@
 
     <div class="help-section">
       <div class="hs-title">🏆 ACHIEVEMENTS</div>
-      <!-- ACHIEVEMENTS is now its OWN collapsed dropdown (renderAchievements in
-           game.js builds the help-group shell + live count + note inside the body,
-           same pattern as the SLOTS / FLOWER GARDEN / DUEL ARENA / WISHING WELL menus).
-           The section title above (same .hs-title class as YOUR RECORD, now with
-           the same emoji-lead idiom as TUTORIALS / GAME RULES / TRAINING CHAINS)
-           keeps the Help tab section headers uniform. -->
+      
       <div id="help-achieve" class="help-achieve"></div>
     </div>
 
@@ -641,9 +527,7 @@
     <div class="help-section help-reset">
       <div class="hs-title">☄ ASCENSION / RESET</div>
       <div class="godtier" id="god-tier-line">👑 GOD TIER — · not yet ascended</div>
-      <!-- #16 DIVINE SKIN SELECTOR — appears only once you have ascended: pick the
-           ORIGINAL GOLD machine (the old UI) or any divine palette you have
-           unlocked. renderSkinMenu() builds the rows; hidden until godTier ≥ 1. -->
+      
       <div class="skin-menu" id="skin-menu-wrap" hidden>
         <button class="skin-btn" id="skin-btn" type="button" aria-expanded="false" title="Choose your machine's divine skin">
           <span class="skin-swatch" id="skin-swatch"></span>
@@ -658,9 +542,8 @@
     </div>
   </main>
 
-  <!-- ======================= SKILL GRID (3 x 8) — collapsible ======================= -->
-  <!-- The bar is ALWAYS visible and doubles as the toggle. On mobile the grid starts
-       collapsed so the game itself is the hero; tap the bar (or the ▲) to open it. -->
+  
+  
   <div id="skill-grid-wrap">
     <button id="sg-toggle" class="sg-toggle" aria-expanded="true" title="Show / hide skills">
       <span class="sg-progress" aria-hidden="true"><span class="sg-progress-fill" id="sg-progress-fill"></span></span>
@@ -680,7 +563,7 @@
     <div class="skill-grid" id="skill-grid"></div>
   </div>
 
-  <!-- Sourcing popover (Train tab): tap a ⛓ requirement to see where it comes from -->
+  
   <div id="sourcing-pop" class="sourcing-pop hidden">
     <div class="sp-head">
       <span id="src-title"></span>
@@ -690,22 +573,21 @@
     <button id="src-jump" class="src-jump-btn"></button>
   </div>
 
-  <!-- Blessing read popover (tab 1): tap the active blessing pill to re-read what it does -->
+  
   <div id="bless-pop" class="bless-pop hidden">
     <div class="bp-head"><span class="bp-ico" id="bp-ico">✨</span><span id="bp-name">Blessing</span></div>
     <div id="bp-desc" class="bp-desc"></div>
     <div id="bp-time" class="bp-time"></div>
   </div>
 
-  <!-- Wish-chip read popover (SLOTS + FLOWER): tap a banked well-buff chip to re-read
-       its FULL effect — same tap-to-read pattern as the blessing pill above -->
+  
   <div id="wish-pop" class="wish-pop hidden">
     <div class="wp-head"><span class="wp-ico" id="wp-ico">✨</span><span id="wp-name">Wish</span><span id="wp-scope" class="wp-scope"></span></div>
     <div id="wp-desc" class="wp-desc"></div>
     <div id="wp-meta" class="wp-meta"></div>
   </div>
 
-  <!-- XP detail popover -->
+  
   <div id="xp-pop" class="xp-pop hidden">
     <div class="xp-skill" id="xp-pop-skill">Mining</div>
     <div class="xp-levels"><span id="xp-pop-lvl">1</span> <span class="xp-dash">→</span> <span id="xp-pop-next">2</span></div>
@@ -714,7 +596,7 @@
     <div id="xp-pop-mastered" class="xp-mastered hidden">🧣 MASTERED — skill locked at 120 until reset · +2% slot winnings</div>
   </div>
 
-  <!-- Achievement detail popover — tap any achievement chip on the Help tab to read it -->
+  
   <div id="ach-pop" class="ach-pop hidden">
     <div class="ach-pop-head"><span id="ach-pop-ico" class="ach-pop-ico">🏆</span><span id="ach-pop-name">Achievement</span><span id="ach-pop-cat" class="ach-pop-cat"></span></div>
     <div id="ach-pop-desc" class="ach-pop-desc"></div>
@@ -723,7 +605,7 @@
     <div id="ach-pop-prog" class="ach-pop-prog"></div>
   </div>
 
-  <!-- ======================= BOTTOM NAV ======================= -->
+  
   <nav id="bottom-nav">
     <button class="nav-btn active" data-tab="games">
       <span class="nb-icon">🎲</span><span class="nb-label">Games</span>
@@ -745,7 +627,7 @@
     </button>
   </nav>
 
-  <!-- Level up toast -->
+  
   <div id="toast" class="toast hidden">
     <div class="toast-title" id="toast-title">LEVEL UP!</div>
     <div class="toast-sub" id="toast-sub">Mining 12 → 13</div>
@@ -756,7 +638,7 @@
 <div id="particles"></div>
 <div id="screen-flash" aria-hidden="true"></div>
 
-<!-- ======================= PET DISCOVERED BANNER (rarest moment in the game) ======================= -->
+
 <div id="pet-banner" class="pet-banner hidden" aria-live="polite">
   <div class="pb-card">
     <div class="pb-paws">🐾&ensp;🐾&ensp;🐾</div>
@@ -769,7 +651,7 @@
   </div>
 </div>
 
-<!-- ======================= MASTER 99 BANNER (the biggest moment in the game) ======================= -->
+
 <div id="master99-banner" class="master99-banner hidden" aria-live="polite">
   <div class="m99-card">
     <div class="m99-rays"></div>
@@ -783,7 +665,7 @@
   </div>
 </div>
 
-<!-- ======================= GOD ASCENSION PROMPT (all-120: "become a god") ======================= -->
+
 <div id="legend-modal" class="legend-modal hidden" role="dialog" aria-modal="true" aria-label="Become a god">
   <div class="lg-backdrop"></div>
   <div class="lg-card">
@@ -798,7 +680,7 @@
   </div>
 </div>
 
-<!-- ======================= RESET CONFIRM (Help tab: double-confirm wipe) ======================= -->
+
 <div id="reset-modal" class="reset-modal hidden" role="dialog" aria-modal="true" aria-label="Reset account">
   <div class="rs-backdrop"></div>
   <div class="rs-card">
@@ -814,7 +696,7 @@
   </div>
 </div>
 
-<!-- ======================= WELCOME BACK (offline earnings) ======================= -->
+
 <div id="welcome-modal" class="welcome-modal hidden">
   <div class="wb-card">
     <div class="wb-eyebrow">WHILE YOU WERE GONE…</div>
@@ -836,7 +718,7 @@
   </div>
 </div>
 
-<!-- ======================= BONUS ROUND (3 🎁 gifts → the pinwheel) ======================= -->
+
 <div id="bonus-modal" class="bonus-modal hidden" role="dialog" aria-modal="true" aria-label="Bonus round">
   <div class="bm-backdrop"></div>
   <div class="bm-card">
@@ -852,7 +734,7 @@
   </div>
 </div>
 
-<!-- ======================= BLESSING (✨ roguelite → pick ONE of 3) ======================= -->
+
 <div id="bless-modal" class="bless-modal hidden" role="dialog" aria-modal="true" aria-label="Blessing">
   <div class="bl-backdrop"></div>
   <div class="bl-card">
@@ -866,7 +748,7 @@
   </div>
 </div>
 
-<!-- ======================= WISHING WELL (coin toss → splash → fade → reveal) ======================= -->
+
 <div id="well-crate" class="well-crate hidden" role="dialog" aria-modal="true" aria-label="Wishing Well">
   <div class="wc-backdrop"></div>
   <div class="wc-stage">
@@ -897,7 +779,7 @@
   </div>
 </div>
 
-<!-- ======================= WISHING WELL — skill picker (XP LAMP / GODS' GRANT; non-closable until chosen) ======================= -->
+
 <div id="well-skill" class="well-pick hidden" role="dialog" aria-modal="true" aria-label="Choose a skill">
   <div class="wp-backdrop"></div>
   <div class="wp-card">
@@ -913,7 +795,7 @@
   </div>
 </div>
 
-<!-- ======================= WISHING WELL — SHOP TICKET picker (or the refund flow) ======================= -->
+
 <div id="well-ticket" class="well-pick hidden" role="dialog" aria-modal="true" aria-label="Shop ticket">
   <div class="wp-backdrop"></div>
   <div class="wp-card">
@@ -935,10 +817,7 @@
   </div>
 </div>
 
-<!-- ======================= FIRST-RUN COACH (spotlight tutorial) =======================
-     Shows once per tab (Train, then Slots). The dim layer punches a glowing
-     spotlight around the one real UI element the step is about; NEXT/SKIP live
-     on the card. Non-blocking: SKIP dismisses instantly. -->
+
 <div id="coach" class="coach hidden" aria-hidden="true">
   <div class="co-dimlayer" id="coach-hole"></div>
   <div class="co-card" id="coach-card">
