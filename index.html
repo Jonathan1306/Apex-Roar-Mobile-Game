@@ -12,7 +12,7 @@
 
 
 
-<link rel="stylesheet" href="styles.css?v=20261217s">
+<link rel="stylesheet" href="styles.css?v=20261217t">
 </head>
 <body>
 <div id="app">
@@ -47,6 +47,9 @@
         </button>
         <button class="bm-row" id="bm-lowdetail" type="button" role="switch" aria-checked="false">
           <span class="bm-ico">🔋</span><span class="bm-label">Low Detail</span><span class="bm-state" id="bm-lowdetail-state">OFF</span>
+        </button>
+        <button class="bm-row" id="bm-confetti" type="button" role="switch" aria-checked="true" title="Turn the confetti particle shower off (independent of Low Detail)">
+          <span class="bm-ico">🎊</span><span class="bm-label">Confetti</span><span class="bm-state" id="bm-confetti-state">ON</span>
         </button>
         <div class="bm-sep"></div>
         <button class="bm-row bm-help" id="bm-help" type="button">
@@ -522,6 +525,8 @@
     <div class="help-section">
       <div class="hs-title">📊 YOUR RECORD</div>
       <div id="help-stats" class="help-stats"></div>
+      
+      <div id="share-stats" class="help-share"></div>
       <div class="help-note">Lifetime stats — spins, biggest wins and losses, actions trained, and how often the coin falls your way.</div>
     </div>
 
@@ -841,6 +846,6 @@
   </div>
 </div>
 
-<script src="game.js?v=20261217s"></script>
+<script src="game.js?v=20261217t"></script>
 </body>
 </html>
