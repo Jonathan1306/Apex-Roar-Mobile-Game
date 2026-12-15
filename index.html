@@ -12,7 +12,7 @@
 
 
 
-<link rel="stylesheet" href="styles.css?v=20261217n">
+<link rel="stylesheet" href="styles.css?v=20261217s">
 </head>
 <body>
 <div id="app">
@@ -68,7 +68,14 @@
       <span class="ms-caret" aria-hidden="true">▾</span>
     </button>
     
-    <span class="bar-gamename" id="bar-gamename"></span>
+    <button class="bar-gamename hidden" id="bar-gamename" type="button" aria-expanded="false">
+      <span class="bgn-label" id="bar-gamename-label"></span>
+      <span class="bgn-caret" aria-hidden="true">▾</span>
+    </button>
+    <div id="bar-gamename-drop" class="bgn-drop hidden">
+      <div class="bgn-header">SWAP GAME</div>
+      <div class="bgn-list" id="bgn-list"></div>
+    </div>
     <div class="bt-spacer"></div>
     <button id="buff-tray-btn" class="btt-btn" type="button" aria-expanded="false" title="Your active buffs">
       <span class="btt-ico">⚡</span>
@@ -834,6 +841,6 @@
   </div>
 </div>
 
-<script src="game.js?v=20261217n"></script>
+<script src="game.js?v=20261217s"></script>
 </body>
 </html>
