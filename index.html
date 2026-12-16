@@ -12,7 +12,7 @@
 
 
 
-<link rel="stylesheet" href="styles.css?v=20261217t">
+<link rel="stylesheet" href="styles.css?v=20261217ah">
 </head>
 <body>
 <div id="app">
@@ -147,7 +147,12 @@
       <div class="fg-action-row">
         <button id="btn-plant" class="plant-btn" type="button">🌱 PLANT</button>
         <button id="btn-fg-auto" class="fg-auto-btn" type="button" title="Auto-play: the garden replants itself, round after round">AUTO<br>OFF</button>
+        
+        <button id="btn-fg-fast" class="fg-fast-btn" type="button">FAST<br>OFF</button>
       </div>
+
+      
+      <div id="flower-boosts" class="game-boosts" aria-label="Flower Garden boosts"></div>
     </div>
   </main>
 
@@ -272,9 +277,14 @@
         <button id="btn-spin" class="spin-btn">SPIN</button>
         <button id="btn-auto" class="auto-btn">AUTO
 <span>OFF</span></button>
+        
+        <button id="btn-fast" class="fast-btn" type="button">FAST<br>OFF</button>
       </div>
       <div class="odds-note">Real-slot math: the reels decide, the paytable pays. TOTAL BET = LINES × PER LINE — bigger bets light more of the board and pay more per win.<br><b>The catch:</b> with more lines lit, your stake is bigger, so a small line-win can still net <b>under</b> your total bet. Big bets = bigger swings — only risk what you're happy to lose.</div>
     </div>
+
+    
+    <div id="slots-boosts" class="game-boosts" aria-label="Slots boosts"></div>
   </main>
 
   
@@ -846,6 +856,6 @@
   </div>
 </div>
 
-<script src="game.js?v=20261217t"></script>
+<script src="game.js?v=20261217ah"></script>
 </body>
 </html>
