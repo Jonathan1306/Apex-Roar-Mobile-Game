@@ -12,7 +12,7 @@
 
 
 
-<link rel="stylesheet" href="styles.css?v=20261217az">
+<link rel="stylesheet" href="styles.css?v=20261217e">
 </head>
 <body>
 <div id="app">
@@ -860,6 +860,38 @@
 </div>
 
 
+<div id="fresh-welcome" class="fw hidden" role="dialog" aria-modal="true" aria-label="Welcome to XPBET">
+  <div class="fw-backdrop"></div>
+  <div class="fw-card">
+    <div class="fw-eyebrow">WELCOME TO XPBET</div>
+    <div class="fw-title">🎲 TRAIN · GAMBLE · REPEAT</div>
+    <div class="fw-msg">
+      Pick a <b>skill</b> and a <b>method</b> to train — every action pays that skill <b>XP</b> (and drops the items it makes). Then take that XP to the casino: bet it on the <b>Slots</b>, the <b>Flower Garden</b> and the <b>Duel Arena</b>. Win to multiply, lose to start over.
+      <span class="fw-loop"><b>Train to earn, gamble to grow</b> — that's the whole loop.</span>
+    </div>
+    <div class="fw-actions">
+      <button id="fw-ok" class="fw-btn" type="button">I understand</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="skills-prompt" class="fw hidden" role="dialog" aria-modal="true" aria-label="Meet your skills">
+  <div class="fw-backdrop"></div>
+  <div class="fw-card">
+    <div class="fw-eyebrow">YOU'VE GOT A WHOLE ROSTER</div>
+    <div class="fw-title">🛠️ MEET YOUR SKILLS</div>
+    <div class="fw-msg">
+      Behind the <b>SKILLS</b> bar sit <b>23 skills</b> — each one levels up on its own, pays its own XP and makes its own items. <b>Mining</b> is picked for you to start, but every skill on the grid is yours to train.
+      <span class="fw-loop"><b>Open the grid</b> and see the whole roster.</span>
+    </div>
+    <div class="fw-actions">
+      <button id="sp-ok" class="fw-btn" type="button">Meet my skills</button>
+    </div>
+  </div>
+</div>
+
+
 <div id="coach" class="coach hidden" aria-hidden="true">
   <div class="co-dimlayer" id="coach-hole"></div>
   <div class="co-card" id="coach-card">
@@ -876,6 +908,6 @@
   </div>
 </div>
 
-<script src="game.js?v=20261217az"></script>
+<script src="game.js?v=20261217e"></script>
 </body>
 </html>
