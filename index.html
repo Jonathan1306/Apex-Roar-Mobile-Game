@@ -12,7 +12,7 @@
 
 
 
-<link rel="stylesheet" href="styles.css?v=20261217ah">
+<link rel="stylesheet" href="styles.css?v=20261217ay">
 </head>
 <body>
 <div id="app">
@@ -153,6 +153,8 @@
 
       
       <div id="flower-boosts" class="game-boosts" aria-label="Flower Garden boosts"></div>
+      
+      <div id="flower-counters" class="game-boosts" aria-label="Multi-game counters"></div>
     </div>
   </main>
 
@@ -285,6 +287,8 @@
 
     
     <div id="slots-boosts" class="game-boosts" aria-label="Slots boosts"></div>
+    
+    <div id="slots-counters" class="game-boosts" aria-label="Multi-game counters"></div>
   </main>
 
   
@@ -395,6 +399,8 @@
         <div class="method-list" id="method-list"></div>
       </div>
     </div>
+    
+    <div id="train-boosts" class="game-boosts" aria-label="Training boosts"></div>
   </main>
 
   
@@ -719,6 +725,20 @@
 </div>
 
 
+<div id="train-oom" class="train-oom hidden" role="dialog" aria-modal="true" aria-label="Out of training materials">
+  <div class="oom-backdrop"></div>
+  <div class="oom-card">
+    <div class="oom-ico">🧺</div>
+    <div class="oom-title">OUT OF MATERIALS</div>
+    <div id="oom-msg" class="oom-msg">—</div>
+    <div class="oom-actions">
+      <button id="oom-gotrain" class="oom-btn oom-gotrain">TRAIN SOURCE →</button>
+      <button id="oom-gotit" class="oom-btn oom-gotit">GOT IT</button>
+    </div>
+  </div>
+</div>
+
+
 <div id="welcome-modal" class="welcome-modal hidden">
   <div class="wb-card">
     <div class="wb-eyebrow">WHILE YOU WERE GONE…</div>
@@ -856,6 +876,6 @@
   </div>
 </div>
 
-<script src="game.js?v=20261217ah"></script>
+<script src="game.js?v=20261217ay"></script>
 </body>
 </html>
